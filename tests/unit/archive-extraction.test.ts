@@ -102,6 +102,23 @@ describe.skipIf(process.platform === "win32" || !existsSync("/usr/bin/python3"))
     expect(await readdir(empty.destination)).toEqual([]);
   });
 
+  it.skipIf(!existsSync("/usr/bin/tar"))("opens a gzip archive produced by the system tar utility", async () => {
+    const source = await sample(packed());
+    await mkdir(join(source.root, "문서"));
+    await writeFile(join(source.root, "문서/소개.txt"), "시오스");
+    const { stdout } = await run("/usr/bin/tar", ["-czf", "-", "-C", source.root, "문서"], {
+      encoding: "buffer", env: { ...process.env, COPYFILE_DISABLE: "1" },
+    });
+    const file = await sample(stdout);
+    expect(await file.extract()).toMatch(/^OK /);
+    expect(await readFile(join(file.destination, "문서/소개.txt"), "utf8")).toBe("시오스");
+  });
+
+  it("rejects a local PAX record without its following member", async () => {
+    const file = await sample(packed({ type: "x", name: "pax", data: "13 comment=x\n" }));
+    expect(await file.extract()).toBe("FAILED ARCHIVE_INVALID\n");
+  });
+
   it.each<Member>([
     { name: "../outside" }, { name: "/outside" }, { name: "a/../../outside" },
     { name: "sub", type: "2", link: "../outside" }, { name: "sub", type: "1", link: "previous" },
