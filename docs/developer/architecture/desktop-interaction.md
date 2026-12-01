@@ -2,6 +2,8 @@
 
 The application renders its own GUI in one Electron BrowserWindow. Remote programs use SSH exec or PTY channels; remote graphical windows are not forwarded.
 
+The bottom transfer shelf reserves space for the phase and progress independently of file and window title length. The full task record retains the detailed values. Console sizes the SSH PTY from the unpadded area that xterm renders into, including after the pane becomes visible again.
+
 ## Common shell
 
 A persistent 184 px sidebar contains Connect, sFTP and Settings, followed by a scrollable workspace list with named server buttons and textual connection states. The selected button uses `aria-pressed`; the clear control deselects the workspace without disconnecting it. The bottom area shows the explicitly selected server and SSH command-response state. A 48 px central header identifies the current server/account/endpoint and retains the Desktop/Console control. There is no header server dropdown. The 60 px transfer shelf remains visible across modes and navigation panels. Desktop also uses a 48 px task strip for explorer, viewer and execution-output windows.
@@ -51,5 +53,7 @@ App controls retain visible keyboard focus, labels, reduced-motion behavior and 
 ## File context menu and HTML previews
 
 Right-click or Context Menu/Shift+F10 targets the selected operable file or folder. Open uses the same activation path as double-click. Delete confirms the server and absolute path and permanently deletes the target tree through one server recursive command. Rename supports files and folders in the same parent and preserves an existing destination. Properties refreshes only the selected item through SSH; UID/GID are numeric, and folder byte size is not recursive disk usage. Completion refreshes only the affected current folder. No directory watcher is installed.
+
+For regular `.tar.gz` and `.tgz` entries, the extraction menu uses the entry capability and the same mutation confirmation and task receipt as other file operations. Main supplies both absolute paths. The worker checks source identity and creates a new sibling directory exclusively. Completion refreshes the original listing if it is still visible.
 
 HTML/HTM activation opens an internal web preview. The window chrome stays in the trusted renderer; content uses its own sandboxed WebContentsView/session without preload. Only the active visible Desktop web window is displayed. Its viewport follows DOM geometry and is hidden behind modal/context menus, other navigation panels and Console. An explicit resource-root control and per-preview JavaScript checkbox reload the content in a new isolated WebContents. Closing the window closes its contents and cancels pending resource access.

@@ -8,6 +8,7 @@ export function FileContextMenu({
   remove,
   rename,
   properties,
+  extract,
   copyToServer,
 }: {
   x: number;
@@ -18,6 +19,7 @@ export function FileContextMenu({
   remove(): void;
   rename(): void;
   properties(): void;
+  extract?(): void;
   copyToServer?(): void;
 }) {
   const menu = useRef<HTMLDivElement>(null);
@@ -72,6 +74,11 @@ export function FileContextMenu({
       <button role="menuitem" onClick={invoke(open)}>
         열기
       </button>
+      {extract && (
+        <button role="menuitem" disabled={!writable} onClick={invoke(extract)}>
+          압축 해제…
+        </button>
+      )}
       {copyToServer && (
         <button role="menuitem" onClick={invoke(copyToServer)}>
           다른 서버로 복사

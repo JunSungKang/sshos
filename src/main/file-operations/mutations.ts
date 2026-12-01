@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { z } from "zod";
-import { validName } from "../../shared/files";
+import { archiveFolderName, validName } from "../../shared/files";
 import {
   initialStatSchema,
   mutationResultSchema,
+  mutationOperationSchema,
   mutationObservationSchema,
   type MutationObservation,
   type MutationPreview,
@@ -268,7 +269,7 @@ export class MutationController {
   private async preview(payload: unknown): Promise<MutationPreview> {
     const input = z
       .object({
-        operation: z.enum(["mkdir", "rename", "delete"]),
+        operation: mutationOperationSchema,
         targetToken: z.uuid(),
         name: z.string().max(1024).optional(),
       })
@@ -280,6 +281,11 @@ export class MutationController {
       input.operation === "mkdir"
         ? null
         : this.files.resolveEntry(input.targetToken);
+    if (
+      input.operation === "extract" &&
+      (entry?.type !== "file" || archiveFolderName(entry.rawName) === null)
+    )
+      throw new Error("PATH_UNSUPPORTED");
     const target = entry ?? this.files.resolveDirectory(input.targetToken);
     const spec: MutationSpec = {
       operation: input.operation,
@@ -433,6 +439,7 @@ export class MutationController {
         }),
       );
       if (result.phase === "first_ack") {
+        if (initial.operation !== "rename") throw new Error("INTERNAL_ERROR");
         await save({
           stage: "link_ack",
           lastConfirmedPhase: "link_ack",

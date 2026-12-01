@@ -35,6 +35,7 @@ import type { WindowKind, WindowModel } from "./windows";
 import type { DirectoryPage } from "./files";
 import type {
   MutationPreview,
+  MutationOperation,
   TaskPage,
   RecordActionPreview,
 } from "./mutations";
@@ -257,7 +258,7 @@ export interface DesktopBridge {
     enter(entryToken: string): Promise<DirectoryPage>;
     page(pageToken: string, offset: number): Promise<DirectoryPage>;
     previewMutation(input: {
-      operation: "mkdir" | "delete" | "rename";
+      operation: MutationOperation;
       targetToken: string;
       name?: string;
     }): Promise<MutationPreview>;

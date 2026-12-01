@@ -1,5 +1,8 @@
 /** Fixed messages from development specification13; no remote text interpolation. */
 export const errorMessages = {
+  ARCHIVE_UNAVAILABLE: "이 서버에서 압축 해제에 필요한 Python 3 표준 라이브러리를 사용할 수 없습니다.",
+  ARCHIVE_INVALID: "압축 파일이 손상되었거나 지원하지 않는 항목이 들어 있습니다.",
+  ARCHIVE_LIMIT: "압축 파일이 크기, 항목 수 또는 처리 시간 한도를 초과했습니다.",
   COMMAND_UNAVAILABLE: "서버에서 필요한 SSH 명령을 실행할 수 없습니다.",
   COMMAND_FAILED: "서버의 파일 작업 명령이 실패했습니다.",
   COMMAND_OUTPUT_INVALID: "서버의 파일 정보 응답 형식이 올바르지 않습니다.",

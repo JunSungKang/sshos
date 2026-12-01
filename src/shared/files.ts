@@ -23,6 +23,13 @@ export function validName(value: string): boolean {
     )
   );
 }
+export function archiveFolderName(name: string): string | null {
+  if (!validName(name)) return null;
+  const suffix = /(?:\.tar\.gz|\.tgz)$/iu.exec(name);
+  if (!suffix) return null;
+  const stem = name.slice(0, suffix.index);
+  return validName(stem) ? stem : "archive";
+}
 export function displayName(value: string): string {
   return (
     Array.from(value)
