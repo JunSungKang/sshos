@@ -1,4 +1,4 @@
-:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#edf6f4;background:#123c47;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button{font:inherit}.desktop{min-width:1120px;min-height:760px;height:100vh;display:grid;grid-template-rows:44px 1fr 60px 56px;background:radial-gradient(ellipse at 90% 80%,#397e7e 0%,transparent 65%),#123c47}header,footer{display:flex;align-items:center;gap:42px;background:#102d35;padding:0 24px}header strong{font-size:21px}small{font-size:13px;font-weight:400;margin-left:12px;color:#acd0cb}.connection{margin-left:auto;font-size:13px;color:#b9d6d0}.welcome{margin:auto;max-width:760px;text-align:center;padding:50px}.mark{margin:auto auto 28px;width:68px;height:68px;background:#daeee8;border-radius:20px;color:#087f78;display:grid;place-items:center;font-size:35px;font-weight:700}.eyebrow{font-size:13px;letter-spacing:.2em;color:#a3d3c6}h1{font-size:36px;font-weight:600;letter-spacing:-.03em;margin:18px 0}p{color:#c0dbd7;line-height:1.8}.notice{font-size:13px;max-width:520px;margin:36px auto 20px}output{font-size:13px;color:#98cfb9}.transfers{display:flex;align-items:center;gap:28px;padding:0 24px;background:#13343e;border-top:1px solid #426b70;font-size:13px}.transfers span:last-child{margin-left:auto}footer{font-size:13px;gap:24px}footer span:last-child{margin-left:auto}
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#edf6f4;background:#123c47;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button{font:inherit}.desktop{min-width:1120px;min-height:760px;height:100vh;display:grid;grid-template-rows:44px 1fr 60px 56px;background:radial-gradient(ellipse at 90% 80%,#397e7e 0%,transparent 65%),#123c47}header,footer{display:flex;align-items:center;gap:42px;background:#102d35;padding:0 24px}header strong{font-size:21px}small{font-size:13px;font-weight:400;margin-left:12px;color:#acd0cb}.connection{margin-left:auto;font-size:13px;color:#b9d6d0}.welcome{margin:auto;max-width:760px;text-align:center;padding:50px}.mark{margin:auto auto 28px;width:68px;height:68px;background:#daeee8;border-radius:20px;color:#087f78;display:grid;place-items:center;font-size:35px;font-weight:700}.eyebrow{font-size:13px;letter-spacing:.2em;color:#a3d3c6}h1{font-size:36px;font-weight:600;letter-spacing:-.03em;margin:18px 0}p{color:#c0dbd7;line-height:1.8}.notice{font-size:13px;max-width:520px;margin:36px auto 20px}output{font-size:13px;color:#98cfb9}.transfers{display:flex;align-items:center;gap:28px;padding:0 24px;background:#13343e;border-top:1px solid #426b70;font-size:13px}footer{font-size:13px;gap:24px}footer span:last-child{margin-left:auto}
 .workspace{position:relative;overflow:auto;padding:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}.field-row{display:grid;grid-template-columns:96px 1fr;gap:16px}.storage-error button{background:#fff;border:1px solid #abc6c4;padding:8px 14px;border-radius:4px;color:#174e50;cursor:pointer}.key-picker{display:flex;align-items:center;gap:10px;font-size:13px}.storage-error{background:#fce9e6;color:#7d2723;padding:14px;max-width:800px;border-radius:5px}.storage-error p{color:inherit;overflow-wrap:anywhere}.storage-notice{margin:0;color:#f8e5b9;font-size:13px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #58baa9;outline-offset:2px}
 .connection-dialog{width:500px;border:1px solid #abc6c4;border-radius:9px;padding:26px;background:#f8fafb;color:#16313b;box-shadow:0 18px 90px #001b2c70}.connection-dialog::backdrop{background:#061f2a88}.connection-dialog code{display:block;padding:14px;background:#e8f1ee;font-size:13px;overflow-wrap:anywhere}.connection-dialog p{font-size:13px;color:#496870}.connection-dialog .check{flex-direction:row;align-items:center;font-size:13px;font-weight:400}.connection-dialog .check input{height:auto;width:auto}
 .desktop-area{overflow:hidden;position:relative}.desktop-icons{display:flex;flex-direction:column;gap:22px;padding:28px;width:130px}.desktop-icons button{display:flex;flex-direction:column;align-items:center;gap:8px;color:#f1f8f5;border:1px solid transparent;background:transparent;padding:8px;font-size:13px;cursor:default}.desktop-icons button:focus{background:#396c7299;border-color:#83b9b1;border-radius:5px}.desktop-icons button span{display:grid;place-items:center;width:58px;height:58px;border-radius:15px;background:#e5f3ee;color:#087f78;font-size:27px}.internal-window{display:flex;flex-direction:column;box-shadow:0 9px 25px #062b354d;border:1px solid #7ea5a6;border-radius:8px;background:#f8fafb;color:#16313b;overflow:hidden}.internal-window[hidden]{display:none}.internal-window.focused{border-color:#6db5a9;box-shadow:0 14px 38px #06232b66}.window-title{height:40px;min-height:40px;display:flex;align-items:center;gap:10px;user-select:none;touch-action:none;background:#edf5f3;border-bottom:1px solid #d3e2df}.window-title strong{font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.window-title button{width:35px;height:35px;border:0;background:transparent;color:#47666d;cursor:pointer}.window-title button:hover{background:#d5e6df}.window-title button:last-child:hover{background:#bb534a;color:white}.window-body{flex:1;min-height:0;overflow:auto}.window-resize{position:absolute;bottom:0;right:0;width:15px;height:15px;cursor:nwse-resize;touch-action:none}.window-menu{position:absolute;top:34px;left:4px;background:#fff;padding:5px;border:1px solid #bdd1cf;box-shadow:0 5px 15px #173a3b33;z-index:2;list-style:none;margin:0}.window-menu button{border:0;background:#fff;min-width:110px;padding:8px;color:#16313b}.window-menu button:hover{background:#e3f1ed}.taskbar{gap:8px}.taskbar button{background:#183e47;border:1px solid transparent;color:#d8ece4;padding:9px 15px;border-radius:5px;font:inherit;cursor:pointer}.taskbar button.active{background:#30615f;border-color:#6cb6a5}.taskbar span{margin-left:auto}.start-menu{position:fixed;bottom:56px;left:8px;display:flex;flex-direction:column;background:#e9f2ef;border:1px solid #9cbbb4;padding:8px;z-index:2147483647;box-shadow:0 5px 18px #082a3f66}.start-menu button{border:0;background:transparent;text-align:left;padding:12px 26px;color:#173e43}.start-menu button:hover{background:#cce2db}.transfers button{margin-left:auto;border:0;background:transparent;color:#dceee6;cursor:pointer}.engine-state button{pointer-events:auto;margin-left:12px;padding:5px 8px;border:1px solid #8cb7aa;border-radius:4px;color:#153c40;background:#edf4eb;cursor:pointer}.engine-state{position:absolute;right:20px;bottom:12px;color:#b8d4cc;font-size:13px;pointer-events:none}.desktop-notice{position:absolute;right:20px;bottom:40px;background:#f9ead0;color:#6c4e18;padding:12px;border-radius:5px;z-index:2147483646}.app-content{padding:24px}.app-content p{color:#496870;font-size:13px}.server-picker{position:fixed;top:40%;left:35%;background:#f3f9f6;padding:24px;color:#16313b;border:1px solid #98bbb2;z-index:2147483647}.storage-error{position:fixed;left:25%;top:15%;z-index:2147483647}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -11,7 +11,7 @@
 
 .viewer-pane{height:100%;display:flex;flex-direction:column;color:#16313b;font-size:13px}.viewer-toolbar{display:flex;align-items:center;gap:16px;padding:10px;border-bottom:1px solid #cfdfd9}.viewer-toolbar button,.viewer-toolbar select{padding:6px 10px;border:1px solid #afc8bd;border-radius:4px;background:#fff;color:#174e50;font:inherit}.viewer-toolbar button:disabled{opacity:.45}.viewer-toolbar strong{font-size:13px;font-weight:400}.viewer-toolbar label{margin-left:auto;display:flex;gap:8px;align-items:center}.viewer-location{display:flex;gap:14px;padding:8px 12px;font-size:13px;overflow-wrap:anywhere;background:#edf5f3}.viewer-location code{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;unicode-bidi:isolate}.viewer-viewport{flex:1;min-height:0;overflow:auto;background:#fff}.viewer-pane p{color:#476568}.viewer-empty{padding:20px;color:#476568;font-size:13px}.viewer-status,.viewer-metadata{padding:6px 12px;color:#476568;border-top:1px solid #cfdfd9;font-size:13px;display:block;background:#edf5f3}.image-surface{width:max-content;min-width:100%;min-height:100%;display:grid;place-items:center;padding:16px}.image-surface canvas{display:block}.viewer-text{height:100%;overflow:auto;position:relative;color:#17333b;font:13px/20px ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4;outline-offset:-3px}.virtual-text-line{display:flex;white-space:pre;min-width:100%;width:max-content}.virtual-text-line>span{min-width:56px;text-align:right;padding:0 12px 0 4px;background:#edf3f0;color:#55736c;user-select:none}.virtual-text-line pre{margin:0;padding:0 14px;font:inherit;white-space:pre;unicode-bidi:plaintext}.viewer-text.all-selected pre{background:#c8e4d6}
 
-.transfer-dialog{width:min(850px,92vw);max-height:90vh;overflow:auto}.transfer-candidates{max-height:38vh;overflow:auto;border:1px solid #c0d5cf}.transfer-candidates article{padding:12px;border-bottom:1px solid #c0d5cf}.connection-dialog .transfer-select{flex-direction:row;align-items:center;margin:0;gap:10px}.transfer-select input{width:auto}.transfer-select strong{flex:1;overflow-wrap:anywhere}.transfer-select span{font-size:13px}.transfer-candidates p{margin:6px 0;line-height:1.5}.transfer-rename{display:flex;gap:8px}.transfer-rename input{flex:1;min-width:0}.transfer-progress{display:flex;flex-direction:column;font-size:13px;gap:2px}.transfer-progress progress{width:100%;height:4px;accent-color:#4bb29e}.shelf-task{min-width:140px;max-width:340px;flex:1;display:grid;grid-template-columns:1fr auto;column-gap:8px}.shelf-task>strong{grid-column:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shelf-task .transfer-progress{grid-column:1}.shelf-task>button{grid-row:1/3;grid-column:2;padding:4px}.transfers{gap:16px;position:relative;z-index:2147483647}.transfers>span{font-size:13px;white-space:nowrap}.transfers>button{white-space:nowrap}.transfers button:disabled,.connection-dialog button:disabled{opacity:.45}.task-manager .transfer-progress{margin:10px 0;width:min(100%,500px)}
+.transfer-dialog{width:min(850px,92vw);max-height:90vh;overflow:auto}.transfer-candidates{max-height:38vh;overflow:auto;border:1px solid #c0d5cf}.transfer-candidates article{padding:12px;border-bottom:1px solid #c0d5cf}.connection-dialog .transfer-select{flex-direction:row;align-items:center;margin:0;gap:10px}.transfer-select input{width:auto}.transfer-select strong{flex:1;overflow-wrap:anywhere}.transfer-select span{font-size:13px}.transfer-candidates p{margin:6px 0;line-height:1.5}.transfer-rename{display:flex;gap:8px}.transfer-rename input{flex:1;min-width:0}.transfer-progress{display:flex;flex-direction:column;font-size:13px;gap:2px}.transfer-progress progress{width:100%;height:4px;accent-color:#4bb29e}.transfers button:disabled,.connection-dialog button:disabled{opacity:.45}.task-manager .transfer-progress{margin:10px 0;width:min(100%,500px)}
 
 .execution-dialog{width:min(720px,92vw);max-height:90vh;overflow:auto}.execution-arguments{max-height:30vh;overflow:auto;padding:0 18px}.execution-arguments label{display:grid;grid-template-columns:70px 1fr auto;align-items:center;margin:8px 0}.execution-dialog select{padding:8px;color:#16313b;border:1px solid #adc6ba;background:#fff}.execution-pane{height:100%;display:flex;flex-direction:column;color:#173d42;font-size:13px}.execution-toolbar{display:flex;gap:10px;align-items:center;padding:10px;background:#edf5f2}.execution-toolbar strong{margin-right:auto}.execution-toolbar button{font:inherit;background:#fff;border:1px solid #aec7be;border-radius:4px;padding:6px 10px;color:#174e50}.execution-toolbar button:disabled{opacity:.4}.execution-location{padding:8px 12px;background:#e1efea;font-size:13px;overflow-wrap:anywhere}.execution-location code{display:block}.execution-status{margin:0;padding:5px 12px;color:#476568;font-size:13px;line-height:1.5}.execution-lines{flex:1;min-height:0;overflow:auto;background:#152e35;color:#e2ece7;position:relative;font-family:ui-monospace,monospace;user-select:text}.execution-line{display:flex;gap:12px;white-space:pre;line-height:20px;font-size:13px;min-width:100%;padding:0 12px}.execution-line>span{color:#80aaa2;font-size:13px;width:42px;flex-shrink:0}.execution-line.stderr code{color:#ffd1bd}.execution-line>code{font:inherit;white-space:pre}
 
@@ -172,12 +172,86 @@
 #root .mode-switch{gap:var(--space-1)}
 #root .mode-switch button{min-height:32px;padding:5px 14px}
 #root .terminal-host{padding:var(--space-3)}
+/* FitAddon measures this element's dimensions as space available for terminal cells. */
+.terminal-viewport{height:100%;min-width:0}
+.terminal-viewport .xterm .xterm-viewport{background-color:var(--background)}
 #root .terminal-context{gap:var(--space-2);flex-wrap:wrap}
-#root .taskbar{gap:var(--space-2);padding-inline:var(--space-3)}
-#root .taskbar button{min-height:36px;padding:8px 14px}
-#root .taskbar button.active{color:var(--accent-text)}
-#root .transfers{gap:var(--space-4);padding-inline:var(--space-4)}
-#root .transfers button{min-height:36px;padding:8px 14px}
+#root .taskbar {
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+#root .taskbar button {
+  min-width: 6rem;
+  max-width: min(24ch, 100%);
+  min-height: 36px;
+  padding: 6px 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#root .taskbar button.active { color: var(--accent-text); }
+#root .transfers {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-4);
+}
+#root .transfers button {
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 14px;
+  white-space: nowrap;
+}
+.shelf-activity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.shelf-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: center;
+  flex: 1 0 11rem;
+  max-width: 27rem;
+  line-height: 16px;
+}
+.shelf-task > strong, .shelf-task > .transfer-progress { grid-column: 1; }
+.shelf-task > button { grid-area: 1 / 2 / span 2; }
+.shelf-task > strong, .shelf-task .transfer-phase, .shelf-summary > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.transfer-progress-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.transfer-percent { flex: none; font-variant-numeric: tabular-nums; }
+.shelf-task .transfer-progress {
+  min-width: 0;
+  gap: 2px;
+  color: var(--secondary);
+}
+.shelf-task progress { display: block; height: 6px; border-radius: 3px; }
+.shelf-summary {
+  display: grid;
+  max-width: 27ch;
+  line-height: 16px;
+  color: var(--secondary);
+}
+.shelf-summary > [role="status"] { color: var(--danger-text); }
 #root .task-manager{padding:var(--space-5)}
 #root .task-manager article{padding:var(--space-4);margin-bottom:var(--space-4)}
 #root .task-manager button,#root .connection-dialog button{margin:var(--space-1) var(--space-2) var(--space-1) 0}

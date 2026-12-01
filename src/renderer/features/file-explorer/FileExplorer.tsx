@@ -6,7 +6,12 @@ import { reportWindowLimit } from "../desktop/window-limit";
 import { errorCodeOf } from "../../../shared/errors";
 import { ErrorPanel } from "../../ErrorPanel";
 import { useEffect, useRef, useState } from "react";
-import type { DirectoryPage, EntryView } from "../../../shared/files";
+import {
+  archiveFolderName,
+  type DirectoryPage,
+  type EntryView,
+} from "../../../shared/files";
+import type { MutationOperation } from "../../../shared/mutations";
 import type { SessionView } from "../../../shared/session-contracts";
 import { ExecutionDialog } from "../execution/ExecutionDialog";
 import type { WindowModel } from "../../../shared/windows";
@@ -75,7 +80,7 @@ export function FileExplorer({
     [picking, setPicking] = useState(false);
   const nativeBusy = useRef(false);
   const [mutation, setMutation] = useState<{
-    operation: "mkdir" | "rename" | "delete";
+    operation: MutationOperation;
     token: string;
     name: string;
   } | null>(null);
@@ -811,6 +816,18 @@ export function FileExplorer({
                 name: context.row.name,
               })
             }
+            {...(context.row.type === "file" &&
+            context.row.entryToken &&
+            archiveFolderName(context.row.name) !== null
+              ? {
+                  extract: () =>
+                    setMutation({
+                      operation: "extract",
+                      token: context.row.entryToken!,
+                      name: context.row.name,
+                    }),
+                }
+              : {})}
             properties={() => setProperties(context.row.entryToken!)}
             {...(relay && copySource(context.row)
               ? {

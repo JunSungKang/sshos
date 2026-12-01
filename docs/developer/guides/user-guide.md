@@ -24,6 +24,8 @@ The file explorer combines tree and list. Open folders to navigate; double-click
 
 Desktop lists, properties and confirmed file/folder changes use SSH commands. Opening file contents, HTML resources, saving text and transferring files require SFTP separately. Unavailable SFTP does not disable command-backed browsing.
 
+Right-click a regular `.tar.gz` or `.tgz` file in Desktop or a file window and choose **압축 해제…**. Review the suggested new folder name, preview the server and paths, then confirm. The folder is created beside the archive. If the name is taken, enter a different one. Extraction uses Python 3 on the connected server over SSH. The original archive stays in place. Supported archives contain ordinary files and directories. Links and special entries are refused. Limits are 256 MiB of compressed input, 512 MiB of file contents, 10,000 entries or output paths, and 45 seconds of server processing. Tasks reports completion or a possible partial result and identifies the destination to inspect after an interruption.
+
 Use Refresh to see external changes. Viewers require an explicit reread; they do not watch the server. The last listing/content can remain visible read-only after disconnect, with its read time.
 
 ## Copy a file between servers

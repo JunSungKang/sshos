@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { archiveFolderName } from "../../shared/files";
 import { mutationClaims } from "../../shared/file-policies/mutation-claims";
 import { PathLocks } from "../../shared/file-policies/path-locks";
 import {
@@ -11,6 +12,12 @@ import {
 import { errorCodeOf } from "../../shared/errors";
 import { UbuntuMetadata } from "./metadata/ubuntu-metadata";
 import { runCommand, type CommandAccess } from "./metadata/command-runner";
+import {
+  ARCHIVE_PROBE_COMMAND,
+  MAX_ARCHIVE_BYTES,
+  archiveExtractionCommand,
+  extractArchive,
+} from "./archive-extraction";
 import {
   quotePath,
   renameEnvironmentCommand,
@@ -52,6 +59,11 @@ export class FileMutations {
         throw new Error("PATH_UNSUPPORTED");
     if (spec.source && spec.source === spec.destination)
       throw new Error("NAME_CONFLICT");
+    if (
+      spec.operation === "extract" &&
+      (spec.type !== "file" || !archiveFolderName(posix.basename(spec.source!)))
+    )
+      throw new Error("PATH_UNSUPPORTED");
     return spec;
   }
   private async verifyRenameSupport(access: CommandAccess, parent: string) {
@@ -99,6 +111,8 @@ export class FileMutations {
         mode: value.mode,
         identity: `${value.device}:${value.inode}`,
       });
+      if (spec.operation === "extract" && stat.size > MAX_ARCHIVE_BYTES)
+        throw new Error("ARCHIVE_LIMIT");
     }
     if (spec.destination) {
       const q = quotePath(spec.destination);
@@ -114,10 +128,20 @@ export class FileMutations {
     return stat;
   }
   async inspect(serverId: string, generation: number, raw: MutationSpec) {
-    return this.inspectWith(
-      this.access(serverId, generation),
-      this.validate(raw),
-    );
+    const spec = this.validate(raw);
+    const access = this.access(serverId, generation);
+    const stat = await this.inspectWith(access, spec);
+    if (spec.operation === "extract") {
+      const probe = await runCommand(access, ARCHIVE_PROBE_COMMAND, 256, 15000);
+      if (
+        probe.code !== 0 ||
+        probe.stderr ||
+        probe.truncated ||
+        probe.bytes.length
+      )
+        throw new Error("ARCHIVE_UNAVAILABLE");
+    }
+    return stat;
   }
   async prepare(
     serverId: string,
@@ -132,7 +156,7 @@ export class FileMutations {
     if (!this.locks.acquire(taskId, serverId, mutationClaims(spec)))
       return false;
     try {
-      const stat = await this.inspect(serverId, generation, spec);
+      const stat = await this.inspectWith(this.access(serverId, generation), spec);
       if (JSON.stringify(stat) !== JSON.stringify(expected))
         throw new Error("SOURCE_CHANGED");
       this.tasks.set(taskId, {
@@ -178,6 +202,20 @@ export class FileMutations {
       const now = await this.inspectWith(access, spec);
       if (JSON.stringify(now) !== JSON.stringify(task.stat))
         throw new Error("SOURCE_CHANGED");
+      if (spec.operation === "extract") {
+        const destination = spec.destination!;
+        const command = archiveExtractionCommand(spec.source!, destination, now!);
+        task.sent = true;
+        return await extractArchive(access, command, async (identity) => {
+          const metadata = new UbuntuMetadata(access);
+          await metadata.verifyDirectory(spec.parent);
+          const observed = await metadata.properties(destination);
+          return (
+            observed.type === "directory" &&
+            `${observed.device}:${observed.inode}` === identity
+          );
+        });
+      }
       if (spec.operation === "rename")
         await this.verifyRenameSupport(access, spec.parent);
       const src = spec.source ? quotePath(spec.source) : "",

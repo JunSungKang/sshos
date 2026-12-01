@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { remotePathSchema } from "./files";
 
+export const mutationOperationSchema = z.enum(["mkdir", "delete", "rename", "extract"]);
+export type MutationOperation = z.infer<typeof mutationOperationSchema>;
+
 export const mutationSpecSchema = z
   .object({
-    operation: z.enum(["mkdir", "delete", "rename"]),
+    operation: mutationOperationSchema,
     parent: remotePathSchema,
     source: remotePathSchema.nullable(),
     destination: remotePathSchema.nullable(),
@@ -84,7 +87,7 @@ export const mutationReceiptSchema = z
     backendEpoch: z.uuid(),
     endpointSnapshot: endpointSnapshotSchema,
     hostKeyFingerprint: z.string().max(128),
-    operation: z.enum(["mkdir", "delete", "rename", "edit"]),
+    operation: z.enum([...mutationOperationSchema.options, "edit"]),
     tempPath: remotePathSchema.optional(),
     source: remotePathSchema.nullable(),
     destination: remotePathSchema.nullable(),
@@ -124,9 +127,7 @@ export type TaskSummary = {
   taskId: string;
   kind: "file_mutation" | "file_transfer" | "gui_exec" | "pty";
   operation:
-    | "mkdir"
-    | "delete"
-    | "rename"
+    | MutationOperation
     | "edit"
     | "upload"
     | "download"

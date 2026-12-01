@@ -1,5 +1,8 @@
 import { errorCodeOf, errorMessages, type ErrorCode } from "./errors";
 const actions: Partial<Record<ErrorCode, readonly string[]>> = {
+  ARCHIVE_INVALID: ["일반 파일과 폴더로 구성된 tar.gz 또는 tgz 압축 파일을 선택하세요."],
+  ARCHIVE_LIMIT: ["압축 파일을 더 작은 단위로 나눠 주세요."],
+  ARCHIVE_UNAVAILABLE: ["서버에서 /usr/bin/python3와 gzip·tarfile 모듈을 사용할 수 있는지 확인하세요."],
   INPUT_LIMIT: [
     "대기 입력이 처리될 때까지 기다리세요. 거절된 입력은 자동으로 다시 보내지 않습니다.",
   ],

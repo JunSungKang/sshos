@@ -106,6 +106,7 @@ export function TaskManager({
             {
               {
                 mkdir: "폴더 생성",
+                extract: "압축 해제",
                 rename: "이름 변경",
                 edit: "텍스트 저장",
                 delete: "삭제",
@@ -140,6 +141,9 @@ export function TaskManager({
                   : "제거 결과 확인 필요"}
               </p>
             )}
+          {row.operation === "extract" && (row.phase === "partial" || row.phase === "result_unknown") && (
+            <p>대상 폴더에 일부 파일이 있을 수 있습니다. 폴더의 내용을 확인하세요.</p>
+          )}
           {row.errorCode && (
             <ErrorPanel
               error={row.errorCode}
@@ -294,10 +298,10 @@ export function TaskManager({
                 {detail.kind === "file_mutation" ? (
                   <>
                     <br />
-                    {detail.operation === "edit"
-                      ? "원본 교체 응답: "
-                      : "원본 제거 응답: "}
-                    {detail.sourceRemovalConfirmed ? "확인" : "미확인"}
+                    {detail.operation === "extract"
+                      ? "원본 압축 파일 보존 작업"
+                      : (detail.operation === "edit" ? "원본 교체 응답: " : "원본 제거 응답: ") +
+                        (detail.sourceRemovalConfirmed ? "확인" : "미확인")}
                   </>
                 ) : (
                   <>
