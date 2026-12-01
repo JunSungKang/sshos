@@ -52,7 +52,7 @@ def parts_of(name):
     if name.startswith("/") or "\\" in name or any(invisible(c) for c in name):
         refuse()
     parts = [p for p in name.split("/") if p not in ("", ".")]
-    if ".." in parts or not name or len(os.fsencode(name)) > 4095 or len(parts) > 64:
+    if ".." in parts or not name or len(name.encode("utf-8", "strict")) > 4095 or len(parts) > 64:
         refuse()
     if any(len(os.fsencode(part)) > 255 for part in parts):
         refuse()
@@ -188,7 +188,9 @@ def unpack(reader, output):
         headers += 1
         if headers > MAX_ENTRIES:
             refuse("ARCHIVE_LIMIT")
-        member = tarfile.TarInfo.frombuf(header, "utf-8", "strict")
+        # GNU/PAX base headers can split a UTF-8 character at byte 100.
+        # Validate the definitive name in parts_of after processing its override.
+        member = tarfile.TarInfo.frombuf(header, "utf-8", "surrogateescape")
         if member.size < 0:
             refuse()
         if member.type in (tarfile.XHDTYPE, tarfile.XGLTYPE, tarfile.GNUTYPE_LONGNAME):

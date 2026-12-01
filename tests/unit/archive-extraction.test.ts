@@ -102,6 +102,37 @@ describe.skipIf(process.platform === "win32" || !existsSync("/usr/bin/python3"))
     expect(await readdir(empty.destination)).toEqual([]);
   });
 
+  it.each(["long", "invalid-base", "invalid-long"] as const)(
+    "validates the definitive GNU UTF-8 name produced by Python tarfile (%s)",
+    async (kind) => {
+      const longName = "한".repeat(40) + ".txt";
+      const generate = [
+        "import io, sys, tarfile",
+        'kind, long_name = sys.argv[1:]',
+        'name = "short" if kind == "invalid-base" else long_name',
+        'if kind != "long": name += chr(0xdcff)',
+        'content = "내용".encode("utf-8")',
+        'with tarfile.open(fileobj=sys.stdout.buffer, mode="w:gz", format=tarfile.GNU_FORMAT, encoding="utf-8", errors="surrogateescape") as archive:',
+        "    entry = tarfile.TarInfo(name)",
+        "    entry.size = len(content)",
+        "    archive.addfile(entry, io.BytesIO(content))",
+      ].join("\n");
+      const { stdout } = await run(
+        "/usr/bin/python3",
+        ["-I", "-B", "-c", generate, kind, longName],
+        { encoding: "buffer" },
+      );
+      const file = await sample(stdout);
+      if (kind === "long") {
+        expect(await file.extract()).toMatch(/^OK /);
+        expect(await readFile(join(file.destination, longName), "utf8")).toBe("내용");
+      } else {
+        expect(await file.extract()).toBe("FAILED ARCHIVE_INVALID\n");
+        await expect(lstat(file.destination)).rejects.toMatchObject({ code: "ENOENT" });
+      }
+    },
+  );
+
   it.skipIf(!existsSync("/usr/bin/tar"))("opens a gzip archive produced by the system tar utility", async () => {
     const source = await sample(packed());
     await mkdir(join(source.root, "문서"));
