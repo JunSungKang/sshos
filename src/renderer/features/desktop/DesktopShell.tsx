@@ -1070,6 +1070,7 @@ export function DesktopShell({
             .map((row) => (
               <button
                 className={row.focused ? "active" : ""}
+                title={titles[row.windowId]?.name ?? labels[row.kind]}
                 data-window-id={row.windowId}
                 key={row.windowId}
                 onClick={() => restoreWindow(row.windowId)}

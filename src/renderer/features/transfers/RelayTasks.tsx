@@ -3,6 +3,7 @@ import { userMessage } from "../../../shared/errors";
 import type { RelayView } from "../../../shared/relay";
 import { RelayEndpointLabel } from "./RelayDialog";
 import { useRelayActions, useRelayJobs } from "./RelayWorkspace";
+import { TransferMeter } from "./TransferMeter";
 
 const phaseLabel: Record<RelayView["phase"], string> = {
   queued: "전송 대기",
@@ -50,59 +51,57 @@ export function relayInFlight(job: RelayView) {
     "waiting_for_space",
   ].includes(job.phase);
 }
-function RelayProgress({ job }: { job: RelayView }) {
+function RelayProgress({
+  job, compact = false,
+}: {
+  job: RelayView;
+  compact?: boolean;
+}) {
   const moving = [
     "receiving",
     "verifying_local",
     "sending",
     "verifying_remote",
   ].includes(job.phase);
+  if (!moving && !compact) return <span>{phaseLabel[job.phase]}</span>;
   return (
-    <span className="transfer-progress">
-      <span>
-        {phaseLabel[job.phase]}
-        {moving && (
-          <>
-            {" "}
-            · {job.bytes.toLocaleString()} / {job.size.toLocaleString()} byte
-            {job.rate !== null && (
-              <> · {Math.round(job.rate).toLocaleString()} byte/s</>
-            )}
-          </>
-        )}
-      </span>
-      {moving && (
-        <progress
-          aria-label={phaseLabel[job.phase]}
-          max={Math.max(job.size, 1)}
-          value={job.bytes}
-        />
-      )}
-    </span>
+    <TransferMeter
+      label={phaseLabel[job.phase]}
+      count={job.bytes}
+      total={job.size}
+      speed={job.rate}
+      compact={compact}
+      measuring={moving}
+    />
   );
 }
 
-export function RelayShelfCard({ job }: { job: RelayView }) {
-  const [error, setError] = useState("");
+export function RelayShelfCard({
+  job, onError,
+}: {
+  job: RelayView;
+  onError(message: string): void;
+}) {
   return (
-    <div className="shelf-task relay-shelf-card" aria-label="서버 간 복사">
-      <strong title={job.source.path + " → " + job.destination.path}>
+    <div className="shelf-task" aria-label="서버 간 복사">
+      <strong
+        title={`${job.source.name} · ${job.source.path} → ${job.destination.name} · ${job.destination.path}`}
+      >
         {job.source.name} → {job.destination.name} ·{" "}
         {job.destination.path.split("/").at(-1)}
       </strong>
-      <RelayProgress job={job} />
+      <RelayProgress job={job} compact />
       {job.cancelable && (
         <button
           onClick={() =>
             void window.sshOS.relay
               .cancel(job.id)
-              .catch((failure) => setError(userMessage(failure)))
+              .catch((failure) => onError(userMessage(failure)))
           }
         >
           취소
         </button>
       )}
-      {error && <span role="alert">{error}</span>}
     </div>
   );
 }

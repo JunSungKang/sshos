@@ -50,6 +50,7 @@ export function TerminalPane({
     fileEpoch = useRef(0),
     sendingFile = useRef(false);
   const host = useRef<HTMLDivElement>(null),
+    viewport = useRef<HTMLDivElement>(null),
     instance = useRef<Instance | null>(null),
     data = useRef<TerminalDescriptor | null>(null),
     queue = useRef<TerminalInputQueue | null>(null),
@@ -167,8 +168,8 @@ export function TerminalPane({
     if (
       !current ||
       !show.current ||
-      !host.current?.clientWidth ||
-      !host.current.clientHeight
+      !viewport.current?.clientWidth ||
+      !viewport.current.clientHeight
     )
       return;
     const dimensions = current.fit.proposeDimensions();
@@ -184,6 +185,8 @@ export function TerminalPane({
       resizeTimer.current = null;
       const latest = data.current;
       if (
+        show.current &&
+        instance.current === current &&
         latest?.terminalToken === value?.terminalToken &&
         latest?.status === "ready" &&
         latest.runtime.execution.active
@@ -445,7 +448,7 @@ export function TerminalPane({
       }
       return true;
     });
-    terminal.open(host.current!);
+    terminal.open(viewport.current!);
     terminal.textarea?.setAttribute("aria-label", "원격 터미널 입력");
     const stopClipboard = registerTerminalClipboard(host.current!, (text) => {
       if (!show.current) return;
@@ -639,7 +642,7 @@ export function TerminalPane({
         void metadata.current();
       }, 1000),
       observer = new ResizeObserver(applySize);
-    if (host.current) observer.observe(host.current);
+    if (viewport.current) observer.observe(viewport.current);
     return () => {
       alive.current = false;
       flow.current++;
@@ -925,7 +928,9 @@ export function TerminalPane({
           }
         }}
         onPointerDown={() => setMenu(false)}
-      />
+      >
+        <div className="terminal-viewport" ref={viewport} />
+      </div>
       {fileOver && (
         <p className="terminal-notice" role="status">
           여기에 놓아 이 터미널에 보낼 텍스트 미리보기

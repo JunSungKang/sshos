@@ -71,12 +71,3 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-#root .relay-shelf-card {
-  min-width: 8rem;
-  flex-shrink: 1;
-}
-#root .relay-shelf-card > strong {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
