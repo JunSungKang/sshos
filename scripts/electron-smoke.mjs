@@ -153,8 +153,15 @@ try {
     exact: true,
   });
   await settingsWindow.waitFor();
-  const bounds = await settingsWindow.boundingBox();
-  assert.ok(bounds && bounds.x >= 184 && bounds.y >= 48);
+  const [bounds, workspace, sidebar, status] = await Promise.all([
+    settingsWindow.boundingBox(), page.locator(".desktop-area").boundingBox(),
+    page.locator(".sidebar").boundingBox(), page.locator(".desktop-statusbar").boundingBox(),
+  ]);
+  assert.ok(bounds && workspace && sidebar && status);
+  assert.ok(workspace.x >= sidebar.x + sidebar.width - 1);
+  assert.ok(bounds.x >= workspace.x - 1 && bounds.y >= workspace.y - 1);
+  assert.ok(bounds.x + bounds.width <= workspace.x + workspace.width + 1);
+  assert.ok(bounds.y + bounds.height <= Math.min(workspace.y + workspace.height, status.y) + 1);
   await expect(
     page.getByRole("button", { name: "Desktop", exact: true }),
   ).toBeVisible();

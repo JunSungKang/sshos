@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { z } from "zod";
+import { errorCodeOf } from "../../shared/errors";
 import { archiveFolderName, validName } from "../../shared/files";
 import {
   initialStatSchema,
@@ -16,7 +17,8 @@ import {
 } from "../../shared/mutations";
 import { mutationClaims } from "../../shared/file-policies/mutation-claims";
 import type { ConnectionController } from "../connections/connections";
-import type { FileController } from "./files";
+import type { EntryCapability, FileController } from "./files";
+import { RemoteClipboard } from "./clipboard";
 import type { EngineGateway } from "../engine-gateway";
 import type { ReceiptRepository } from "../persistence/receipts";
 import {
@@ -75,7 +77,98 @@ export class MutationController {
       bytesPerSecond: null,
       cleanupPending: false,
     }),
-  ) {}
+  ) {
+    this.clipboard = new RemoteClipboard(
+      files,
+      (spec, browser) => this.inspectSpec(spec, browser),
+      (p) => this.commitPrepared(p),
+    );
+  }
+  private readonly clipboard: RemoteClipboard<Preview>;
+  private deletion?: {
+    id: string;
+    expires: number;
+    items: { token: string; preview: Preview }[];
+  };
+  private deleteVersion = 0;
+  private async deletePreview(payload: unknown) {
+    const input = z
+      .object({
+        windowId: z.uuid(),
+        entryTokens: z.array(z.uuid()).min(1).max(100),
+      })
+      .strict()
+      .parse(payload);
+    const version = ++this.deleteVersion;
+    delete this.deletion;
+    if (new Set(input.entryTokens).size !== input.entryTokens.length)
+      throw new Error("INPUT_INVALID");
+    const entries = input.entryTokens.map((token) =>
+      this.files.resolveEntry(token),
+    );
+    const first = entries[0]!;
+    const items: { token: string; preview: Preview }[] = [];
+    for (const [index, e] of entries.entries()) {
+      if (
+        e.browser.windowId !== input.windowId ||
+        e.browser.serverId !== first.browser.serverId ||
+        e.browser.generation !== first.browser.generation ||
+        e.path !== first.path
+      )
+        throw new Error("TOKEN_EXPIRED");
+      const token = input.entryTokens[index]!;
+      const spec: MutationSpec = {
+        operation: "delete",
+        parent: e.path,
+        type: e.type,
+        source: posix.join(e.path, e.rawName),
+        destination: null,
+      };
+      const preview = await this.inspectSpec(spec, e.browser);
+      if (!preview.stat?.identity) throw new Error("SOURCE_CHANGED");
+      this.files.resolveEntry(token);
+      if (version !== this.deleteVersion) throw new Error("REQUEST_CANCELLED");
+      items.push({ token, preview });
+    }
+    const id = randomUUID();
+    this.deletion = { id, items, expires: performance.now() + 60000 };
+    return {
+      id,
+      count: items.length,
+      directory: first.path,
+      names: entries.map((e) => e.rawName),
+    };
+  }
+  private async deleteApply(payload: unknown) {
+    const id = z.uuid().parse(payload),
+      batch = this.deletion;
+    if (!batch || batch.id !== id || performance.now() > batch.expires)
+      throw new Error("TOKEN_EXPIRED");
+    delete this.deletion;
+    let completed = 0;
+    try {
+      // Recheck the entire selection before issuing the first destructive call.
+      for (const { token, preview } of batch.items) {
+        const entry = this.files.resolveEntry(token);
+        const observed = await this.inspectSpec(preview.spec, entry.browser);
+        if (JSON.stringify(observed.stat) !== JSON.stringify(preview.stat))
+          throw new Error("SOURCE_CHANGED");
+      }
+      for (const { preview } of batch.items) {
+        await this.commitPrepared(preview);
+        completed++;
+      }
+      return { completed, errorCode: null };
+    } catch (e) {
+      return { completed, errorCode: errorCodeOf(e) };
+    }
+  }
+  private async commitPrepared(preview: Preview) {
+    const id = await this.startPrepared(preview, true);
+    const receipt = this.repository().get(id);
+    if (receipt?.phase !== "completed")
+      throw new Error(receipt?.errorCode ?? "RESULT_UNKNOWN");
+  }
   isActive(id: string): boolean {
     return this.running.has(id) || this.observations.has(id);
   }
@@ -269,7 +362,7 @@ export class MutationController {
   private async preview(payload: unknown): Promise<MutationPreview> {
     const input = z
       .object({
-        operation: mutationOperationSchema,
+        operation: mutationOperationSchema.exclude(["copy", "move"]),
         targetToken: z.uuid(),
         name: z.string().max(1024).optional(),
       })
@@ -280,7 +373,10 @@ export class MutationController {
     const entry =
       input.operation === "mkdir"
         ? null
-        : this.files.resolveEntry(input.targetToken);
+        : this.files.resolveEntry(
+            input.targetToken,
+            input.operation === "extract" ? "extract" : undefined,
+          );
     if (
       input.operation === "extract" &&
       (entry?.type !== "file" || archiveFolderName(entry.rawName) === null)
@@ -297,7 +393,27 @@ export class MutationController {
           : posix.join(target.path, input.name!),
       type: entry?.type ?? null,
     };
-    const { serverId, generation, sessionToken } = target.browser;
+    for (const [id, value] of this.previews)
+      if (value.deadline < performance.now()) this.previews.delete(id);
+    if (this.previews.size >= 20) throw new Error("REQUEST_BUSY");
+    const prepared = await this.inspectSpec(spec, target.browser);
+    if (entry?.viewerFile) this.files.resolveEntry(input.targetToken, "extract");
+    if (
+      entry?.viewerFile &&
+      (prepared.stat?.size !== entry.viewerFile.size ||
+        prepared.stat.mtime !== entry.viewerFile.mtime ||
+        prepared.stat.identity !== entry.viewerFile.identity)
+    )
+      throw new Error("SOURCE_CHANGED");
+    if (this.previews.size >= 20) throw new Error("REQUEST_BUSY");
+    this.previews.set(prepared.view.confirmationToken, prepared);
+    return prepared.view;
+  }
+  private async inspectSpec(
+    spec: MutationSpec,
+    browser: EntryCapability["browser"],
+  ): Promise<Preview> {
+    const { serverId, generation, sessionToken } = browser;
     this.validateSession(serverId, generation, sessionToken);
     this.repository().checkNew(serverId, mutationClaims(spec));
     const stat = initialStatSchema.nullable().parse(
@@ -310,9 +426,6 @@ export class MutationController {
     );
     this.validateSession(serverId, generation, sessionToken);
     const identity = this.connections.sessionIdentity(serverId, generation);
-    for (const [id, value] of this.previews)
-      if (value.deadline < performance.now()) this.previews.delete(id);
-    if (this.previews.size >= 20) throw new Error("REQUEST_BUSY");
     const token = randomUUID();
     const view: MutationPreview = {
       confirmationToken: token,
@@ -324,7 +437,7 @@ export class MutationController {
       destination: spec.destination,
       expiresAt: new Date(Date.now() + 60000).toISOString(),
     };
-    this.previews.set(token, {
+    return {
       spec,
       stat,
       serverId,
@@ -332,14 +445,19 @@ export class MutationController {
       sessionToken,
       deadline: performance.now() + 60000,
       view,
-    });
-    return view;
+    };
   }
   private async start(token: string): Promise<string> {
     const preview = this.previews.get(token);
     this.previews.delete(token);
     if (!preview || preview.deadline < performance.now())
       throw new Error("TOKEN_EXPIRED");
+    return this.startPrepared(preview, false);
+  }
+  private async startPrepared(
+    preview: Preview,
+    wait: boolean,
+  ): Promise<string> {
     if (this.running.size >= 100) throw new Error("TASK_LIMIT");
     this.validateSession(
       preview.serverId,
@@ -388,7 +506,8 @@ export class MutationController {
       throw error;
     }
     this.current.set(taskId, strictReceipt);
-    void this.run(strictReceipt, preview);
+    const execution = this.run(strictReceipt, preview);
+    if (wait) await execution;
     return taskId;
   }
   private async run(initial: MutationReceipt, preview: Preview): Promise<void> {
@@ -535,6 +654,12 @@ export class MutationController {
     };
   }
   async handle(action: string, payload: unknown): Promise<unknown> {
+    if (action === "file:deletePreview") return this.deletePreview(payload);
+    if (action === "file:deleteApply") return this.deleteApply(payload);
+    if (action === "file:clipboardSet") return this.clipboard.set(payload);
+    if (action === "file:clipboardPreview")
+      return this.clipboard.preview(payload);
+    if (action === "file:clipboardApply") return this.clipboard.apply(payload);
     if (action === "file:previewMutation") return this.preview(payload);
     if (action === "file:startMutation")
       return this.start(z.uuid().parse(payload));

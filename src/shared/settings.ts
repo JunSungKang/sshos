@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { themeIdSchema } from "./themes";
+export const desktopScaleSchema = z.int().min(70).max(150).multipleOf(5);
 export const settingsViewSchema = z
   .object({
     language: z.literal("ko"),
     saveSecrets: z.boolean(),
     showHiddenFiles: z.boolean().default(false),
     theme: themeIdSchema.default("chocolate"),
+    desktopScale: desktopScaleSchema.default(90),
+    sidebarCollapsed: z.boolean().default(false),
     hostTrust: z
       .array(
         z

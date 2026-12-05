@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { remotePathSchema } from "../files";
-export const viewerReadKindSchema = z.enum(["probe", "text", "image", "web"]);
+import { viewerKinds, type ViewerKind } from "./preview-policy";
+export const viewerReadKindSchema = z.enum(["probe", "web", ...viewerKinds]);
 export type ViewerReadKind = z.infer<typeof viewerReadKindSchema>;
 export const viewerMetadataSchema = z
   .object({
@@ -47,7 +48,8 @@ export type ViewerDescriptor = {
   viewerToken: string;
   viewerId: string;
   readGeneration: number;
-  kind: "text" | "image";
+  kind: ViewerKind;
+  offset?: number;
   name: string;
   path: string;
   serverId: string;

@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { isViewerKind, viewerKinds } from "./viewers/preview-policy";
 export const windowKindSchema = z.enum([
   "home",
   "connections",
   "files",
-  "text",
-  "image",
+  ...viewerKinds,
   "web",
   "execution",
   "terminal",
@@ -43,6 +43,11 @@ export const minimumWindow: Record<WindowKind, [number, number]> = {
   files: [640, 360],
   text: [480, 320],
   image: [480, 320],
+  media: [480, 320],
+  pdf: [480, 320],
+  archive: [480, 320],
+  workbook: [480, 320],
+  log: [480, 320],
   web: [640, 400],
   execution: [560, 320],
   terminal: [560, 320],
@@ -133,7 +138,7 @@ export class WindowManager {
     const previous = this.windows.find(
       (row) =>
         (singleton && row.kind === kind) ||
-        (["text", "image"].includes(kind) &&
+        (isViewerKind(kind) &&
           row.kind === kind &&
           row.serverId === serverId &&
           row.sessionGeneration === generation &&
@@ -147,8 +152,8 @@ export class WindowManager {
       this.windows.filter((row) => row.kind !== "home").length >= 12 ||
       (kind === "files" &&
         this.windows.filter((row) => row.kind === "files").length >= 6) ||
-      (["text", "image"].includes(kind) &&
-        this.windows.filter((row) => ["text", "image"].includes(row.kind))
+      (isViewerKind(kind) &&
+        this.windows.filter((row) => isViewerKind(row.kind))
           .length >= 4)
     )
       throw new Error("WINDOW_LIMIT");

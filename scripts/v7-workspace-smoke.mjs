@@ -93,18 +93,18 @@ try {
     )
     .toBe(true);
   const home = page.locator(".desktop-home:visible");
+  await home.getByRole("button",{name:"▦ 아이콘",exact:true}).click();
   await expect(home.locator(".desktop-entry")).toHaveCount(2);
-  await expect(home.getByText("projects", { exact: true })).toBeVisible();
+  await expect(home.locator('.desktop-entry[title="projects"]')).toBeVisible();
   await expect(home.getByText(".secret", { exact: true })).toHaveCount(0);
   await home
     .locator(".desktop-entry")
     .filter({ hasText: "projects" })
     .dblclick();
-  await expect(
-    page
-      .locator(".internal-window:visible")
-      .getByText("nested.txt", { exact: true }),
-  ).toBeVisible();
+  await expect(home.locator('.desktop-entry[title="nested.txt"]')).toBeVisible();
+  await home.getByRole("button", { name: "뒤로", exact: true }).click();
+  await home.locator('.desktop-entry[title="projects"]').click({button:"right"});
+  await page.getByRole("menuitem", { name:"새 창에서 열기" }).click();
   await page.screenshot({
     path: join(localPath("evidence"), "v7-desktop.png"),
   });
@@ -199,7 +199,8 @@ try {
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
   await expect(home.locator(".desktop-entry")).toHaveCount(2);
   const status = page.locator(".sidebar-status");
-  await expect(status).toContainText("v7 fixture");
+  await expect(status).toContainText("연결됨");
+  await expect(page.locator('.sidebar .server-workspace[aria-pressed="true"]')).toContainText("v7 fixture");
   const bounds = await status.boundingBox();
   assert.ok(bounds.x < 184 && bounds.y > 700);
   // A hidden live terminal must answer protocol requests without accepting hidden local keys.

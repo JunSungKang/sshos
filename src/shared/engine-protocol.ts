@@ -293,6 +293,7 @@ export const engineRequestSchema = z.discriminatedUnion("action", [
       path: remotePathSchema,
       parent: remotePathSchema,
       kind: viewerReadKindSchema,
+      range: z.object({ offset: z.int().nonnegative().safe(), size: z.int().nonnegative().safe(), mtime: z.int().nonnegative().safe() }).strict().optional(),
     })
     .strict(),
   z

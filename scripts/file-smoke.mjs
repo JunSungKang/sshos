@@ -13,7 +13,10 @@ await fs.mkdir(join(fixtureRoot,'etc'),{recursive:true}); await fs.mkdir(join(fi
 await fs.writeFile(join(fixtureRoot,'etc/os-release'),'ID=ubuntu\nVERSION_ID="24.04"\n');
 for (const name of ['hello.txt','.hidden','한글.txt','<script>.txt']) await fs.writeFile(join(fixtureRoot,'home/fixture',name),'fixture only\n');
 await fs.symlink('hello.txt',join(fixtureRoot,'home/fixture/link.txt'));
-const fixture = await startSSHFixture(fixtureRoot); let application;
+let duringDelete;
+const fixture = await startSSHFixture(fixtureRoot,{beforeDelete:async({path})=>{
+  if(path==='/home/fixture/a-batch-first'&&duringDelete){const change=duringDelete;duringDelete=undefined;await change();}
+}}); let application;
 try {
   application = await electron.launch({executablePath,args:[`--user-data-dir=${env.SSHOS_RUNTIME_ROOT}`,root],cwd:root,env,timeout:15000});
   const page = await application.firstWindow(); page.setDefaultTimeout(15000);
@@ -25,6 +28,46 @@ try {
   await page.getByRole('button',{name:'sFTP',exact:true}).click();
   const explorer = page.getByRole('region',{name:'파일 · SFTP 파일 검사',exact:true});
   await explorer.getByRole('listitem').filter({hasText:'hello.txt'}).waitFor();
+  const table=explorer.getByRole('list',{name:'파일 목록'});
+  const entries=table.getByRole('listitem');
+  const item=name=>table.locator('[title="'+name+'"]');
+  const selected=table.locator('[aria-selected="true"]');
+  const folder='folder with spaces';
+  await expect(entries.first()).toHaveAttribute('title',folder);
+  await expect(explorer.getByRole('button',{name:'이름 오름차순'})).toBeVisible();
+  for (const label of ['종류','용량','수정한 날짜','이름']) {
+    await explorer.getByRole('button',{name:label+' 정렬'}).click();
+    await expect(entries.first()).toHaveAttribute('title',folder);
+    await explorer.getByRole('button',{name:label+' 오름차순'}).click();
+    await expect(entries.first()).toHaveAttribute('title',folder);
+  }
+  await explorer.getByRole('button',{name:'이름 내림차순'}).click();
+  await item(folder).click(); await entries.nth(2).click({modifiers:['Shift']});
+  await expect(selected).toHaveCount(3);
+  await entries.nth(1).click({modifiers:['Control']});await expect(selected).toHaveCount(2);
+  await entries.nth(1).click({modifiers:['ControlOrMeta']});await expect(selected).toHaveCount(3);
+  await entries.nth(1).click({modifiers:['ControlOrMeta']});await expect(selected).toHaveCount(2);
+  await entries.nth(2).click({button:'right'});await page.getByRole('menuitem',{name:'속성 보기'}).click();
+  const group=page.getByRole('dialog',{name:'선택 항목 속성'});await expect(group).toContainText('2개 항목');
+  await group.getByRole('button',{name:'닫기'}).click();await expect(selected).toHaveCount(2);
+  await explorer.getByRole('button',{name:/아이콘/}).click();await expect(selected).toHaveCount(2);
+  await explorer.getByRole('button',{name:/☷ 목록/}).click();await expect(selected).toHaveCount(2);
+  await explorer.getByRole('heading',{name:'내 홈'}).click();await expect(selected).toHaveCount(0);
+  // Start in the narrow gutter, like a desktop drag from the blank part of a row.
+  const firstBounds=await entries.first().boundingBox(), lower=await entries.nth(2).boundingBox(), frame=await table.boundingBox();
+  assert.ok(firstBounds&&lower&&frame);
+  const startX=frame.x+frame.width-3, startY=firstBounds.y+4;
+  await page.mouse.move(startX,startY);await page.mouse.down();
+  await page.mouse.move(firstBounds.x+20,lower.y+lower.height/2,{steps:8});
+  await expect(explorer.locator('.office-marquee')).toBeVisible();await page.mouse.up();
+  await expect(selected).toHaveCount(3);
+  const search=explorer.getByRole('searchbox');await search.fill('hello');await expect(entries).toHaveCount(1);await search.fill('');
+  await explorer.getByRole('button',{name:'주소 입력'}).click();
+  const address=explorer.getByRole('textbox',{name:'폴더 주소'});await address.fill('~/folder with spaces');await address.press('Enter');
+  await expect(explorer.locator('.office-crumbs [aria-current="location"]')).toHaveAttribute('title','/home/fixture/folder with spaces');
+  await explorer.getByRole('button',{name:'뒤로',exact:true}).click();await expect(item('hello.txt')).toBeVisible();
+  await explorer.getByRole('button',{name:'앞으로',exact:true}).click();await expect(explorer.getByText('빈 폴더입니다.')).toBeVisible();
+  await explorer.getByRole('button',{name:'상위 폴더',exact:true}).click();await expect(item('hello.txt')).toBeVisible();
   await explorer.getByRole('button',{name:'새 폴더',exact:true}).click();
   let mutationDialog=page.getByRole('dialog',{name:'새 폴더 확인'});
   await mutationDialog.getByLabel('새 이름').fill('created from GUI');
@@ -36,13 +79,15 @@ try {
   await explorer.getByRole('listitem').filter({hasText:'created from GUI'}).waitFor();
   assert.equal((await fs.stat(join(fixtureRoot,'home/fixture/created from GUI'))).mode&0o777,0o700);
   await explorer.getByRole('listitem').filter({hasText:'created from GUI'}).click();
-  await explorer.getByRole('button',{name:'삭제',exact:true}).click();
+  await explorer.getByRole('button',{name:/더보기/}).click();
+  await page.getByRole('menuitem',{name:'삭제',exact:true}).click();
   mutationDialog=page.getByRole('dialog',{name:'삭제 확인'});
   await mutationDialog.getByRole('button',{name:'서버와 경로 미리 보기'}).click();
   await mutationDialog.getByRole('button',{name:'확인하고 작업 시작'}).click();
   await explorer.getByRole('listitem').filter({hasText:'created from GUI'}).waitFor({state:'detached'});
   await explorer.getByRole('listitem').filter({hasText:'hello.txt'}).click();
-  await explorer.getByRole('button',{name:'이름 변경',exact:true}).click();
+  await explorer.getByRole('button',{name:/더보기/}).click();
+  await page.getByRole('menuitem',{name:'이름 바꾸기',exact:true}).click();
   mutationDialog=page.getByRole('dialog',{name:'이름 변경 확인'});
   await mutationDialog.getByLabel('새 이름').fill('renamed.txt');
   await mutationDialog.getByRole('button',{name:'서버와 경로 미리 보기'}).click();
@@ -76,10 +121,62 @@ try {
   await explorer.getByRole('listitem').filter({hasText:'external.txt'}).waitFor();
   assert.equal(fixture.metrics.metadataCommands.length,readsBeforeReload);
   await explorer.getByRole('listitem').filter({hasText:'folder with spaces'}).dblclick();
-  await explorer.getByText('/home/fixture/folder with spaces',{exact:true}).waitFor();
+  await explorer.locator('.office-crumbs [aria-current="location"][title="/home/fixture/folder with spaces"]').waitFor();
   await explorer.getByRole('button',{name:'상위 폴더',exact:true}).click();
   await explorer.getByRole('listitem').filter({hasText:'renamed.txt'}).waitFor();
+  const more=explorer.getByRole('button',{name:/더보기/});
+  const action=async name=>{await more.click();await page.getByRole('menuitem',{name,exact:true}).click();};
+  await item('renamed.txt').click();await action('복사');
+  const paste=explorer.getByRole('button',{name:'붙여넣기',exact:true});
+  await paste.click();let proposal=page.getByRole('dialog',{name:'붙여넣기',exact:true});
+  const copyName='renamed (복사본).txt', copyPath=join(fixtureRoot,'home/fixture',copyName);
+  await expect(proposal).toContainText(copyName);await proposal.getByRole('button',{name:'취소'}).click();
+  await assert.rejects(fs.stat(copyPath),{code:'ENOENT'});
+  await paste.click();await proposal.getByRole('button',{name:'확인하고 작업 시작'}).click();
+  await expect(item(copyName)).toBeVisible();assert.equal(await fs.readFile(copyPath,'utf8'),'fixture only\n');
+  await item(copyName).click();await action('잘라내기');await expect(explorer.getByText(/대상 폴더에서 붙여넣기/)).toBeVisible();
+  await paste.click();await expect(explorer.getByRole('alert')).toContainText('NAME_CONFLICT');
+  await item(folder).dblclick();await paste.click();await expect(proposal).toContainText('/home/fixture/folder with spaces');
+  await proposal.getByRole('button',{name:'확인하고 작업 시작'}).click();
+  await expect(item(copyName)).toBeVisible();assert.equal(await fs.readFile(join(fixtureRoot,'home/fixture',folder,copyName),'utf8'),'fixture only\n');
+  await assert.rejects(fs.stat(copyPath),{code:'ENOENT'});await expect(paste).toHaveCount(0);
+  await explorer.getByRole('button',{name:'상위 폴더',exact:true}).click();await expect(item('renamed.txt')).toBeVisible();
+  await fs.mkdir(join(fixtureRoot,'home/fixture/lazy root/lazy child'),{recursive:true});
+  await explorer.getByRole('button',{name:'새로고침',exact:true}).click();await expect(item('lazy root')).toBeVisible();
+  const tree=explorer.getByRole('navigation',{name:'폴더 트리',includeHidden:true});
+  if(!await tree.isVisible())await explorer.getByRole('button',{name:'폴더 트리 표시'}).click();
+  await tree.getByRole('button',{name:'lazy root 펼치기'}).click();await tree.getByRole('button',{name:'lazy child',exact:true}).click();
+  await expect(explorer.locator('.office-crumbs [aria-current="location"]')).toHaveAttribute('title','/home/fixture/lazy root/lazy child');
+  await explorer.locator('.office-crumbs').getByRole('button',{name:'내 홈',exact:true}).click();await expect(item('renamed.txt')).toBeVisible();
   await page.screenshot({path:join(localPath('evidence'),'d05-files.png')});
+  const firstName='a-batch-first',secondName='b-batch-second.txt';
+  const firstPath=join(fixtureRoot,'home/fixture',firstName),secondPath=join(fixtureRoot,'home/fixture',secondName);
+  await fs.mkdir(firstPath);await fs.writeFile(secondPath,'original');
+  const prepareDeletion=async()=>{
+    await explorer.getByRole('button',{name:'새로고침',exact:true}).click();
+    await item(firstName).click();await item(secondName).click({modifiers:['ControlOrMeta']});
+    await action('삭제');
+    const dialog=page.getByRole('dialog',{name:'여러 항목 영구 삭제'});
+    await expect(dialog.getByRole('button',{name:'확인하고 작업 시작'})).toBeEnabled();
+    await expect(dialog).toContainText(secondName);
+    return dialog;
+  };
+  const replaceSecond=async suffix=>{
+    await fs.rename(secondPath,secondPath+suffix);
+    await fs.writeFile(secondPath,'replacement '+suffix);
+  };
+  let deletion=await prepareDeletion();
+  let writes=fixture.metrics.mutations.length;
+  await replaceSecond('.before');await deletion.getByRole('button',{name:'확인하고 작업 시작'}).click();
+  await expect(deletion).toContainText('0 / 2개 완료');await expect(deletion.getByRole('alert')).toBeVisible();
+  assert.equal(fixture.metrics.mutations.length,writes);
+  assert.ok((await fs.stat(firstPath)).isDirectory());assert.equal(await fs.readFile(secondPath,'utf8'),'replacement .before');
+  await deletion.getByRole('button',{name:'닫기'}).click();
+  deletion=await prepareDeletion();duringDelete=()=>replaceSecond('.during');
+  await deletion.getByRole('button',{name:'확인하고 작업 시작'}).click();
+  await expect(deletion).toContainText('1 / 2개 완료');await expect(deletion.getByRole('alert')).toBeVisible();
+  await assert.rejects(fs.stat(firstPath),{code:'ENOENT'});assert.equal(await fs.readFile(secondPath,'utf8'),'replacement .during');
+  await deletion.getByRole('button',{name:'닫기'}).click();
   await application.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});});
   await page.evaluate(id => window.sshOS.session.disconnect(id),profileId);
   await explorer.getByRole('status').filter({hasText:'연결 끊김'}).waitFor();
@@ -87,7 +184,7 @@ try {
   const receiptNames=await fs.readdir(join(env.SSHOS_RUNTIME_ROOT,'data/receipts'));
   assert.ok(receiptNames.some(name => name.endsWith('.json')));
   for (const name of receiptNames) {const content=await fs.readFile(join(env.SSHOS_RUNTIME_ROOT,'data/receipts',name),'utf8');assert.equal(content.includes('test-only'),false);}
-  const report={status:'pass',platform:process.platform,architecture:process.arch,assertions:['SSH command directory enumeration; zero SFTP READDIR','folder navigation with spaces','untrusted names as text','symlink is metadata only','explicit refresh sees external changes','renderer reload restores cached directory without remote enumeration','GUI preview sends no mutation before confirmation','confirmed mkdir0700 and recursive command delete with durable receipts','rename is verified without overwriting','task details and confirmed local receipt deletion without remote mutation','disconnect preserves readonly last listing'],limitation:'Local ssh2 fixture, not Ubuntu/OpenSSH or target OS acceptance.'};
+  const report={status:'pass',platform:process.platform,architecture:process.arch,assertions:['folder-first sorting in both directions across four columns','Ctrl/Shift, zoom-aware marquee, blank deselection, multi-properties and view switching','editable address, lazy tree and back/forward/breadcrumb navigation','same-server clipboard checks cancel, copy naming, conflict refusal, move contents and original removal','batch delete retains inspected identities before confirm and across earlier work; changed records survive with explicit partial count','SSH command directory enumeration; zero SFTP READDIR','folder navigation with spaces','untrusted names as text','symlink is metadata only','explicit refresh sees external changes','renderer reload restores cached directory without remote enumeration','GUI preview sends no mutation before confirmation','confirmed mkdir0700 and recursive command delete with durable receipts','rename is verified without overwriting','task details and confirmed local receipt deletion without remote mutation','disconnect preserves readonly last listing'],limitation:'Local ssh2 fixture, not Ubuntu/OpenSSH or target OS acceptance.'};
   await fs.writeFile(join(localPath('evidence'),'d05-files.json'),JSON.stringify(report,null,2)+'\n'); console.log(JSON.stringify(report));
 } finally {
   if (application) await closeTestApplication(application); await fixture.close();

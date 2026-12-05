@@ -385,6 +385,9 @@ describe("bounded transfer byte engine", () => {
     rate.add(500, 5500);
     expect(rate.value(5500)).toBe(1000);
     expect(rate.value(5499)).toBeNull();
+    expect(() => rate.add(1, 5499)).toThrow("INPUT_INVALID");
+    rate.add(250, 5500.9);
+    expect(rate.value(5500)).toBe(1500);
   });
 });
 

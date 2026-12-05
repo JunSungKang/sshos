@@ -108,6 +108,8 @@ export function TaskManager({
                 mkdir: "폴더 생성",
                 extract: "압축 해제",
                 rename: "이름 변경",
+                copy: "복사",
+                move: "이동",
                 edit: "텍스트 저장",
                 delete: "삭제",
                 upload: "업로드",

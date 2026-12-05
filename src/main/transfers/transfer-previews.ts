@@ -31,6 +31,7 @@ type Candidate = {
   parent: string;
   fileToken: string | null;
   nativeSource: Source | null;
+  viewerFile?: { size: number; mtime: number };
   stat: TransferStat | null;
   status: TransferPreviewRow["status"];
   errorCode: string | null;
@@ -119,7 +120,8 @@ export class TransferPreviews {
     if (preview.direction === "upload")
       this.files.resolveDirectory(preview.originTokens[0]!);
     else
-      for (const token of preview.originTokens) this.files.resolveEntry(token);
+      for (const token of preview.originTokens)
+        this.files.resolveEntry(token, "download");
     if (preview.folderToken) this.selections.directory(preview.folderToken);
     for (const row of preview.rows)
       if (row.fileToken) this.selections.file(row.fileToken);
@@ -199,7 +201,7 @@ export class TransferPreviews {
       .strict()
       .parse(payload);
     const entries = input.entryTokens.map((token) =>
-        this.files.resolveEntry(token),
+        this.files.resolveEntry(token, "download"),
       ),
       first = entries[0]!;
     if (
@@ -218,6 +220,7 @@ export class TransferPreviews {
     preview.folder = selected.directory;
     preview.folderName = selected.view.name;
     preview.rows = entries.map((entry, index) => ({
+      ...(entry.viewerFile ? { viewerFile: entry.viewerFile } : {}),
       index,
       taskId: randomUUID(),
       name: entry.rawName,
@@ -350,6 +353,12 @@ export class TransferPreviews {
         if (stat !== null) throw new Error("INPUT_INVALID");
       } else {
         if (!stat) throw new Error("PATH_UNSUPPORTED");
+        if (
+          row.viewerFile &&
+          (row.viewerFile.size !== stat.size ||
+            String(row.viewerFile.mtime) !== stat.mtime)
+        )
+          throw new Error("SOURCE_CHANGED");
         row.stat = stat;
         const directory = await inspectLocalDirectory(preview.folder!.path);
         this.current(preview);

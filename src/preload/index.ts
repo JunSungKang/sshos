@@ -19,6 +19,10 @@ contextBridge.exposeInMainWorld(
       },
       setHidden: (value: boolean) =>
         ipcRenderer.invoke("settings:setHidden", value),
+      setDesktopScale: (value: number) =>
+        ipcRenderer.invoke("settings:setDesktopScale", value),
+      setSidebarCollapsed: (value: boolean) =>
+        ipcRenderer.invoke("settings:setSidebarCollapsed", value),
       setTheme: (value: string) =>
         ipcRenderer.invoke("settings:setTheme", value),
       showLicenses: () => ipcRenderer.invoke("settings:showLicenses"),
@@ -163,10 +167,20 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("viewer:open", { entryToken, kind }),
       get: (id: string) => ipcRenderer.invoke("viewer:get", id),
       reread: (token: string) => ipcRenderer.invoke("viewer:reread", token),
+      nextLogPage: (token: string, readGeneration: number) =>
+        ipcRenderer.invoke("viewer:nextLogPage", { token, readGeneration }),
+      openEditableText: (token: string) => ipcRenderer.invoke("viewer:openEditableText", token),
+      actionEntry: (token: string) => ipcRenderer.invoke("viewer:actionEntry", token),
       stopRead: (token: string, readGeneration: number) =>
         ipcRenderer.invoke("viewer:stopRead", { token, readGeneration }),
     }),
     file: Object.freeze({
+      deletePreview: (windowId:string,entryTokens:string[])=>ipcRenderer.invoke("file:deletePreview",{windowId,entryTokens}),
+      deleteApply: (id:string)=>ipcRenderer.invoke("file:deleteApply",id),
+      clipboardSet: (windowId: string, entryTokens: string[], mode: string) =>
+        ipcRenderer.invoke("file:clipboardSet", { windowId, entryTokens, mode }),
+      clipboardPreview: (token: string) => ipcRenderer.invoke("file:clipboardPreview", token),
+      clipboardApply: (token: string) => ipcRenderer.invoke("file:clipboardApply", token),
       properties: (token: string) =>
         ipcRenderer.invoke("file:properties", token),
       open: (id: string) => ipcRenderer.invoke("file:open", id),
@@ -174,6 +188,8 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("file:open", { id, start: true }),
       openFolder: (token: string) =>
         ipcRenderer.invoke("file:openFolder", token),
+      atPath: (windowId: string, path: string) =>
+        ipcRenderer.invoke("file:atPath", { windowId, path }),
       list: (token: string) => ipcRenderer.invoke("file:list", token),
       enter: (token: string) => ipcRenderer.invoke("file:enter", token),
       page: (token: string, offset: number) =>

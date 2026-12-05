@@ -48,6 +48,45 @@ const exists = async (path) => {
   }
 };
 export function metadataCommand(command, resolveRemote, options, metrics) {
+  if (
+    command.startsWith("/usr/bin/python3 -I -B - ") &&
+    command.endsWith("\nSSHOS_COPY_MOVE")
+  ) {
+    const {
+      clipboardCommand,
+    } = require("../../dist/worker/remote-files/clipboard-operation.js");
+    const args = words(command.split("\n", 1)[0]);
+    const [operation, source, destination, identity, size, mtime, mode] =
+      args.slice(4);
+    if (
+      !["copy", "move"].includes(operation) ||
+      !source?.startsWith("/") ||
+      !destination?.startsWith("/") ||
+      !/^\d+:\d+$/.test(identity) ||
+      ![size, mtime, mode].every((value) => /^\d+$/.test(value))
+    )
+      return null;
+    const spec = { operation, source, destination };
+    if (command !== clipboardCommand(spec, { identity, size, mtime, mode }))
+      return null;
+    return async () => {
+      const from = resolveRemote(source),
+        to = resolveRemote(destination);
+      const st = await fs.lstat(from);
+      if (identity !== st.dev + ":" + st.ino || st.size !== Number(size))
+        return Buffer.from("SOURCE_CHANGED\n");
+      if (await exists(to)) return Buffer.from("NAME_CONFLICT\n");
+      if (operation === "copy")
+        await fs.cp(from, to, {
+          recursive: true,
+          force: false,
+          errorOnExist: true,
+        });
+      else await fs.rename(from, to);
+      metrics.mutations.push({ operation, source, destination });
+      return Buffer.from("OK\n");
+    };
+  }
   const paths = words(command).filter((word) => word.startsWith("/"));
   const statBytes = (stat) =>
     [

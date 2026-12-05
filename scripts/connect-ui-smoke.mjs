@@ -89,6 +89,66 @@ try {
       .fill(String(fixture.port));
     await popup().getByLabel("사용자명", { exact: true }).fill("fixture");
   }
+  // The divider occupies its own full-height column, leaving both neighboring
+  // panes usable. Exercise real hit testing at both ends of the thin control.
+  const divider = page.locator(".sidebar-divider");
+  const shell = page.locator(".shell-plane");
+  const rail = page.locator("#server-sidebar");
+  const dock = page.getByRole("navigation", {name:"작업 모드"});
+  await expect(divider).toBeEnabled();
+  for (const [part, expanded] of [[0.02, false], [0.98, true], [0.5, false], [0.5, true]]) {
+    const bar = await divider.boundingBox(), plane = await shell.boundingBox();
+    assert.ok(bar.width >= 12 && bar.width <= 44);
+    assert.ok(Math.abs(bar.height - plane.height) <= 1);
+    await divider.click({position: {x:bar.width/2, y:bar.height*part}});
+    await expect(divider).toHaveAttribute("aria-expanded", String(expanded));
+    await expect.poll(() => page.evaluate(async () =>
+      (await window.sshOS.settings.get()).sidebarCollapsed)).toBe(!expanded);
+    if (expanded) await expect(rail).toBeVisible();
+    else await expect(rail).toBeHidden();
+    const content = await page.locator(".desktop-area").boundingBox(), edge = await divider.boundingBox();
+    assert.ok(content.x >= edge.x + edge.width - 1);
+  }
+  const mode = name => dock.getByRole("button", {name, exact:true});
+  await mode("Desktop").hover();
+  const hoverState = await mode("Desktop").evaluate(button => {
+    const tip = button.querySelector(".mode-tooltip");
+    return {hovered:button.matches(":hover"), visibility:getComputedStyle(tip).visibility,
+      delay:getComputedStyle(tip).transitionDelay};
+  });
+  assert.deepEqual(hoverState, {hovered:true,visibility:"visible",delay:"0s"});
+  await page.mouse.move(0,0);
+  await mode("Desktop").focus();
+  await page.keyboard.press("Tab");
+  await expect(mode("Console")).toBeFocused();
+  assert.equal(await mode("Console").locator(".mode-tooltip").isVisible(), true);
+  assert.ok((await dock.boundingBox()).y > 700);
+  await page.getByRole("button", {name:"Settings", exact:true}).click();
+  const slider = page.getByRole("slider", {name:"Desktop 표시 배율"});
+  for(const [attr,value] of [["min","70"],["max","150"],["step","5"]])
+    await expect(slider).toHaveAttribute(attr,value);
+  await expect(slider).toHaveValue("90");
+  for(const [key,value] of [["ArrowRight",95],["End",150],["Home",70]]) {
+    await slider.press(key);
+    await expect.poll(() => page.evaluate(async () =>
+      (await window.sshOS.settings.get()).desktopScale)).toBe(value);
+    await expect(slider).toBeEnabled();
+  }
+  const workspaceZoom = () => page.locator(".desktop-area").evaluate(el => Number(getComputedStyle(el).zoom));
+  await mode("Desktop").click();
+  await expect.poll(workspaceZoom).toBe(0.7);
+  await mode("Console").click();
+  await expect.poll(workspaceZoom).toBe(1);
+  await mode("Desktop").click();
+  await page.getByRole("button", {name:"Settings", exact:true}).click();
+  await expect(slider).toHaveValue("70");
+  for (let value = 75; value <= 90; value += 5) {
+    await slider.press("ArrowRight");
+    await expect.poll(() => page.evaluate(async () =>
+      (await window.sshOS.settings.get()).desktopScale)).toBe(value);
+    await expect(slider).toBeEnabled();
+  }
+  await page.getByRole("button", {name:"Connect", exact:true}).click();
   assert.equal(await library.locator("form").count(), 0);
   assert.equal(await page.locator("header select").count(), 0);
   await expect(add()).toBeInViewport({ ratio: 1 });
@@ -407,7 +467,7 @@ try {
   );
   assert.equal(fixture.metrics.shells, 1);
   assert.equal(Buffer.concat(inputs).toString(), sent);
-  await expect(page.locator(".workspace-context")).toContainText(
+  await expect(workspaces.locator('[aria-pressed="true"] .server-endpoint')).toContainText(
     `fixture@127.0.0.1:${fixture.port}`,
   );
   await page
@@ -473,6 +533,9 @@ try {
     status: "pass",
     layouts,
     assertions: [
+      "full-height divider toggles at top, center and bottom with saved state and nonoverlapping content",
+      "status-bar mode icons show labels immediately on hover and keyboard focus",
+      "70–150 percent range in five-point steps applies only to Desktop and survives panel changes",
       "fixed four columns and104–112px collapsed cards at all tested widths",
       "keyboard-accessible detail toggle preserves OS confirmation,auth,error and disconnect information",
       "saved-profile cards and popup-only forms",

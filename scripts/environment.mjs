@@ -18,7 +18,21 @@ export function localPath(name) {
   return actual;
 }
 export function runtimeEnvironment(name) {
-  const env = { ...process.env, SSHOS_RUNTIME_ROOT: localPath(`runtime/${name}`), TMPDIR: localPath('tmp'), npm_config_cache: localPath('npm-cache'), electron_config_cache: localPath('electron-cache'), PLAYWRIGHT_BROWSERS_PATH: localPath('playwright'), ELECTRON_BUILDER_CACHE: localPath('builder-cache') };
+  const temp = localPath('tmp');
+  const env = {
+    ...process.env,
+    SSHOS_RUNTIME_ROOT: localPath(`runtime/${name}`),
+    TMPDIR: temp,
+    ...(process.platform === 'darwin' ? {
+      // Chromium uses its own override for singleton sockets on macOS.
+      MAC_CHROMIUM_TMPDIR: temp,
+      CFFIXED_USER_HOME: localPath(`runtime/${name}/platform-home`),
+    } : {}),
+    npm_config_cache: localPath('npm-cache'),
+    electron_config_cache: localPath('electron-cache'),
+    PLAYWRIGHT_BROWSERS_PATH: localPath('playwright'),
+    ELECTRON_BUILDER_CACHE: localPath('builder-cache'),
+  };
   delete env.ELECTRON_RUN_AS_NODE;
   return env;
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { settingsViewSchema, type SettingsView } from "../../shared/settings";
+import { desktopScaleSchema, settingsViewSchema, type SettingsView } from "../../shared/settings";
 import { themeIdSchema } from "../../shared/themes";
 import {
   endpointFor,
@@ -76,6 +76,17 @@ export class SettingsController {
           this.repository();
           if (!state) throw new Error("STORAGE_FAILED");
           return { ...state, settings: { ...state.settings, theme } };
+        });
+        return;
+      }
+      if (action === "settings:setDesktopScale" || action === "settings:setSidebarCollapsed") {
+        const change = action === "settings:setDesktopScale"
+          ? { desktopScale: desktopScaleSchema.parse(payload) }
+          : { sidebarCollapsed: z.boolean().parse(payload) };
+        await repo.store.update((state) => {
+          this.repository();
+          if (!state) throw new Error("STORAGE_FAILED");
+          return { ...state, settings: { ...state.settings, ...change } };
         });
         return;
       }

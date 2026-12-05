@@ -759,3 +759,80 @@ it("never reconciles observed mutation facts into a missing or different receipt
     f.controller.snapshots().find((row) => row.taskId === id),
   ).toMatchObject({ recordError: true, destinationCreated: true });
 });
+
+it("binds a delete batch to the confirmed identities and checks all before any dispatch", async () => {
+  const f = await fixture(),
+    windowId = crypto.randomUUID(),
+    second = crypto.randomUUID();
+  const base = f.files.resolveEntry(f.targetToken);
+  const entry = (name: string) => ({
+    ...base,
+    rawName: name,
+    browser: { ...base.browser, windowId },
+  });
+  vi.spyOn(f.files, "resolveEntry").mockImplementation((token) =>
+    entry(token === second ? "second" : "first"),
+  );
+  let replaced = false,
+    dispatched = 0;
+  const original = f.gateway.request.bind(f.gateway);
+  f.gateway.request = async (request) => {
+    if (request.action === "mutation:inspect")
+      return {
+        type: "file",
+        size: 1,
+        mtime: 1,
+        mode: 384,
+        identity: request.spec.source?.endsWith("second")
+          ? replaced
+            ? "1:3"
+            : "1:2"
+          : "1:1",
+      };
+    if (request.action === "mutation:prepare") return true;
+    if (request.action === "mutation:step") {
+      dispatched++;
+      return {
+        phase: "completed",
+        sourceRemovalConfirmed: true,
+        destinationCreated: false,
+        lastConfirmedPhase: "command_verified",
+        errorCode: null,
+      };
+    }
+    return original(request);
+  };
+  const batch = () =>
+    f.controller.handle("file:deletePreview", {
+      windowId,
+      entryTokens: [f.targetToken, second],
+    }) as Promise<{ id: string; names: string[] }>;
+  const p = await batch();
+  expect(p.names).toEqual(["first", "second"]);
+  replaced = true;
+  await expect(f.controller.handle("file:deleteApply", p.id)).resolves.toEqual({
+    completed: 0,
+    errorCode: "SOURCE_CHANGED",
+  });
+  expect(dispatched).toBe(0);
+  await expect(f.controller.handle("file:deleteApply", p.id)).rejects.toThrow(
+    "TOKEN_EXPIRED",
+  );
+  const next = await batch();
+  await expect(
+    f.controller.handle("file:deleteApply", next.id),
+  ).resolves.toEqual({ completed: 2, errorCode: null });
+  expect(dispatched).toBe(2);
+  await expect(
+    f.controller.handle("file:deletePreview", {
+      windowId: crypto.randomUUID(),
+      entryTokens: [second],
+    }),
+  ).rejects.toThrow("TOKEN_EXPIRED");
+  await expect(
+    f.controller.handle("file:deletePreview", {
+      windowId,
+      entryTokens: [second, second],
+    }),
+  ).rejects.toThrow("INPUT_INVALID");
+});

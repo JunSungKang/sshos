@@ -2,7 +2,7 @@ import { realpath } from "node:fs/promises";
 import { extname, resolve, relative, isAbsolute, sep } from "node:path";
 
 export const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; worker-src 'self'; form-action 'none'";
 
 // PTY paste has its own UTF-8 stream limit. JSON escaping is not body size.
 export function validateTerminalEnvelope(

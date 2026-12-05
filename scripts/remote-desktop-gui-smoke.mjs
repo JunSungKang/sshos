@@ -145,10 +145,10 @@ try {
   await page.getByRole("button", { name: "지문을 확인하고 연결" }).click();
   const home = page.locator(".desktop-home:visible");
   await expect(
-    home.locator(".desktop-entry").filter({ hasText: "note.txt" }),
+    home.getByRole("listitem").filter({ hasText: "note.txt" }),
   ).toBeVisible();
   const item = (name) =>
-    home.locator(".desktop-entry").filter({ hasText: name });
+    home.getByRole("listitem").filter({ hasText: name });
   await item("note.txt").click({ button: "right" });
   let menu = page.getByRole("menu", { name: "파일 작업" });
   for (const text of ["열기", "삭제", "이름 바꾸기", "속성 보기"])
@@ -195,10 +195,7 @@ try {
   await expect(imageWindow.locator("canvas")).toBeVisible();
   await imageWindow.getByRole("button", { name: /^이미지.*닫기$/ }).click();
   await item("site").dblclick();
-  const explorer = page.getByRole("region", {
-    name: "파일 · Remote Desktop",
-    exact: true,
-  });
+  const explorer = home;
   await explorer
     .getByRole("listitem")
     .filter({ hasText: "index.html" })

@@ -28,8 +28,15 @@ export type EntryCapability = Directory & {
   rawName: string;
   type: "file" | "directory";
   listedAt: string;
+  listedFile?: {size:number;mtime:number};
+  viewerFile?: {size:number;mtime:number;identity:string};
 };
+export type ViewerEntryAction="download"|"extract";
 export class FileController {
+  private viewerEntry?: (token:string,action:ViewerEntryAction)=>EntryCapability;
+  registerViewerEntryResolver(resolve:(token:string,action:ViewerEntryAction)=>EntryCapability) {
+    this.viewerEntry=resolve;
+  }
   private readonly listings = new Map<
     string,
     { path: string; sequence: number; promise: Promise<DirectoryPage> }
@@ -87,8 +94,9 @@ export class FileController {
     index.set(path, token);
     return token;
   }
-  resolveEntry(token: string): EntryCapability {
+  resolveEntry(token: string, action?:ViewerEntryAction): EntryCapability {
     const entry = this.entries.get(token);
+    if (!entry && action && this.viewerEntry) return this.viewerEntry(token,action);
     if (!entry) throw new Error("TOKEN_EXPIRED");
     this.check(entry.browser);
     return entry;
@@ -170,6 +178,7 @@ export class FileController {
           rawName,
           type: row.type as "file" | "directory",
           listedAt: response.listedAt,
+          ...(row.type==="file" && row.size!==null && row.mtime!==null?{listedFile:{size:row.size,mtime:row.mtime}}:{}),
         });
       }
       return {
@@ -295,6 +304,12 @@ export class FileController {
           : session.initialPath);
       if (!path) throw new Error("PATH_UNSUPPORTED");
       return this.list({ browser, path });
+    }
+    if (action === "file:atPath") {
+      const input = z.object({ windowId: z.uuid(), path: remotePathSchema }).strict().parse(payload);
+      const browser = this.browsers.get(input.windowId);
+      if (!browser) throw new Error("TOKEN_EXPIRED");
+      return this.list({ browser, path: input.path });
     }
     if (action === "file:list") {
       const value = this.directories.get(z.uuid().parse(payload));

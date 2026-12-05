@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { remotePathSchema } from "./files";
 
-export const mutationOperationSchema = z.enum(["mkdir", "delete", "rename", "extract"]);
+export const mutationOperationSchema = z.enum(["mkdir", "delete", "rename", "extract", "copy", "move"]);
 export type MutationOperation = z.infer<typeof mutationOperationSchema>;
 
 export const mutationSpecSchema = z

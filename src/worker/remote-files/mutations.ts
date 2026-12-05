@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { copyOrMove } from "./clipboard-operation";
 import { archiveFolderName } from "../../shared/files";
 import { mutationClaims } from "../../shared/file-policies/mutation-claims";
 import { PathLocks } from "../../shared/file-policies/path-locks";
@@ -54,9 +55,18 @@ export class FileMutations {
             : !spec.destination)
     )
       throw new Error("INPUT_INVALID");
-    for (const path of [spec.source, spec.destination])
-      if (path && (path === "/" || posix.dirname(path) !== spec.parent))
-        throw new Error("PATH_UNSUPPORTED");
+    const clipboard = spec.operation === "copy" || spec.operation === "move";
+    if (
+      (spec.source &&
+        (spec.source === "/" || posix.dirname(spec.source) !== spec.parent)) ||
+      (spec.destination &&
+        (spec.destination === "/" ||
+          (!clipboard && posix.dirname(spec.destination) !== spec.parent))) ||
+      (clipboard &&
+        spec.type === "directory" &&
+        spec.destination!.startsWith(spec.source! + "/"))
+    )
+      throw new Error("PATH_UNSUPPORTED");
     if (spec.source && spec.source === spec.destination)
       throw new Error("NAME_CONFLICT");
     if (
@@ -100,6 +110,8 @@ export class FileMutations {
   ): Promise<InitialStat | null> {
     const metadata = new UbuntuMetadata(access);
     await metadata.verifyDirectory(spec.parent);
+    if (spec.destination && posix.dirname(spec.destination) !== spec.parent)
+      await metadata.verifyDirectory(posix.dirname(spec.destination));
     let stat: InitialStat | null = null;
     if (spec.source) {
       const value = await metadata.properties(spec.source);
@@ -156,7 +168,10 @@ export class FileMutations {
     if (!this.locks.acquire(taskId, serverId, mutationClaims(spec)))
       return false;
     try {
-      const stat = await this.inspectWith(this.access(serverId, generation), spec);
+      const stat = await this.inspectWith(
+        this.access(serverId, generation),
+        spec,
+      );
       if (JSON.stringify(stat) !== JSON.stringify(expected))
         throw new Error("SOURCE_CHANGED");
       this.tasks.set(taskId, {
@@ -204,7 +219,11 @@ export class FileMutations {
         throw new Error("SOURCE_CHANGED");
       if (spec.operation === "extract") {
         const destination = spec.destination!;
-        const command = archiveExtractionCommand(spec.source!, destination, now!);
+        const command = archiveExtractionCommand(
+          spec.source!,
+          destination,
+          now!,
+        );
         task.sent = true;
         return await extractArchive(access, command, async (identity) => {
           const metadata = new UbuntuMetadata(access);
@@ -215,6 +234,10 @@ export class FileMutations {
             `${observed.device}:${observed.inode}` === identity
           );
         });
+      }
+      if (spec.operation === "copy" || spec.operation === "move") {
+        task.sent = true;
+        return await copyOrMove(access, spec, now!);
       }
       if (spec.operation === "rename")
         await this.verifyRenameSupport(access, spec.parent);

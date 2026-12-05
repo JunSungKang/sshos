@@ -1,0 +1,229 @@
+.remote-preview,
+.workbook-view,
+.pdf-view,
+.media-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text);
+}
+.remote-preview > header,
+.preview-status,
+.remote-preview footer,
+.formula-bar,
+.sheet-tabs,
+.pdf-view nav,
+.archive-index nav,
+.media-preview > div:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  flex: none;
+}
+.remote-preview > header,
+.formula-bar,
+.sheet-tabs,
+.pdf-view nav {
+  background: var(--surface);
+}
+.remote-preview > header code {
+  flex: 1;
+  min-width: 6ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#root .remote-preview button,
+#root .pdf-view select {
+  min-height: 30px;
+  padding: 4px 10px;
+}
+.preview-status,
+.remote-preview footer,
+.pdf-view output {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.preview-status progress {
+  max-width: 20%;
+  accent-color: var(--accent);
+}
+.workbook-scroll,
+.pdf-page,
+.archive-index,
+.archive-member,
+.log-page,
+.media-stage {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.workbook-scroll table {
+  border-spacing: 0;
+  font-size: 13px;
+}
+.workbook-scroll :is(td, th) {
+  padding: 0;
+  border: solid var(--boundary);
+  border-width: 0 1px 1px 0;
+}
+.workbook-scroll th {
+  background: var(--surface);
+  color: var(--secondary);
+  padding: 4px 8px;
+}
+.workbook-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+#root .workbook-scroll td button {
+  border: 0;
+  border-radius: 0;
+  min-height: 27px;
+  min-width: 7ch;
+  width: 100%;
+  text-align: start;
+  padding: 3px 8px;
+  background: transparent;
+  color: var(--text);
+  white-space: pre;
+  font: inherit;
+}
+#root .workbook-scroll td button[aria-pressed="true"],
+#root .sheet-tabs button[aria-pressed="true"],
+#root .archive-index button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--accent-text);
+}
+.formula-bar {
+  border-bottom: 1px solid var(--boundary);
+}
+.formula-bar b {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+}
+.formula-bar i {
+  color: var(--secondary);
+}
+.formula-bar output {
+  flex: 1;
+  overflow: auto;
+  white-space: nowrap;
+}
+.sheet-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.remote-preview footer {
+  background: var(--surface);
+}
+.workbook-view footer:empty {
+  display: none;
+}
+.sheet-tabs button {
+  white-space: nowrap;
+}
+.archive-browser {
+  display: grid;
+  grid-template-columns: minmax(120px, 35%) 1fr;
+  flex: 1;
+  overflow: hidden;
+}
+.archive-index {
+  padding: 8px;
+  background: var(--surface);
+}
+#root .archive-index > button {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  background: transparent;
+  text-align: start;
+}
+.archive-index button span,
+.archive-index strong {
+  overflow-wrap: anywhere;
+}
+.archive-index small {
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.archive-member {
+  padding: 14px;
+}
+.archive-member h3 {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+}
+.archive-member-text,
+.log-page {
+  white-space: pre;
+  tab-size: 4;
+  font:
+    14px/1.6 ui-monospace,
+    monospace;
+}
+.log-page {
+  margin: 0;
+  padding: 8px 16px;
+}
+.pdf-page {
+  background: var(--raised);
+  padding: 6px;
+}
+.pdf-page canvas {
+  display: block;
+  margin: auto;
+}
+.pdf-view output {
+  padding: 5px 14px;
+}
+.media-stage img {
+  display: block;
+  object-fit: contain;
+  margin: auto;
+}
+.editor-workspace {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+}
+.editor-gutter {
+  min-width: 4.5ch;
+  padding: 0 8px;
+  overflow: hidden;
+  background: var(--raised);
+  color: var(--secondary);
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+}
+#root .editor-workspace :is(.editor-gutter, textarea.text-editor) {
+  font:
+    14px/20px ui-monospace,
+    monospace;
+}
+#root .editor-workspace textarea.text-editor {
+  height: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 20px;
+  background: var(--background);
+  color: var(--text);
+  tab-size: 4;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+}

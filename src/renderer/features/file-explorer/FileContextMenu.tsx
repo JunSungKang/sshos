@@ -1,39 +1,37 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 export function FileContextMenu({
   x,
   y,
-  writable,
   close,
-  open,
-  remove,
-  rename,
-  properties,
-  extract,
-  copyToServer,
+  actions,
 }: {
   x: number;
   y: number;
-  writable: boolean;
   close(): void;
-  open(): void;
-  remove(): void;
-  rename(): void;
-  properties(): void;
-  extract?(): void;
-  copyToServer?(): void;
+  actions: { label: string; disabled?: boolean; run(): void }[];
 }) {
   const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = menu.current!;
+    const previousFocus = document.activeElement;
+    node.showPopover();
     node.style.left = `${Math.max(8, Math.min(x, window.innerWidth - node.offsetWidth - 8))}px`;
     node.style.top = `${Math.max(8, Math.min(y, window.innerHeight - node.offsetHeight - 8))}px`;
-    node.querySelector<HTMLButtonElement>("button")?.focus();
+    node.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     const outside = (e: PointerEvent) => {
       if (!node.contains(e.target as Node)) close();
     };
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", close);
     return () => {
+      const returnFocus = node.contains(document.activeElement);
+      node.hidePopover();
+      if (
+        returnFocus &&
+        previousFocus instanceof HTMLElement &&
+        previousFocus.isConnected
+      )
+        previousFocus.focus({ preventScroll: true });
       window.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("resize", close);
     };
@@ -45,10 +43,18 @@ export function FileContextMenu({
   return (
     <div
       ref={menu}
+      popover="manual"
       role="menu"
       aria-label="파일 작업"
       className="file-context-menu"
-      style={{ left: x, top: y }}
+      style={{
+        inset: "auto",
+        left: x,
+        top: y,
+        margin: 0,
+        maxHeight: "calc(100dvh - 16px)",
+        overflowY: "auto",
+      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -71,28 +77,16 @@ export function FileContextMenu({
         }
       }}
     >
-      <button role="menuitem" onClick={invoke(open)}>
-        열기
-      </button>
-      {extract && (
-        <button role="menuitem" disabled={!writable} onClick={invoke(extract)}>
-          압축 해제…
+      {actions.map((action) => (
+        <button
+          key={action.label}
+          role="menuitem"
+          disabled={action.disabled}
+          onClick={invoke(action.run)}
+        >
+          {action.label}
         </button>
-      )}
-      {copyToServer && (
-        <button role="menuitem" onClick={invoke(copyToServer)}>
-          다른 서버로 복사
-        </button>
-      )}
-      <button role="menuitem" disabled={!writable} onClick={invoke(remove)}>
-        삭제
-      </button>
-      <button role="menuitem" disabled={!writable} onClick={invoke(rename)}>
-        이름 바꾸기
-      </button>
-      <button role="menuitem" onClick={invoke(properties)}>
-        속성 보기
-      </button>
+      ))}
     </div>
   );
 }

@@ -112,7 +112,14 @@ try {
   const dialog = page.getByRole("dialog", { name: "다른 서버로 복사" });
   await origin.focus();
   await page.keyboard.press("Shift+F10");
-  await page.keyboard.press("ArrowDown");
+  const menu=page.getByRole("menu",{name:"파일 작업"});
+  const copyToServer=menu.getByRole("menuitem",{name:/다른 서버로 복사/});
+  await expect(copyToServer).toBeEnabled();
+  const count=await menu.getByRole("menuitem").count();
+  for(let i=0;i<count && !await copyToServer.evaluate(el=>el===document.activeElement);i++){
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(copyToServer).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(
     dialog.getByRole("combobox", { name: "도착 서버", exact: true }),

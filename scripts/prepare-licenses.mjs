@@ -4,16 +4,19 @@ import { join } from 'node:path';
 import { root,localPath } from './environment.mjs';
 // These optional build accelerators are deliberately excluded from every package.
 export const excludedRuntimePackages=new Set(['buildcheck','cpu-features','nan']);
+// These browser-side modules are built into Vite assets, not shipped as Node modules.
+const bundledPreviewModules=new Set(['node_modules/xlsx','node_modules/pdfjs-dist']);
 export async function prepareLicenses(){
  const destination=localPath('build-resources/licenses'),lock=JSON.parse(await readFile(join(root,'package-lock.json'),'utf8')),app=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
  const entries=[];const components=[];
  const add=async(id,title,license,source)=>{const bytes=await readFile(source),file=`${id}.txt`;await writeFile(join(destination,file),bytes,{mode:0o644});entries.push({id,title,license,file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});};
  await add('project',`sshOS ${app.version}`,'AGPL-3.0-only',join(root,'LICENSE'));
  for(const [location,row]of Object.entries(lock.packages).sort(([a],[b])=>a.localeCompare(b))){
-  if(!location || row.dev || row.devOptional)continue;
+  if(!location || ((row.dev || row.devOptional) && !bundledPreviewModules.has(location)))continue;
   const metadata=JSON.parse(await readFile(join(root,location,'package.json'),'utf8'));if(excludedRuntimePackages.has(metadata.name))continue;
   const license=metadata.license ?? metadata.licenses?.[0]?.type;
-  if(!['MIT','BSD-3-Clause','Unlicense'].includes(license))throw new Error(`Unreviewed runtime license: ${metadata.name}`);
+  const permitted=bundledPreviewModules.has(location)?license==='Apache-2.0':['MIT','BSD-3-Clause','Unlicense'].includes(license);
+  if(!permitted)throw new Error(`Unreviewed runtime license: ${metadata.name}`);
   const names=await readdir(join(root,location));const name=names.find(value=>/^(LICENSE|LICENCE|COPYING)(\.(txt|md))?$/iu.test(value));if(!name || !(await stat(join(root,location,name))).isFile())throw new Error(`Missing license: ${metadata.name}`);
   const id=`npm-${metadata.name.replace(/[^a-z0-9-]/gu,'-')}`;await add(id,`${metadata.name} ${row.version}`,license,join(root,location,name));
   components.push({type:'library',name:metadata.name,version:row.version,'bom-ref':`pkg:npm/${metadata.name.replace('@','%40')}@${row.version}`,purl:`pkg:npm/${metadata.name.replace('@','%40')}@${row.version}`,licenses:[{license:{id:license}}],properties:[{name:'sshos:lockIntegrity',value:row.integrity ?? ''}]});

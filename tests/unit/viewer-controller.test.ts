@@ -6,7 +6,11 @@ import type { ConnectionController } from "../../src/main/connections/connection
 import type { EngineGateway } from "../../src/main/engine-gateway";
 import type { ViewerDescriptor } from "../../src/shared/viewers/reader";
 import type { WindowModel } from "../../src/shared/windows";
-function fixture() {
+import {
+  LOG_PAGE_BYTES,
+  type ViewerKind,
+} from "../../src/shared/viewers/preview-policy";
+function fixture(fileSize = 1) {
   const a = {
       serverId: crypto.randomUUID(),
       generation: 1,
@@ -78,6 +82,9 @@ function fixture() {
     ],
   ]);
   const files = {
+    registerViewerEntryResolver: (resolve: Function) => {
+      viewerEntry = resolve;
+    },
     resolveEntry: (token: string) => {
       const row = entries.get(token);
       if (!row) throw new Error("TOKEN_EXPIRED");
@@ -117,7 +124,7 @@ function fixture() {
           });
         const metadata = {
           path: specifications.get(request.viewerId)!.path,
-          size: 1,
+          size: fileSize,
           mtime: 1,
           readAt: request.sequence === 0 ? null : new Date().toISOString(),
         };
@@ -133,8 +140,9 @@ function fixture() {
       return undefined;
     },
   } as unknown as EngineGateway;
+  let viewerEntry: Function;
   const controller = new ViewerController(files, connections, desktop, gateway);
-  const open = async (entryToken = entryA, kind: "text" | "image" = "text") => {
+  const open = async (entryToken = entryA, kind: ViewerKind = "text") => {
     const window = (await controller.handle("viewer:open", {
       entryToken,
       kind,
@@ -149,6 +157,8 @@ function fixture() {
   };
   return {
     controller,
+    resolveAction: (token: string, action: string) =>
+      viewerEntry(token, action),
     desktop,
     gateway,
     trace,
@@ -558,5 +568,156 @@ describe("main-owned viewer capabilities", () => {
     await expect(
       f.controller.handle("viewer:reread", value.descriptor.viewerToken),
     ).rejects.toThrow("TOKEN_EXPIRED");
+  });
+  it("issues short-lived file actions from the viewer after the source row and Explorer are gone", async () => {
+    const f = fixture(),
+      { descriptor: d } = await f.open(f.entryA, "archive");
+    const issue = () =>
+      f.controller.handle(
+        "viewer:actionEntry",
+        d.viewerToken,
+      ) as Promise<string>;
+    await expect(issue()).rejects.toThrow("TOKEN_EXPIRED");
+    await f.controller.handle("viewer:next", {
+      token: d.viewerToken,
+      readGeneration: 1,
+      sequence: 0,
+    });
+    f.entries.delete(f.entryA);
+    f.desktop.handle("desktop:closeWindow", f.fileA.windowId);
+    const properties = {
+      path: d.path,
+      type: "file",
+      size: 1,
+      mtime: 1,
+      mode: 0o644,
+      uid: 0,
+      gid: 0,
+      inode: "1",
+      device: "2",
+      links: 1,
+      listedAt: new Date().toISOString(),
+    };
+    const original = f.gateway.request.bind(f.gateway);
+    vi.spyOn(f.gateway, "request").mockImplementation(async (req) =>
+      req.action === "file:properties" ? properties : original(req),
+    );
+    const token = await issue();
+    expect(await issue()).toBe(token);
+    expect(f.resolveAction(token, "download")).toMatchObject({
+      rawName: "config.txt",
+      path: "/home",
+      viewerFile: { size: 1, mtime: 1, identity: "2:1" },
+    });
+    expect(f.resolveAction(token, "extract").browser.windowId).not.toBe(
+      f.fileA.windowId,
+    );
+    properties.inode = "2";
+    await expect(issue()).rejects.toThrow("SOURCE_CHANGED");
+    properties.size = 10;
+    await expect(issue()).rejects.toThrow("SOURCE_CHANGED");
+    properties.size = 1;
+    properties.inode = "1";
+    await f.controller.handle("viewer:reread", d.viewerToken);
+    expect(() => f.resolveAction(token, "download")).toThrow("TOKEN_EXPIRED");
+  });
+  it("restricts download grants to the owning connected window, operation, expiry and renderer lifetime", async () => {
+    const f = fixture(),
+      { window, descriptor: d } = await f.open(f.entryA, "pdf");
+    await f.controller.handle("viewer:next", {
+      token: d.viewerToken,
+      readGeneration: 1,
+      sequence: 0,
+    });
+    const original = f.gateway.request.bind(f.gateway);
+    vi.spyOn(f.gateway, "request").mockImplementation(async (req) =>
+      req.action === "file:properties"
+        ? {
+            path: d.path,
+            type: "file",
+            size: 1,
+            mtime: 1,
+            mode: 0,
+            uid: 1,
+            gid: 1,
+            inode: "1",
+            device: "1",
+            links: 1,
+            listedAt: new Date().toISOString(),
+          }
+        : original(req),
+    );
+    const issue = () =>
+      f.controller.handle(
+        "viewer:actionEntry",
+        d.viewerToken,
+      ) as Promise<string>;
+    const token = await issue();
+    expect(() => f.resolveAction(token, "extract")).toThrow("TOKEN_EXPIRED");
+    const clock = vi
+      .spyOn(performance, "now")
+      .mockReturnValue(performance.now() + 120001);
+    expect(() => f.resolveAction(token, "download")).toThrow("TOKEN_EXPIRED");
+    const fresh = await issue();
+    clock.mockRestore();
+    f.controller.interruptRenderer();
+    expect(() => f.resolveAction(fresh, "download")).toThrow("TOKEN_EXPIRED");
+    const renewed = await issue();
+    f.disconnect();
+    expect(() => f.resolveAction(renewed, "download")).toThrow("TOKEN_EXPIRED");
+    await f.controller.closeWindow(window.windowId);
+    await expect(issue()).rejects.toThrow("TOKEN_EXPIRED");
+  });
+  it("advances exactly one completed log page and preserves metadata across independent full-document opens", async () => {
+    const f = fixture(LOG_PAGE_BYTES + 3),
+      { descriptor: d } = await f.open(f.entryA, "log");
+    const page = (n: number) =>
+      f.controller.handle("viewer:nextLogPage", {
+        token: d.viewerToken,
+        readGeneration: n,
+      });
+    const complete = async (n: number) => {
+      for (const sequence of [0, 1])
+        await f.controller.handle("viewer:next", {
+          token: d.viewerToken,
+          readGeneration: n,
+          sequence,
+        });
+    };
+    await expect(page(1)).rejects.toThrow("TOKEN_EXPIRED");
+    await expect(
+      f.controller.handle("viewer:openEditableText", d.viewerToken),
+    ).rejects.toThrow("TOKEN_EXPIRED");
+    await complete(1);
+    f.entries.delete(f.entryA);
+    const editor = (await f.controller.handle(
+      "viewer:openEditableText",
+      d.viewerToken,
+    )) as WindowModel;
+    expect(editor.kind).toBe("text");
+    await expect(page(2)).rejects.toThrow("TOKEN_EXPIRED");
+    await expect(page(1)).resolves.toMatchObject({
+      offset: LOG_PAGE_BYTES,
+      readGeneration: 2,
+    });
+    expect(f.trace.findLast((r) => r.action === "viewer:open")).toMatchObject({
+      range: { offset: LOG_PAGE_BYTES, mtime: 1, size: LOG_PAGE_BYTES + 3 },
+    });
+    await complete(2);
+    await expect(page(2)).rejects.toThrow("TOKEN_EXPIRED");
+    await expect(
+      f.controller.handle("viewer:reread", d.viewerToken),
+    ).resolves.toMatchObject({ offset: 0, readGeneration: 3 });
+    const large = fixture(LOG_PAGE_BYTES * 9),
+      { descriptor: l } = await large.open(large.entryA, "log");
+    for (const sequence of [0, 1])
+      await large.controller.handle("viewer:next", {
+        token: l.viewerToken,
+        readGeneration: 1,
+        sequence,
+      });
+    await expect(
+      large.controller.handle("viewer:openEditableText", l.viewerToken),
+    ).rejects.toThrow("VIEW_LIMIT");
   });
 });

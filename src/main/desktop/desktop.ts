@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isViewerKind } from "../../shared/viewers/preview-policy";
 import { z } from "zod";
 import {
   boundsSchema,
@@ -68,7 +69,7 @@ export class DesktopController {
       const global = ["connections", "tasks", "settings"].includes(input.kind);
       const resolver = this.resources.get(input.kind);
       if (
-        ["text", "image", "execution", "web"].includes(input.kind) &&
+        (isViewerKind(input.kind) || ["execution", "web"].includes(input.kind)) &&
         !resolver
       )
         throw new Error("INPUT_INVALID");
@@ -110,9 +111,9 @@ export class DesktopController {
       )
         throw new Error("WINDOW_LIMIT");
       if (
-        ["text", "image"].includes(input.kind) &&
+        isViewerKind(input.kind) &&
         [...this.windows.values()].filter((row) =>
-          ["text", "image"].includes(row.kind),
+          isViewerKind(row.kind),
         ).length >= 4
       )
         throw new Error("WINDOW_LIMIT");
