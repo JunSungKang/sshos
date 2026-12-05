@@ -110,13 +110,25 @@ try {
     assert.ok(content.x >= edge.x + edge.width - 1);
   }
   const mode = name => dock.getByRole("button", {name, exact:true});
-  await mode("Desktop").hover();
-  const hoverState = await mode("Desktop").evaluate(button => {
-    const tip = button.querySelector(".mode-tooltip");
-    return {hovered:button.matches(":hover"), visibility:getComputedStyle(tip).visibility,
-      delay:getComputedStyle(tip).transitionDelay};
+  const desktopMode = mode("Desktop");
+  // Evaluate CSS in the trusted move event. Native pointer movement between
+  // two automation calls can otherwise clear :hover before the assertion.
+  await desktopMode.evaluate(button => {
+    button.addEventListener("pointermove", function observe(event) {
+      if (!event.isTrusted) return;
+      button.removeEventListener("pointermove", observe);
+      const tip = getComputedStyle(button.querySelector(".mode-tooltip"));
+      button.dataset.observedHover = JSON.stringify({
+        hovered: button.matches(":hover"),
+        visibility: tip.visibility,
+        delay: tip.transitionDelay,
+      });
+    });
   });
-  assert.deepEqual(hoverState, {hovered:true,visibility:"visible",delay:"0s"});
+  await desktopMode.hover();
+  assert.deepEqual(JSON.parse(await desktopMode.getAttribute("data-observed-hover")), {
+    hovered: true, visibility: "visible", delay: "0s",
+  });
   await page.mouse.move(0,0);
   await mode("Desktop").focus();
   await page.keyboard.press("Tab");
