@@ -197,6 +197,20 @@ try {
       ]),
     ),
   );
+  const changedArchive = join(remote, "changing.tar.gz");
+  const archiveWith = (text) =>
+    gzipSync(
+      Buffer.concat([
+        tarFile("member.txt", Buffer.from(text)),
+        Buffer.alloc(1024),
+      ]),
+      { level: 0 },
+    );
+  const originalArchive = archiveWith("original"),
+    replacementArchive = archiveWith("replaced");
+  assert.equal(originalArchive.length, replacementArchive.length);
+  await fs.writeFile(changedArchive, originalArchive);
+  await fs.utimes(changedArchive, 1700000000, 1700000000);
   // First byte of the 3-byte UTF-8 character lands at the end of the first page.
   await fs.writeFile(
     join(remote, "events.log"),
@@ -415,6 +429,31 @@ try {
     extraction.getByRole("button", { name: "확인하고 작업 시작" }),
   ).toBeEnabled();
   await extraction.getByRole("button", { name: "취소", exact: true }).click();
+  await close();
+  // relist() above deliberately invalidated the original home entry tokens.
+  await home.getByRole("button", { name: "새로고침", exact: true }).click();
+  await open("changing.tar.gz");
+  const changedMember = pane
+    .locator(".archive-index")
+    .getByRole("button", { name: /member\.txt/ });
+  await expect(changedMember).toBeVisible();
+  const oldArchiveStat = await fs.stat(changedArchive);
+  await fs.rename(changedArchive, join(base, "initial-archive"));
+  await fs.writeFile(changedArchive, replacementArchive);
+  await fs.utimes(changedArchive, 1700000000, 1700000000);
+  const newArchiveStat = await fs.stat(changedArchive);
+  assert.equal(oldArchiveStat.size, newArchiveStat.size);
+  assert.equal(oldArchiveStat.mtimeMs, newArchiveStat.mtimeMs);
+  assert.notEqual(oldArchiveStat.ino, newArchiveStat.ino);
+  await changedMember.click();
+  await expect(pane.getByRole("alert")).toContainText("SOURCE_CHANGED");
+  await expect(pane.locator(".archive-member-text")).toHaveCount(0);
+  await pane.getByRole("button", { name: "전체 압축 풀기…" }).click();
+  await expect(pane.getByRole("alert")).toContainText("TOKEN_EXPIRED");
+  await expect(extraction).toHaveCount(0);
+  await pane.getByRole("button", { name: "압축 목록 새로고침" }).click();
+  await changedMember.click();
+  await expect(pane.locator(".archive-member-text")).toHaveText("replaced");
   await close();
   await home.getByRole("button", { name: "새로고침", exact: true }).click();
   for (const [name, width] of [

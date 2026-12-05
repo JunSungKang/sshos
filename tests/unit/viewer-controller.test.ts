@@ -600,7 +600,69 @@ describe("main-owned viewer capabilities", () => {
     });
     supported = true;
     await expect(
+      f.controller.handle("viewer:readArchiveMember", {
+        token: d.viewerToken,
+        readGeneration: 1,
+      }),
+    ).rejects.toThrow("COMMAND_UNAVAILABLE");
+    await expect(
       f.controller.handle("viewer:actionEntry", d.viewerToken),
+    ).rejects.toThrow("TOKEN_EXPIRED");
+  });
+  it("binds every archive member read to the listed archive, even after an interrupted partial index", async () => {
+    const f = fixture();
+    let inode = "1";
+    const request = f.gateway.request.bind(f.gateway);
+    vi.spyOn(f.gateway, "request").mockImplementation(async (req) => {
+      const result = await request(req);
+      return req.action === "file:properties"
+        ? { ...(result as object), inode }
+        : result;
+    });
+    const { descriptor: d } = await f.open(f.entryA, "archive");
+    const token = d.viewerToken;
+    const member = (readGeneration: number) =>
+      f.controller.handle("viewer:readArchiveMember", {
+        token,
+        readGeneration,
+      });
+    const next = (readGeneration: number) =>
+      f.controller.handle("viewer:next", {
+        token,
+        readGeneration,
+        sequence: 0,
+      });
+    await next(1);
+    const original = (await f.controller.handle(
+      "viewer:actionEntry",
+      token,
+    )) as string;
+    await f.controller.handle("viewer:stopRead", { token, readGeneration: 1 });
+    await expect(member(1)).resolves.toMatchObject({ readGeneration: 2 });
+    await expect(member(1)).rejects.toThrow("TOKEN_EXPIRED");
+    await next(2);
+    inode = "2";
+    await expect(member(2)).rejects.toThrow("SOURCE_CHANGED");
+    await expect(
+      f.controller.handle("viewer:actionEntry", token),
+    ).rejects.toThrow("TOKEN_EXPIRED");
+    expect(() => f.resolveAction(original, "extract")).toThrow("TOKEN_EXPIRED");
+    await expect(member(3)).rejects.toThrow("TOKEN_EXPIRED");
+    await expect(
+      f.controller.handle("viewer:reread", token),
+    ).resolves.toMatchObject({ readGeneration: 4 });
+    await next(4);
+    const fresh = (await f.controller.handle(
+      "viewer:actionEntry",
+      token,
+    )) as string;
+    expect(f.resolveAction(fresh, "extract").viewerFile?.identity).toBe("2:2");
+    const { descriptor: pdf } = await f.open(f.other, "pdf");
+    await expect(
+      f.controller.handle("viewer:readArchiveMember", {
+        token: pdf.viewerToken,
+        readGeneration: 1,
+      }),
     ).rejects.toThrow("TOKEN_EXPIRED");
   });
   it("issues short-lived file actions from the viewer after the source row and Explorer are gone", async () => {

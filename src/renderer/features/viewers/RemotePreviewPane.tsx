@@ -77,6 +77,7 @@ export function RemotePreviewPane({
   const info = useRef<ViewerMetadata | null>(null),
     decoder = useRef<TextDecoder | null>(null),
     callback = useRef(onName);
+  const archiveOpening = useRef<Promise<ViewerDescriptor> | null>(null);
   const lifecycle = useRef(0),
     seenWindow = useRef("");
   callback.current = onName;
@@ -115,18 +116,34 @@ export function RemotePreviewPane({
     if (mode !== "next") decoder.current = null;
     let current: ViewerDescriptor | undefined;
     try {
-      current =
-        mode === "initial"
-          ? await window.sshOS.viewer.get(windowId)
-          : mode === "next"
-            ? await window.sshOS.viewer.nextLogPage(
-                prior!.viewerToken,
-                prior!.readGeneration,
-              )
-            : await window.sshOS.viewer.reread(
-                (prior ?? (await window.sshOS.viewer.get(windowId)))
-                  .viewerToken,
-              );
+      if (mode === "initial") current = await window.sshOS.viewer.get(windowId);
+      else if (mode === "next") {
+        if (!prior) throw new Error("TOKEN_EXPIRED");
+        current = await window.sshOS.viewer.nextLogPage(
+          prior.viewerToken,
+          prior.readGeneration,
+        );
+      } else if (mode === "member") {
+        const bound = archiveOpening.current
+          ? await archiveOpening.current
+          : prior;
+        signal.throwIfAborted();
+        if (!bound || bound.viewerToken !== prior?.viewerToken)
+          throw new Error("TOKEN_EXPIRED");
+        const opening = window.sshOS.viewer.readArchiveMember(
+          bound.viewerToken,
+          bound.readGeneration,
+        );
+        archiveOpening.current = opening;
+        try {
+          current = await opening;
+        } finally {
+          if (archiveOpening.current === opening) archiveOpening.current = null;
+        }
+      } else {
+        const source = prior ?? (await window.sshOS.viewer.get(windowId));
+        current = await window.sshOS.viewer.reread(source.viewerToken);
+      }
       if (signal.aborted) {
         const cancelled =
           signal.reason === "user" &&
@@ -400,8 +417,10 @@ export function RemotePreviewPane({
             <button onClick={cancelPreview}>취소</button>
           </>
         )}
-        {!busy && connected && !content && (
-          <button onClick={() => void read("again")}>다시 읽기</button>
+        {!busy && connected && (!content || kind === "archive") && (
+          <button onClick={() => void read("again")}>
+            {kind === "archive" ? "압축 목록 새로고침" : "다시 읽기"}
+          </button>
         )}
       </div>
       {error && <ErrorPanel error={error} download />}

@@ -247,6 +247,10 @@ export interface DesktopBridge {
     ): Promise<ViewerFrame>;
     releaseProbe(token: string): Promise<void>;
     open(entryToken: string, kind: import("./viewers/preview-policy").ViewerKind): Promise<WindowModel>;
+    readArchiveMember(
+      viewerToken: string,
+      readGeneration: number,
+    ): Promise<ViewerDescriptor>;
     nextLogPage(viewerToken: string, readGeneration: number): Promise<ViewerDescriptor>;
     actionEntry(viewerToken: string): Promise<string>;
     openEditableText(viewerToken: string): Promise<WindowModel>;

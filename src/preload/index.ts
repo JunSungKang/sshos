@@ -167,6 +167,8 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("viewer:open", { entryToken, kind }),
       get: (id: string) => ipcRenderer.invoke("viewer:get", id),
       reread: (token: string) => ipcRenderer.invoke("viewer:reread", token),
+      readArchiveMember: (token: string, readGeneration: number) =>
+        ipcRenderer.invoke("viewer:readArchiveMember", { token, readGeneration }),
       nextLogPage: (token: string, readGeneration: number) =>
         ipcRenderer.invoke("viewer:nextLogPage", { token, readGeneration }),
       openEditableText: (token: string) => ipcRenderer.invoke("viewer:openEditableText", token),

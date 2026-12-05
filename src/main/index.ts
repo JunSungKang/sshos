@@ -1322,6 +1322,7 @@ async function main(): Promise<void> {
     "viewer:get",
     "viewer:reread",
     "viewer:nextLogPage",
+    "viewer:readArchiveMember",
     "viewer:openEditableText",
     "viewer:actionEntry",
     "viewer:stopRead",

@@ -563,21 +563,37 @@ export class ViewerController {
         .parse(payload);
       return this.next(input.token, input.readGeneration, input.sequence);
     }
-    if (action === "viewer:reread" || action === "viewer:nextLogPage") {
-      const page =
-        action === "viewer:nextLogPage"
+    if (
+      action === "viewer:reread" ||
+      action === "viewer:nextLogPage" ||
+      action === "viewer:readArchiveMember"
+    ) {
+      const continuation =
+        action !== "viewer:reread"
           ? z
               .object({ token: z.uuid(), readGeneration: z.int().positive() })
               .strict()
               .parse(payload)
           : null;
-      const resource = this.resource(page?.token ?? z.uuid().parse(payload));
+      const resource = this.resource(
+        continuation?.token ?? z.uuid().parse(payload),
+      );
+      const page = action === "viewer:nextLogPage";
+      if (
+        continuation &&
+        continuation.readGeneration !== resource.readGeneration
+      )
+        throw new Error("TOKEN_EXPIRED");
+      if (action === "viewer:readArchiveMember") {
+        if (resource.kind !== "archive" || resource.readState === "failed")
+          throw new Error("TOKEN_EXPIRED");
+        if (!resource.openedFile) throw new Error("COMMAND_UNAVAILABLE");
+      }
       if (resource.kind === "probe") throw new Error("INPUT_INVALID");
       const offset = (resource.range?.offset ?? 0) + LOG_PAGE_BYTES;
       if (
         page &&
         (resource.kind !== "log" ||
-          page.readGeneration !== resource.readGeneration ||
           resource.readState !== "complete" ||
           !resource.lastFile ||
           offset >= resource.lastFile.size)
@@ -610,7 +626,10 @@ export class ViewerController {
         resource.pending = false;
         resource.readState = "pending";
         resource.errorCode = null;
-        await this.start(resource, page ? resource.openedFile : undefined);
+        await this.start(
+          resource,
+          continuation ? resource.openedFile : undefined,
+        );
         return this.descriptor(resource);
       } catch (error) {
         resource.readState = "failed";
