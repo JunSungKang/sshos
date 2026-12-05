@@ -71,6 +71,36 @@ export const fileEntrySchema = z
     mode: z.number().int().nonnegative().max(0xffffffff).nullable(),
   })
   .strict();
+
+export const viewedFileSchema = z
+  .object({
+    size: z.int().nonnegative().safe(),
+    mtime: z.int().nonnegative().safe(),
+    identity: z.string().regex(/^\d{1,32}:\d{1,32}$/u),
+  })
+  .strict();
+export type ViewedFile = z.infer<typeof viewedFileSchema>;
+export function viewedFile(path: string, stat: FileProperties): ViewedFile {
+  if (stat.path !== path || stat.type !== "file")
+    throw new Error("SOURCE_CHANGED");
+  return {
+    size: stat.size,
+    mtime: stat.mtime,
+    identity: stat.device + ":" + stat.inode,
+  };
+}
+export function verifyViewedFile(
+  expected: ViewedFile,
+  actual: { size: number; mtime: number; identity?: string | undefined } | null,
+): void {
+  if (
+    !actual ||
+    expected.size !== actual.size ||
+    expected.mtime !== actual.mtime ||
+    expected.identity !== actual.identity
+  )
+    throw new Error("SOURCE_CHANGED");
+}
 export type FileEntry = z.infer<typeof fileEntrySchema>;
 export const filePageSchema = z
   .object({

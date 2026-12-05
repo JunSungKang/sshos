@@ -6,14 +6,19 @@ import {
 } from "../../shared/viewers/editor";
 import { posix } from "node:path";
 import type { Client, Stats } from "ssh2";
-import { remotePathSchema } from "../../shared/files";
+import {
+  remotePathSchema,
+  viewedFile,
+  verifyViewedFile,
+  type ViewedFile,
+  type FileProperties,
+} from "../../shared/files";
 import {
   type ViewerReadKind,
   type ViewerFrame,
   type ViewerMetadata,
 } from "../../shared/viewers/reader";
-import { IMAGE_LIMIT } from "../../shared/viewers/image-header";
-import { TEXT_LIMIT } from "../../shared/viewers/text";
+import { viewerByteLimit } from "../../shared/viewers/preview-policy";
 import {
   controlCall,
   verifyDirectory,
@@ -30,6 +35,8 @@ type ReadSpec = {
   path: string;
   parent: string;
   kind: ViewerReadKind;
+  expectedFile?: ViewedFile | undefined;
+  range?: { offset: number; size: number; mtime: number } | undefined;
 };
 type RecordEntry = ReadSpec & {
   state:
@@ -67,12 +74,25 @@ export class ViewerReader {
     private readonly channelFactory: (
       client: Client,
     ) => ReadChannel = openReadChannel,
+    private readonly fileProperties?: (
+      serverId: string,
+      generation: number,
+      path: string,
+    ) => Promise<FileProperties>,
   ) {}
   open(spec: ReadSpec): void {
     remotePathSchema.parse(spec.path);
     remotePathSchema.parse(spec.parent);
     if (posix.dirname(spec.path) !== spec.parent)
       throw new Error("PATH_UNSUPPORTED");
+    if (
+      spec.range &&
+      (spec.kind !== "log" ||
+        !Number.isSafeInteger(spec.range.offset) ||
+        spec.range.offset < 0 ||
+        spec.range.offset >= spec.range.size)
+    )
+      throw new Error("INPUT_INVALID");
     const previous = this.entries.get(spec.viewerId);
     if (
       previous &&
@@ -97,7 +117,7 @@ export class ViewerReader {
       busy: false,
       lastSequence: -1,
       lastFrame: null,
-      offset: 0,
+      offset: spec.range?.offset ?? 0,
       hash: createHash("sha256"),
       sha256: null,
       stat: null,
@@ -163,6 +183,10 @@ export class ViewerReader {
       entry.timer = null;
     }
   }
+  private refreshDeadline(entry: RecordEntry): void {
+    this.clearDeadline(entry);
+    entry.timer = setTimeout(() => this.fail(entry, "IO_TIMEOUT"), 30000);
+  }
   private fail(entry: RecordEntry, code: string): void {
     if (["failed", "cancelled", "completed"].includes(entry.state)) return;
     entry.state = "failed";
@@ -186,7 +210,7 @@ export class ViewerReader {
       throw error;
     }
     entry.state = "opening";
-    entry.timer = setTimeout(() => this.fail(entry, "IO_TIMEOUT"), 30000);
+    this.refreshDeadline(entry);
     try {
       entry.channel = this.channelFactory(
         this.connectedClient(entry.serverId, entry.generation),
@@ -228,8 +252,31 @@ export class ViewerReader {
         stat.mtime < 0
       )
         throw new Error("PATH_UNSUPPORTED");
-      const limit = entry.kind === "text" ? TEXT_LIMIT : IMAGE_LIMIT;
-      if (entry.kind !== "probe" && stat.size > limit)
+      if (entry.expectedFile) {
+        if (!this.fileProperties) throw new Error("COMMAND_UNAVAILABLE");
+        const properties = await this.observed(
+          entry,
+          this.fileProperties(entry.serverId, entry.generation, entry.path),
+        );
+        verifyViewedFile(
+          entry.expectedFile,
+          viewedFile(entry.path, properties),
+        );
+        if (
+          stat.size !== entry.expectedFile.size ||
+          stat.mtime !== entry.expectedFile.mtime
+        )
+          throw new Error("SOURCE_CHANGED");
+      }
+      if (
+        entry.range &&
+        (entry.range.size !== stat.size || entry.range.mtime !== stat.mtime)
+      )
+        throw new Error("SOURCE_CHANGED");
+      if (
+        !["probe", "log", "archive"].includes(entry.kind) &&
+        stat.size > viewerByteLimit(entry.kind)
+      )
         throw new Error("VIEW_LIMIT");
       entry.stat = stat;
       entry.metadata = {
@@ -328,17 +375,16 @@ export class ViewerReader {
       sftp = control.sftp,
       metadata = entry.metadata!,
       handle = entry.handle!;
+    const cappedRead = ["probe", "log", "archive"].includes(entry.kind);
+    const start = entry.range?.offset ?? 0;
     const limit =
-      entry.kind === "probe"
-        ? 4096
-        : entry.kind === "text"
-          ? TEXT_LIMIT
-          : IMAGE_LIMIT;
+      Math.min(Number.MAX_SAFE_INTEGER - start, viewerByteLimit(entry.kind)) +
+      start;
     const bytes = Buffer.alloc(65536);
     const sourceOffset = entry.offset;
     const wanted = Math.min(
       bytes.length,
-      limit - sourceOffset + (entry.kind === "probe" ? 0 : 1),
+      limit - sourceOffset + (cappedRead ? 0 : 1),
       entry.kind === "web"
         ? Math.max(1, metadata.size - sourceOffset + 1)
         : 65536,
@@ -369,6 +415,8 @@ export class ViewerReader {
         if (!Number.isSafeInteger(count) || count < 0 || count > remaining)
           throw new Error("INTERNAL_ERROR");
         if (count === 0) break;
+        // A slow transfer that is making progress can outlive the idle timeout.
+        this.refreshDeadline(entry);
         read += count;
       }
       return read;
@@ -389,7 +437,7 @@ export class ViewerReader {
     const eof =
       first < firstLength ||
       second < secondLength ||
-      (entry.kind === "probe" && entry.offset === limit);
+      (cappedRead && entry.offset === limit);
     if (eof) {
       const final = await this.observed(
         entry,
@@ -400,7 +448,7 @@ export class ViewerReader {
         final.size !== metadata.size ||
         final.mtime !== metadata.mtime ||
         entry.offset !==
-          Math.min(metadata.size, entry.kind === "probe" ? 4096 : metadata.size)
+          Math.min(metadata.size, cappedRead ? limit : metadata.size)
       )
         throw new Error("SOURCE_CHANGED");
       await this.observed(

@@ -1,0 +1,168 @@
+import { quotePath } from "./metadata/ubuntu-commands";
+import { runCommand, type CommandAccess } from "./metadata/command-runner";
+import type {
+  InitialStat,
+  MutationResult,
+  MutationSpec,
+} from "../../shared/mutations";
+
+// Operate relative to pinned directories. O_EXCL, mkdir and RENAME_NOREPLACE
+// claim the destination in one call, including when another client creates it.
+const PROGRAM = String.raw`
+import ctypes, errno, os, stat, sys
+op, source, dest, identity, expected_size, expected_mtime, expected_mode = sys.argv[1:]
+DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+changed = False
+count = 0
+seen = set()
+created_dirs = set()
+def directory(path):
+    fd = os.open("/", DIR)
+    try:
+        for name in path.split("/"):
+            if not name: continue
+            child = os.open(name, DIR, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+def key(s): return (s.st_dev,s.st_ino)
+def version(s): return (key(s),s.st_mode,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
+def verify_name(fd,name,parent):
+    s=os.fstat(fd)
+    if version(s)!=version(os.stat(name,dir_fd=parent,follow_symlinks=False)): raise ValueError("SOURCE_CHANGED")
+    return key(s)
+def copy_at(sf, sn, df, dn, before):
+    global changed, count
+    count += 1
+    if count > 100000: raise ValueError("FILE_LIMIT")
+    is_dir = stat.S_ISDIR(before.st_mode)
+    if not is_dir and not stat.S_ISREG(before.st_mode): raise ValueError("PATH_UNSUPPORTED")
+    flags = DIR if is_dir else os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+    fd = os.open(sn,flags,dir_fd=sf)
+    try:
+        if version(os.fstat(fd)) != version(before): raise ValueError("SOURCE_CHANGED")
+        if is_dir:
+            ident = key(before)
+            if ident in seen or ident in created_dirs or before.st_dev != top.st_dev: raise ValueError("PATH_UNSUPPORTED")
+            seen.add(ident)
+            os.mkdir(dn,0o700,dir_fd=df)
+            changed = True
+            out = os.open(dn,DIR,dir_fd=df)
+            try:
+                created_dirs.add(key(os.fstat(out)))
+                with os.scandir(fd) as entries:
+                    for entry in entries:
+                        copy_at(fd,entry.name,out,entry.name,entry.stat(follow_symlinks=False))
+                os.fchmod(out,before.st_mode & 0o777)
+                created=verify_name(out,dn,df)
+            finally: os.close(out)
+        else:
+            out = os.open(dn,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=df)
+            changed = True
+            try:
+                total = 0
+                while total < before.st_size:
+                    block = os.read(fd,min(1048576,before.st_size-total))
+                    if not block: raise ValueError("SOURCE_CHANGED")
+                    view=memoryview(block)
+                    while view:
+                        written=os.write(out,view)
+                        if written <= 0: raise OSError("write")
+                        view=view[written:]
+                    total += len(block)
+                os.fchmod(out,before.st_mode & 0o777)
+                if os.fstat(out).st_size!=before.st_size: raise ValueError("SOURCE_CHANGED")
+                created=verify_name(out,dn,df)
+            finally: os.close(out)
+        if version(os.fstat(fd)) != version(before): raise ValueError("SOURCE_CHANGED")
+        return created
+    finally: os.close(fd)
+try:
+    sf=directory(os.path.dirname(source)); df=directory(os.path.dirname(dest))
+    sn=os.path.basename(source); dn=os.path.basename(dest)
+    top=os.stat(sn,dir_fd=sf,follow_symlinks=False)
+    if ("%d:%d"%key(top)!=identity or top.st_size!=int(expected_size) or top.st_mtime_ns//1000000000!=int(expected_mtime) or top.st_mode & 0o7777!=int(expected_mode)):
+        raise ValueError("SOURCE_CHANGED")
+    if op=="copy":
+        result_key=copy_at(sf,sn,df,dn,top)
+    else:
+        rename=ctypes.CDLL(None,use_errno=True).renameat2
+        if rename(sf,os.fsencode(sn),df,os.fsencode(dn),1):
+            n=ctypes.get_errno()
+            raise OSError(n,os.strerror(n))
+        changed=True
+        result_key=key(top)
+    check=directory(os.path.dirname(dest))
+    try:
+        if key(os.fstat(check))!=key(os.fstat(df)) or key(os.stat(dn,dir_fd=check,follow_symlinks=False))!=result_key: raise ValueError("SOURCE_CHANGED")
+    finally: os.close(check)
+    print("OK")
+except Exception as e:
+    if changed: print("PARTIAL")
+    elif isinstance(e,FileExistsError): print("NAME_CONFLICT")
+    elif isinstance(e,ValueError) and str(e) in ("FILE_LIMIT","SOURCE_CHANGED","PATH_UNSUPPORTED"): print(str(e))
+    elif isinstance(e,OSError) and e.errno in (errno.EXDEV,errno.ENOSYS,errno.EOPNOTSUPP): print("NOREPLACE_UNSUPPORTED")
+    else: print("COMMAND_FAILED")
+`;
+export function clipboardCommand(
+  spec: MutationSpec,
+  initial: InitialStat,
+): string {
+  const identity = initial.identity;
+  if (!identity || !/^\d+:\d+$/u.test(identity))
+    throw new Error("SOURCE_CHANGED");
+  const args = [
+    spec.operation,
+    quotePath(spec.source!),
+    quotePath(spec.destination!),
+    identity,
+    initial.size,
+    initial.mtime,
+    initial.mode,
+  ].join(" ");
+  return (
+    "/usr/bin/python3 -I -B - " +
+    args +
+    " <<'SSHOS_COPY_MOVE'\n" +
+    PROGRAM +
+    "\nSSHOS_COPY_MOVE"
+  );
+}
+export async function copyOrMove(
+  access: CommandAccess,
+  spec: MutationSpec,
+  initial: InitialStat,
+): Promise<MutationResult> {
+  const command = clipboardCommand(spec, initial);
+  const response = await runCommand(access, command, 1024, 120000);
+  const status = response.bytes.toString("utf8").trim();
+  const reliable =
+    response.code === 0 && !response.stderr && !response.truncated;
+  const ok = reliable && status === "OK";
+  const failure =
+    reliable &&
+    [
+      "NAME_CONFLICT",
+      "SOURCE_CHANGED",
+      "FILE_LIMIT",
+      "PATH_UNSUPPORTED",
+      "NOREPLACE_UNSUPPORTED",
+      "COMMAND_FAILED",
+    ].includes(status);
+  return {
+    phase: ok
+      ? "completed"
+      : failure
+        ? "failed"
+        : reliable && status === "PARTIAL"
+          ? "partial"
+          : "result_unknown",
+    destinationCreated: ok,
+    sourceRemovalConfirmed: ok && spec.operation === "move",
+    errorCode: ok ? null : failure ? status : "RESULT_UNKNOWN",
+    lastConfirmedPhase: ok ? "command_verified" : "prepared",
+  };
+}

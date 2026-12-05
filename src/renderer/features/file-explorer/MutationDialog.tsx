@@ -3,13 +3,14 @@ import { errorCodeOf } from "../../../shared/errors";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { archiveFolderName } from "../../../shared/files";
 import type { MutationOperation, MutationPreview } from "../../../shared/mutations";
+type DialogOperation = Exclude<MutationOperation, "copy" | "move">;
 const names = {
   mkdir: "새 폴더",
   rename: "이름 변경",
   delete: "삭제",
   extract: "압축 해제",
 };
-const instructions: Record<MutationOperation, string> = {
+const instructions: Record<DialogOperation, string> = {
   delete: "선택한 항목과 그 안의 모든 파일·폴더를 영구 삭제합니다. 휴지통으로 이동하지 않습니다.",
   extract: "원본 압축 파일을 보존하고 새 폴더에 파일과 폴더를 풉니다. 같은 이름이 있으면 중단합니다.",
   rename: "새 이름이 이미 있으면 중단합니다. 변경 후 원본과 대상 경로를 확인합니다.",
@@ -22,7 +23,7 @@ export function MutationDialog({
   close,
   started,
 }: {
-  operation: MutationOperation;
+  operation: DialogOperation;
   targetToken: string;
   initialName: string;
   close(): void;

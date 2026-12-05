@@ -168,6 +168,8 @@ describe("saved trust and secret removal", () => {
       language: "ko",
       saveSecrets: false,
       showHiddenFiles: false,
+      desktopScale: 90,
+      sidebarCollapsed: false,
       theme: "chocolate",
     });
     f.fault();
@@ -295,6 +297,8 @@ it("persists a validated theme through JSON reopen without changing trust, profi
     language: "ko",
     saveSecrets: true,
     showHiddenFiles: true,
+    desktopScale: 90,
+    sidebarCollapsed: false,
     theme: "windows11",
   });
   expect(reopened.snapshot().hostTrust).toEqual(before.hostTrust);
@@ -352,4 +356,26 @@ it("loads an authentic checksummed legacy JSON envelope without a theme and save
   expect(
     (await StateRepository.open(dirname(path))).snapshot().settings.theme,
   ).toBe("ubuntu");
+});
+
+it("restores legacy display defaults and persists validated desktop controls", async () => {
+  const f = await fixture();
+  const path = f.repo.store.backup.slice(0, -4);
+  const envelope = JSON.parse(await readFile(path, "utf8"));
+  delete envelope.payload.settings.desktopScale;
+  delete envelope.payload.settings.sidebarCollapsed;
+  envelope.payloadSha256 = createHash("sha256").update(canonicalJSON(envelope.payload)).digest("hex");
+  await writeFile(path, JSON.stringify(envelope));
+  const repo = await StateRepository.open(dirname(path));
+  const controller = new SettingsController(() => repo, () => true, async () => true, async () => {}, () => false);
+  expect(controller.get()).toMatchObject({ desktopScale: 90, sidebarCollapsed: false });
+  for (const value of [65, 151, 72.5, 89, "95", null])
+    await expect(controller.handle("settings:setDesktopScale", value)).rejects.toThrow();
+  await expect(controller.handle("settings:setSidebarCollapsed", 1)).rejects.toThrow();
+  for (let scale = 70; scale <= 150; scale += 5)
+    await controller.handle("settings:setDesktopScale", scale);
+  await controller.handle("settings:setSidebarCollapsed", true);
+  expect((await StateRepository.open(dirname(path))).snapshot().settings).toMatchObject({
+    desktopScale: 150, sidebarCollapsed: true,
+  });
 });

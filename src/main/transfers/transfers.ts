@@ -646,7 +646,7 @@ export class TransferController {
       return;
     }
     if (action === "transfer:start") {
-      const batch = this.previews.consume(z.uuid().parse(payload));
+      const batch = await this.previews.consume(z.uuid().parse(payload));
       const operation = this.register(batch);
       this.registrations.add(operation);
       try {

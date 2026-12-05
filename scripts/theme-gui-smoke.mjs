@@ -116,6 +116,7 @@ try {
   }, fixture.port);
   await page.getByRole("button", { name: "지문을 확인하고 연결" }).click();
   const home = page.locator(".desktop-home:visible");
+  await home.getByRole("button",{name:"▦ 아이콘",exact:true}).click();
   await expect(home.locator(".desktop-entry").first()).toBeVisible();
   const boxes = await home.locator(".desktop-entry").evaluateAll((nodes) =>
     nodes.slice(0, 2).map((node) => {
@@ -123,23 +124,16 @@ try {
       return { x: rect.x, width: rect.width };
     }),
   );
-  assert.equal(boxes[1].x - boxes[0].x - boxes[0].width, 24);
+  assert.ok(Math.abs(boxes[1].x - boxes[0].x - boxes[0].width - 8 * 0.9) < 1);
+  const iconsPerRow = () => home.locator(".desktop-entry").evaluateAll((nodes) => {
+    const top = nodes[0].getBoundingClientRect().top;
+    return nodes.filter(node => Math.abs(node.getBoundingClientRect().top - top) < 1).length;
+  });
+  const wideColumns = await iconsPerRow();
   await page.setViewportSize({ width: 1120, height: 1000 });
-  await expect
-    .poll(async () => {
-      const a = await home.locator(".desktop-entry").first().boundingBox(),
-        b = await home.locator(".desktop-entry").nth(6).boundingBox();
-      return b.y - a.y;
-    })
-    .toBe(144);
+  await expect.poll(iconsPerRow).toBeLessThan(wideColumns);
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await expect
-    .poll(async () => {
-      const a = await home.locator(".desktop-entry").first().boundingBox(),
-        b = await home.locator(".desktop-entry").nth(6).boundingBox();
-      return b.y - a.y;
-    })
-    .toBe(0);
+  await expect.poll(iconsPerRow).toBe(wideColumns);
   await home.locator(".file-rows").evaluate((node) => {
     node.scrollTop = node.scrollHeight;
   });
@@ -150,7 +144,8 @@ try {
   await home
     .locator(".desktop-entry")
     .filter({ hasText: "projects" })
-    .dblclick();
+    .click({button:"right"});
+  await page.getByRole("menuitem", {name:"새 창에서 열기"}).click();
   const explorer = page.getByRole("region", {
     name: "파일 · Appearance fixture",
     exact: true,
@@ -158,10 +153,8 @@ try {
   await expect(
     explorer.getByText("nested-00.txt", { exact: true }),
   ).toBeVisible();
-  assert.equal(
-    (await explorer.locator(".file-row").first().boundingBox()).height,
-    42,
-  );
+  await explorer.getByRole("button", {name:"☷ 목록", exact:true}).click();
+  assert.ok(Math.abs((await explorer.locator(".file-row").first().boundingBox()).height - 34 * 0.9) < 1);
   await explorer.locator(".file-row").first().click();
   await page.getByRole("button", { name: "Console", exact: true }).click();
   await expect(
@@ -302,7 +295,15 @@ try {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("테마", { exact: true }).selectOption("ubuntu");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ubuntu");
+  const slider = page.getByRole("slider", {name:"Desktop 표시 배율"});
+  await slider.press("End");
+  await expect.poll(() => page.evaluate(async () =>
+    (await window.sshOS.settings.get()).desktopScale)).toBe(150);
   await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+  const railToggle = page.getByRole("button", {name:"사이드바 접기"});
+  await railToggle.focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", {name:"사이드바 펼치기"})).toBeFocused();
   await page.reload();
   await page
     .getByTestId("engine-state")
@@ -319,6 +320,10 @@ try {
   application = null;
   page = await launch();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ubuntu");
+  await expect(page.locator(".sidebar-divider")).toHaveAttribute("aria-expanded","false");
+  await page.getByRole("button", {name:"사이드바 펼치기"}).press("Enter");
+  await expect(page.locator(".sidebar-divider")).toHaveAttribute("aria-expanded","true");
+  assert.equal((await page.evaluate(() => window.sshOS.settings.get())).desktopScale, 150);
   assert.equal(fixture.metrics.shells, 1);
   assert.ok(
     !(await page.evaluate(() => window.sshOS.session.list())).sessions.some(
@@ -362,10 +367,10 @@ try {
     themes: observations,
     checks: [
       "minimum-size registration remains reachable",
-      "24px desktop cell gap",
+      "scaled desktop cells leave a visible gap between targets",
       "width-only resize reflows desktop cells",
       "virtual desktop scroll reaches final entry",
-      "42px explorer rows",
+      "34 logical pixel explorer rows use Desktop scaling",
       "all17 distinct wallpapers and previews render; palettes apply to retained xterm",
       "no input injection or PTY recreation",
       "renderer reload and full app restart preserve theme",

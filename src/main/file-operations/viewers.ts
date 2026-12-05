@@ -1,6 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { z } from "zod";
+import { TEXT_LIMIT } from "../../shared/viewers/text";
+import {
+  filePropertiesSchema,
+  viewedFile,
+  verifyViewedFile,
+  type ViewedFile,
+} from "../../shared/files";
+import {
+  LOG_PAGE_BYTES,
+  viewerKindSchema,
+  viewerKinds,
+  type ViewerKind,
+} from "../../shared/viewers/preview-policy";
 import {
   viewerFrameSchema,
   type ViewerFrame,
@@ -8,7 +21,11 @@ import {
 } from "../../shared/viewers/reader";
 import type { WindowModel } from "../../shared/windows";
 import type { ConnectionController } from "../connections/connections";
-import type { FileController } from "./files";
+import type {
+  FileController,
+  EntryCapability,
+  ViewerEntryAction,
+} from "./files";
 import type { DesktopController } from "../desktop/desktop";
 import type { EngineGateway } from "../engine-gateway";
 
@@ -24,7 +41,17 @@ type Resource = {
   name: string;
   serverName: string;
   endpoint: string;
-  kind: "probe" | "text" | "image";
+  kind: "probe" | ViewerKind;
+  range?: { offset: number; size: number; mtime: number };
+  lastFile?: { size: number; mtime: number };
+  openedFile?: ViewedFile;
+  listedFile?: { size: number; mtime: number };
+  grant?: {
+    token: string;
+    deadline: number;
+    readGeneration: number;
+    entry: EntryCapability;
+  };
   windowId: string | null;
   ownerWindowId: string | null;
   readGeneration: number;
@@ -44,7 +71,10 @@ export class ViewerController {
     private readonly desktop: DesktopController,
     private readonly gateway: EngineGateway,
   ) {
-    for (const kind of ["text", "image"] as const)
+    files.registerViewerEntryResolver((token, action) =>
+      this.resolveAction(token, action),
+    );
+    for (const kind of viewerKinds)
       desktop.registerResourceResolver(kind, (token) => {
         const resource = this.resource(token);
         if (resource.kind !== kind) throw new Error("TOKEN_EXPIRED");
@@ -54,6 +84,94 @@ export class ViewerController {
           resourceId: resource.viewerId,
         };
       });
+  }
+  private checkAction(row: Resource): void {
+    if (
+      !row.windowId ||
+      row.epoch !== this.gateway.epoch ||
+      this.resources.get(row.token) !== row
+    )
+      throw new Error("TOKEN_EXPIRED");
+    this.desktop.requireWindow(row.windowId, row.kind);
+    const current = this.connections.sessionCapability(row.sessionToken);
+    if (
+      current.serverId !== row.serverId ||
+      current.generation !== row.generation
+    )
+      throw new Error("TOKEN_EXPIRED");
+  }
+  private resolveAction(
+    token: string,
+    action: ViewerEntryAction,
+  ): EntryCapability {
+    const row = [...this.resources.values()].find(
+      (item) => item.grant?.token === token,
+    );
+    const grant = row?.grant;
+    if (
+      !row ||
+      !grant ||
+      grant.deadline <= performance.now() ||
+      grant.readGeneration !== row.readGeneration ||
+      (action === "extract" && row.kind !== "archive")
+    )
+      throw new Error("TOKEN_EXPIRED");
+    this.checkAction(row);
+    return grant.entry;
+  }
+  private async actionEntry(row: Resource) {
+    this.checkAction(row);
+    const gen = row.readGeneration,
+      file = row.lastFile ?? row.listedFile;
+    if (!file || !row.openedFile) throw new Error("TOKEN_EXPIRED");
+    const stat = filePropertiesSchema.parse(
+      await this.gateway.request({
+        action: "file:properties",
+        serverId: row.serverId,
+        generation: row.generation,
+        path: row.path,
+      }),
+    );
+    this.checkAction(row);
+    if (gen !== row.readGeneration) throw new Error("TOKEN_EXPIRED");
+    if (
+      stat.path !== row.path ||
+      stat.type !== "file" ||
+      stat.size !== file.size ||
+      stat.mtime !== file.mtime
+    )
+      throw new Error("SOURCE_CHANGED");
+    verifyViewedFile(row.openedFile, viewedFile(row.path, stat));
+    const identity = row.openedFile.identity,
+      old = row.grant;
+    if (old?.readGeneration === gen) {
+      if (old.entry.viewerFile?.identity !== identity)
+        throw new Error("SOURCE_CHANGED");
+      if (old.deadline > performance.now()) return old.token;
+    }
+    const token = randomUUID();
+    row.grant = {
+      token,
+      deadline: performance.now() + 120000,
+      readGeneration: gen,
+      entry: {
+        rawName: posix.basename(row.path),
+        path: row.parent,
+        type: "file",
+        listedAt: stat.listedAt,
+        viewerFile: { ...file, identity },
+        browser: {
+          serverId: row.serverId,
+          generation: row.generation,
+          sessionToken: row.sessionToken,
+          windowId: row.windowId!,
+          browserId: row.viewerId,
+          activePage: null,
+          cached: new Map(),
+        },
+      },
+    };
+    return token;
   }
   private resource(token: string): Resource {
     const resource = this.resources.get(token);
@@ -103,6 +221,7 @@ export class ViewerController {
       serverId,
       generation,
       epoch: this.gateway.epoch,
+      ...(entry.listedFile ? { listedFile: entry.listedFile } : {}),
       sessionToken,
       path: posix.join(entry.path, entry.rawName),
       parent: entry.path,
@@ -121,7 +240,32 @@ export class ViewerController {
       errorCode: null,
     };
   }
-  private async start(resource: Resource): Promise<void> {
+  private async start(
+    resource: Resource,
+    previous?: ViewedFile,
+  ): Promise<void> {
+    delete resource.openedFile;
+    delete resource.grant;
+    if (resource.kind !== "probe") {
+      let observed: ViewedFile | undefined;
+      try {
+        const stat = filePropertiesSchema.parse(
+          await this.gateway.request({
+            action: "file:properties",
+            serverId: resource.serverId,
+            generation: resource.generation,
+            path: resource.path,
+          }),
+        );
+        observed = viewedFile(resource.path, stat);
+      } catch (error) {
+        // SFTP readers can work without device/inode metadata. Follow-up file actions require it.
+        if (previous) throw error;
+      }
+      this.checkAction(resource);
+      if (previous && observed) verifyViewedFile(previous, observed);
+      if (observed) resource.openedFile = observed;
+    }
     await this.gateway.request({
       action: "viewer:open",
       serverId: resource.serverId,
@@ -131,6 +275,8 @@ export class ViewerController {
       path: resource.path,
       parent: resource.parent,
       kind: resource.kind,
+      ...(resource.range ? { range: resource.range } : {}),
+      ...(resource.openedFile ? { expectedFile: resource.openedFile } : {}),
     });
   }
   private descriptor(resource: Resource): ViewerDescriptor {
@@ -141,6 +287,9 @@ export class ViewerController {
       readGeneration: resource.readGeneration,
       kind: resource.kind,
       name: resource.name,
+      ...(resource.kind === "log"
+        ? { offset: resource.range?.offset ?? 0 }
+        : {}),
       path: resource.path,
       serverId: resource.serverId,
       generation: resource.generation,
@@ -185,6 +334,7 @@ export class ViewerController {
   }
   interruptRenderer(): void {
     for (const row of this.resources.values()) {
+      delete row.grant;
       row.editing = false;
       if (row.kind === "probe") this.resources.delete(row.token);
       else if (row.readState === "pending") {
@@ -235,8 +385,13 @@ export class ViewerController {
         (frame.status !== "waiting" && frame.metadata.path !== resource.path)
       )
         throw new Error("INPUT_INVALID");
-      if (frame.status !== "waiting")
+      if (frame.status !== "waiting") {
         resource.nextSequence = Math.max(resource.nextSequence, sequence + 1);
+        resource.lastFile = {
+          size: frame.metadata.size,
+          mtime: frame.metadata.mtime,
+        };
+      }
       if (frame.status === "end") {
         resource.readState = "complete";
         resource.lastReadAt = frame.metadata.readAt;
@@ -310,44 +465,84 @@ export class ViewerController {
     }
     if (action === "viewer:open") {
       const input = z
-        .object({ entryToken: z.uuid(), kind: z.enum(["text", "image"]) })
+        .object({ entryToken: z.uuid(), kind: viewerKindSchema })
         .strict()
         .parse(payload);
       const resource = this.selected(input.entryToken, input.kind);
-      const old = [...this.resources.values()].find(
-        (row) =>
-          row.kind === resource.kind &&
-          row.serverId === resource.serverId &&
-          row.generation === resource.generation &&
-          row.path === resource.path,
-      );
-      if (old)
-        return this.desktop.handle("desktop:registerWindow", {
-          kind: old.kind,
-          resourceToken: old.token,
-        });
-      if (
-        [...this.resources.values()].filter((row) => row.kind !== "probe")
-          .length >= 4
-      )
-        throw new Error("WINDOW_LIMIT");
-      this.resources.set(resource.token, resource);
-      try {
-        const window = this.desktop.handle("desktop:registerWindow", {
-          kind: resource.kind,
-          resourceToken: resource.token,
-        }) as WindowModel;
-        resource.windowId = window.windowId;
-        await this.start(resource);
-        return window;
-      } catch (error) {
-        this.resources.delete(resource.token);
-        if (resource.windowId)
-          this.desktop.handle("desktop:closeWindow", resource.windowId);
-        await this.stop(resource);
-        throw error;
-      }
+      return this.openWindow(resource);
     }
+    if (action === "viewer:actionEntry")
+      return this.actionEntry(this.resource(z.uuid().parse(payload)));
+    if (action === "viewer:openEditableText") {
+      const log = this.resource(z.uuid().parse(payload));
+      if (
+        log.kind !== "log" ||
+        !log.windowId ||
+        log.readState !== "complete" ||
+        !log.lastFile ||
+        log.epoch !== this.gateway.epoch
+      )
+        throw new Error("TOKEN_EXPIRED");
+      if (log.lastFile.size > TEXT_LIMIT) throw new Error("VIEW_LIMIT");
+      this.connections.sessionCapability(log.sessionToken);
+      const {
+        range: _range,
+        lastFile: _lastFile,
+        grant: _grant,
+        ...bound
+      } = log;
+      return this.openWindow({
+        ...bound,
+        token: randomUUID(),
+        viewerId: randomUUID(),
+        kind: "text",
+        windowId: null,
+        readState: "pending",
+        nextSequence: 0,
+        readGeneration: 1,
+        lastReadAt: null,
+        errorCode: null,
+        editing: false,
+      });
+    }
+    return this.readAction(action, payload);
+  }
+  private async openWindow(resource: Resource) {
+    const old = [...this.resources.values()].find(
+      (row) =>
+        row.kind === resource.kind &&
+        row.serverId === resource.serverId &&
+        row.generation === resource.generation &&
+        row.path === resource.path,
+    );
+    if (old)
+      return this.desktop.handle("desktop:registerWindow", {
+        kind: old.kind,
+        resourceToken: old.token,
+      });
+    if (
+      [...this.resources.values()].filter((row) => row.kind !== "probe")
+        .length >= 4
+    )
+      throw new Error("WINDOW_LIMIT");
+    this.resources.set(resource.token, resource);
+    try {
+      const window = this.desktop.handle("desktop:registerWindow", {
+        kind: resource.kind,
+        resourceToken: resource.token,
+      }) as WindowModel;
+      resource.windowId = window.windowId;
+      await this.start(resource, resource.openedFile);
+      return window;
+    } catch (error) {
+      this.resources.delete(resource.token);
+      if (resource.windowId)
+        this.desktop.handle("desktop:closeWindow", resource.windowId);
+      await this.stop(resource);
+      throw error;
+    }
+  }
+  private async readAction(action: string, payload: unknown): Promise<unknown> {
     if (action === "viewer:get") {
       const id = z.uuid().parse(payload);
       const resource = [...this.resources.values()].find(
@@ -368,9 +563,42 @@ export class ViewerController {
         .parse(payload);
       return this.next(input.token, input.readGeneration, input.sequence);
     }
-    if (action === "viewer:reread") {
-      const resource = this.resource(z.uuid().parse(payload));
+    if (
+      action === "viewer:reread" ||
+      action === "viewer:nextLogPage" ||
+      action === "viewer:readArchiveMember"
+    ) {
+      const continuation =
+        action !== "viewer:reread"
+          ? z
+              .object({ token: z.uuid(), readGeneration: z.int().positive() })
+              .strict()
+              .parse(payload)
+          : null;
+      const resource = this.resource(
+        continuation?.token ?? z.uuid().parse(payload),
+      );
+      const page = action === "viewer:nextLogPage";
+      if (
+        continuation &&
+        continuation.readGeneration !== resource.readGeneration
+      )
+        throw new Error("TOKEN_EXPIRED");
+      if (action === "viewer:readArchiveMember") {
+        if (resource.kind !== "archive" || resource.readState === "failed")
+          throw new Error("TOKEN_EXPIRED");
+        if (!resource.openedFile) throw new Error("COMMAND_UNAVAILABLE");
+      }
       if (resource.kind === "probe") throw new Error("INPUT_INVALID");
+      const offset = (resource.range?.offset ?? 0) + LOG_PAGE_BYTES;
+      if (
+        page &&
+        (resource.kind !== "log" ||
+          resource.readState !== "complete" ||
+          !resource.lastFile ||
+          offset >= resource.lastFile.size)
+      )
+        throw new Error("TOKEN_EXPIRED");
       if (resource.editing) throw new Error("TEXT_UNSAVED");
       const capability = this.connections.sessionCapability(
         resource.sessionToken,
@@ -390,11 +618,18 @@ export class ViewerController {
           throw new Error("TOKEN_EXPIRED");
         this.connections.sessionCapability(resource.sessionToken);
         resource.readGeneration++;
+        if (page && resource.lastFile)
+          resource.range = { ...resource.lastFile, offset };
+        else delete resource.range;
+        delete resource.lastFile;
         resource.nextSequence = 0;
         resource.pending = false;
         resource.readState = "pending";
         resource.errorCode = null;
-        await this.start(resource);
+        await this.start(
+          resource,
+          continuation ? resource.openedFile : undefined,
+        );
         return this.descriptor(resource);
       } catch (error) {
         resource.readState = "failed";

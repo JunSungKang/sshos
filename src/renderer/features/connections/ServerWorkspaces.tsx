@@ -25,7 +25,7 @@ export function ServerWorkspaces({
       data-selected-server={selectedId ?? ""}
     >
       <div className="server-workspaces-heading">
-        <h2>작업 공간</h2>
+        <h2>연결된 서버</h2>
         <button
           className="workspace-clear"
           aria-label="서버 선택 해제"
@@ -87,6 +87,7 @@ function WorkspaceButton({
       </span>
       <span className="workspace-server-copy">
         <strong>{row.serverName}</strong>
+        <small className="server-endpoint" title={endpoint}>{endpoint}</small>
         <small>
           <i className="connection-dot" />
           {target["data-relay-ready"]

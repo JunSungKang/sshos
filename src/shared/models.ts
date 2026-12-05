@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { storedThemeIdSchema } from "./themes";
+import { desktopScaleSchema } from "./settings";
 
 const bytes = (max: number) =>
   z
@@ -75,6 +76,8 @@ export const stateSchema = z
         saveSecrets: z.boolean(),
         showHiddenFiles: z.boolean().default(false),
         theme: storedThemeIdSchema.default("chocolate"),
+        desktopScale: desktopScaleSchema.default(90),
+        sidebarCollapsed: z.boolean().default(false),
       })
       .strict(),
   })
@@ -89,5 +92,7 @@ export const initialState = (): AppState => ({
     saveSecrets: false,
     showHiddenFiles: false,
     theme: "chocolate",
+    desktopScale: 90,
+    sidebarCollapsed: false,
   },
 });

@@ -6,6 +6,8 @@ import {
   rm,
   writeFile,
   readFile,
+  rename,
+  utimes,
   lstat,
   symlink,
 } from "node:fs/promises";
@@ -64,6 +66,7 @@ async function fixture(options: Record<string, unknown> = {}) {
     name: string,
     data: Buffer,
     hook?: (row: TransferReceipt, runner: TransferRunner) => Promise<void>,
+    bindViewedSource = false,
   ) {
     const local = join(directory.path, name),
       physical = join(root, "remote/home/fixture", name),
@@ -103,7 +106,7 @@ async function fixture(options: Record<string, unknown> = {}) {
       sourceInitialStat: native?.stat ?? {
         size: data.length,
         mtime: String(Math.floor(stat!.mtimeMs / 1000)),
-        identity: "",
+        identity: bindViewedSource ? stat!.dev + ":" + stat!.ino : "",
       },
     };
     await repo.save(row);
@@ -133,6 +136,41 @@ async function fixture(options: Record<string, unknown> = {}) {
   }
   return { root, remote, sessions, serverId, repo, directory, run };
 }
+describe("viewer download identity over SSH and SFTP", () => {
+  it.each(["preparing", "temp_create_intent"])(
+    "preserves both the replacement and local destination when the viewed file changes at %s",
+    async (stage) => {
+      const f = await fixture(),
+        bytes = Buffer.from("A"),
+        physical = join(f.root, "remote/home/fixture/preview.pdf");
+      let swapped = false;
+      const { row, result, finalPath } = await f.run(
+        "download",
+        "preview.pdf",
+        bytes,
+        async (record) => {
+          if (!swapped && record.stage === stage) {
+            swapped = true;
+            await rename(physical, physical + ".previous");
+            await writeFile(physical, "B");
+            const original = Number(record.sourceInitialStat.mtime);
+            await utimes(physical, original, original);
+          }
+        },
+        true,
+      );
+      expect(swapped).toBe(true);
+      expect(row.sourceInitialStat.identity).toMatch(/^\d+:\d+$/);
+      expect(result.snapshot).toMatchObject({
+        phase: "failed",
+        errorCode: "SOURCE_CHANGED",
+        destinationCreated: false,
+      });
+      expect(await readFile(physical, "utf8")).toBe("B");
+      await expect(lstat(finalPath)).rejects.toMatchObject({ code: "ENOENT" });
+    },
+  );
+});
 describe("actual loopback SFTP and workspace-local filesystem transfer ports", () => {
   it("uploads and downloads normal and empty files with read-back,0600 and exclusive final links", async () => {
     const f = await fixture({ hardlink: true });

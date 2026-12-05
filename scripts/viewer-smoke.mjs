@@ -28,9 +28,100 @@ try {
   const large=png(1024,1024,false,true);assert.ok(large.length>3*1024*1024);await fs.writeFile(join(fixtureRoot,'home/fixture/large.png'),large);
   const profileId=await page.evaluate(async port => {const profile=await window.sshOS.profile.create({name:'Viewer 검사',host:'127.0.0.1',port,username:'fixture',authentication:'password'});await window.sshOS.session.connect(profile.id,{password:'test-only',saveSecret:false});return profile.id;},fixture.port);
   await page.getByRole('button',{name:'지문을 확인하고 연결'}).click();await expect.poll(() => page.evaluate(async () => (await window.sshOS.session.list()).sessions.some(row => row.status === 'connected' && row.sftp === 'available' && row.sessionToken !== null)),{timeout:15000}).toBe(true);
+  const home = page.locator('.desktop-home:visible');
+  const desktop = page.getByRole('button', {name:'Desktop', exact:true});
+  const consoleMode = page.getByRole('button', {name:'Console', exact:true});
+  // Delay an actual main-process reply so the workspace is switched at an exact IPC boundary.
+  async function holdReply(method, cleanup) {
+    await application.evaluate(({app, ipcMain}, {method, cleanup}) => {
+      const original = ipcMain._invokeHandlers.get(method);
+      const originalCleanup = ipcMain._invokeHandlers.get(cleanup);
+      const state = {arrived:false, cleaned:false};
+      const wait = new Promise(resolve => {state.release = resolve;});
+      ipcMain.removeHandler(method);
+      ipcMain.handle(method, async (...args) => {
+        const result = await original(...args);
+        state.arrived = true;
+        await wait;
+        return result;
+      });
+      ipcMain.removeHandler(cleanup);
+      ipcMain.handle(cleanup, async (...args) => {
+        const result = await originalCleanup(...args);
+        state.cleaned = true;
+        return result;
+      });
+      state.restore = () => {
+        ipcMain.removeHandler(method);
+        ipcMain.handle(method, original);
+        ipcMain.removeHandler(cleanup);
+        ipcMain.handle(cleanup, originalCleanup);
+        delete app.__delayedViewerReply;
+      };
+      app.__delayedViewerReply = state;
+    }, {method, cleanup});
+  }
+  const expectHeld = () => expect.poll(() => application.evaluate(({app}) =>
+    app.__delayedViewerReply.arrived)).toBe(true);
+  async function releaseAndCheckCleanup() {
+    await application.evaluate(({app}) => app.__delayedViewerReply.release());
+    await expect.poll(() => application.evaluate(({app}) =>
+      app.__delayedViewerReply.cleaned)).toBe(true);
+    await application.evaluate(({app}) => app.__delayedViewerReply.restore());
+  }
+  await holdReply('viewer:probe', 'viewer:releaseProbe');
+  await home.getByText('picture.data', {exact:true}).dblclick();
+  await expectHeld();
+  await consoleMode.click();
+  await releaseAndCheckCleanup();
+  await expect(consoleMode).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.viewer-pane')).toHaveCount(0);
+  await desktop.click();
+  await holdReply('viewer:probe', 'viewer:releaseProbe');
+  await home.getByText('unknown.bin', {exact:true}).dblclick();
+  await expectHeld();
+  await page.getByRole('button',{name:'서버 선택 해제'}).click();
+  await releaseAndCheckCleanup();
+  await expect(page.getByRole('dialog',{name:'파일 열기 형식 선택'})).toHaveCount(0);
+  await page.locator('.server-workspace').filter({hasText:'Viewer 검사'}).click();
+  await holdReply('viewer:open', 'desktop:closeWindow');
+  await home.getByText('picture.data', {exact:true}).dblclick();
+  await expectHeld();
+  await consoleMode.click();
+  await releaseAndCheckCleanup();
+  await expect(consoleMode).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.viewer-pane')).toHaveCount(0);
+  await desktop.click();
+  await holdReply('viewer:get', 'viewer:stopRead');
+  await home.getByText('picture.data', {exact:true}).dblclick();
+  await expectHeld();
+  await consoleMode.click();
+  await desktop.click();
+  await releaseAndCheckCleanup();
+  const suspended = page.getByRole('region',{name:'이미지 / picture.data · Viewer 검사',exact:true});
+  await expect(suspended.getByLabel('뷰어 읽기 상태')).toHaveText('다시 읽기를 요청하세요');
+  await expect(suspended.getByRole('img')).toHaveAttribute('width','0');
+  await suspended.getByRole('button',{name:'다시 읽기',exact:true}).click();
+  await expect(suspended.getByRole('img')).toHaveAttribute('width','280');
+  await page.getByRole('button',{name:'서버 선택 해제'}).click();
+  await page.locator('.server-workspace').filter({hasText:'Viewer 검사'}).click();
+  await expect(suspended.getByRole('img')).toHaveAttribute('width','0');
+  await expect(suspended.getByLabel('뷰어 읽기 상태')).toHaveText('다시 읽기를 요청하세요');
+  await page.getByRole('button',{name:'이미지 / picture.data · Viewer 검사 닫기',exact:true}).click();
   await page.getByRole('button',{name:'sFTP',exact:true}).click();
   const explorer=page.getByRole('region',{name:'파일 · Viewer 검사',exact:true});
+  await explorer.getByRole('button',{name:'주소 입력'}).click();
+  const address = explorer.getByRole('textbox',{name:'폴더 주소'});
+  await address.fill('/unused-draft');
+  await address.press('Escape');
+  await expect(address).toHaveCount(0);
+  await expect(page.locator('.navigation-window:visible')).toContainText('notes.txt');
   await explorer.getByRole('listitem').filter({hasText:'notes.txt'}).dblclick();
+  const logWindow=page.getByRole('region',{name:'로그 / notes.txt · Viewer 검사',exact:true});
+  await logWindow.getByRole('button',{name:'전체 문서 열기',exact:true}).click();
+  const logId=await logWindow.getAttribute('data-window-id');
+  await page.locator('.taskbar').locator('[data-window-id="'+logId+'"]').click();
+  await page.getByRole('button',{name:'로그 / notes.txt · Viewer 검사 닫기',exact:true}).click();
   const textWindow=page.getByRole('region',{name:'텍스트 / notes.txt · Viewer 검사',exact:true});
   await textWindow.getByLabel('뷰어 읽기 상태').filter({hasText:'읽기 전용'}).waitFor();
   const textBody=textWindow.getByRole('textbox',{name:'텍스트 내용'});assert.ok((await textBody.textContent()).includes('line 0 한글 <script>'));assert.ok((await textBody.textContent()).includes('\u001b[31m'));assert.equal(await textWindow.locator('script').count(),0);assert.equal(await page.evaluate(() => window.viewerSentinel),undefined);
@@ -55,13 +146,13 @@ try {
   }
   await page.locator('.taskbar').getByRole('button',{name:'▱ 파일',exact:true}).click();await explorer.getByRole('listitem').filter({hasText:'static.webp'}).dblclick();const webpWindow=page.getByRole('region',{name:'이미지 / static.webp · Viewer 검사',exact:true});await webpWindow.getByLabel('뷰어 읽기 상태').filter({hasText:'읽기 전용'}).waitFor();assert.equal(await webpWindow.getByRole('img').getAttribute('width'),'80');await page.getByRole('button',{name:'이미지 / static.webp · Viewer 검사 닫기',exact:true}).click();
   await page.locator('.taskbar').getByRole('button',{name:'▱ 파일',exact:true}).click();await explorer.getByRole('listitem').filter({hasText:'large.png'}).dblclick();const largeWindow=page.getByRole('region',{name:'이미지 / large.png · Viewer 검사',exact:true});await largeWindow.getByLabel('뷰어 읽기 상태').filter({hasText:'읽기 전용'}).waitFor();assert.equal(await largeWindow.getByRole('img').getAttribute('width'),'1024');await page.getByRole('button',{name:'이미지 / large.png · Viewer 검사 닫기',exact:true}).click();
-  await page.locator('.taskbar').getByRole('button',{name:'▱ 파일',exact:true}).click();await explorer.getByRole('listitem').filter({hasText:'bad.txt'}).dblclick();const invalid=page.getByRole('region',{name:'텍스트 / bad.txt · Viewer 검사',exact:true});await invalid.getByRole('alert').filter({hasText:'지원하는 텍스트 또는 이미지 형식이 아닙니다.'}).waitFor();await invalid.getByRole('alert').getByText('bad.txt',{exact:false}).waitFor();await invalid.getByRole('alert').locator('summary').click();await expect(invalid.getByRole('alert').locator('code')).toHaveText('VIEW_FORMAT_UNSUPPORTED');await fs.writeFile(join(fixtureRoot,'home/fixture/bad.txt'),'fixed text\n');await invalid.getByRole('button',{name:'다시 읽기',exact:true}).click();await invalid.getByRole('textbox',{name:'텍스트 내용'}).getByText('fixed text',{exact:true}).waitFor();await page.getByRole('button',{name:'텍스트 / bad.txt · Viewer 검사 닫기',exact:true}).click();
+  await page.locator('.taskbar').getByRole('button',{name:'▱ 파일',exact:true}).click();await explorer.getByRole('listitem').filter({hasText:'bad.txt'}).dblclick();const invalid=page.getByRole('region',{name:'텍스트 / bad.txt · Viewer 검사',exact:true});await invalid.getByRole('alert').filter({hasText:'이 파일 형식을 미리 볼 수 없거나 파일 내용이 손상되었습니다.'}).waitFor();await invalid.getByRole('alert').getByText('bad.txt',{exact:false}).waitFor();await invalid.getByRole('alert').locator('summary').click();await expect(invalid.getByRole('alert').locator('code')).toHaveText('VIEW_FORMAT_UNSUPPORTED');await fs.writeFile(join(fixtureRoot,'home/fixture/bad.txt'),'fixed text\n');await invalid.getByRole('button',{name:'다시 읽기',exact:true}).click();await invalid.getByRole('textbox',{name:'텍스트 내용'}).getByText('fixed text',{exact:true}).waitFor();await page.getByRole('button',{name:'텍스트 / bad.txt · Viewer 검사 닫기',exact:true}).click();
   await page.locator('.taskbar').getByRole('button',{name:'▱ 파일',exact:true}).click();
   await explorer.getByRole('listitem').filter({hasText:'unknown.bin'}).dblclick();
   await page.getByRole('dialog',{name:'파일 열기 형식 선택'}).getByRole('button',{name:'텍스트로 열기',exact:true}).click();
   const selectedText=page.getByRole('region',{name:'텍스트 / unknown.bin · Viewer 검사',exact:true});await selectedText.getByRole('textbox',{name:'텍스트 내용'}).getByText('read as plain text',{exact:true}).waitFor();
   await application.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});});
   await page.evaluate(id => window.sshOS.session.disconnect(id),profileId);await selectedText.getByText('연결 끊김 · 마지막 표시 내용을 읽기 전용으로 유지합니다.',{exact:false}).waitFor();assert.equal(await selectedText.getByRole('button',{name:'다시 읽기',exact:true}).isDisabled(),true);
-  const report={status:'pass',platform:process.platform,architecture:process.arch,assertions:['actual Electron SSH/SFTP text read through restricted preload','HTML and ANSI source as plain text','virtual text and scroll restoration','explicit reread updates content','PNG signature despite unknown extension','isolated Worker decode to one bitmaprenderer canvas','pixel correctness and zoom without remote reread','JPEG EXIF orientations1–8 with dimensions and corner pixels','static WebP decode','multi-MiB PNG stream paced within IPC budget','invalid UTF8 refusal and successful explicit reread','unknown file explicit text selection','disconnected viewer cache and disabled reread'],limitation:'Current macOS arm64 development build with local ssh2 fixture; not target OS, Ubuntu/OpenSSH or signed release acceptance.'};
+  const report={status:'pass',platform:process.platform,architecture:process.arch,assertions:['actual Electron SSH/SFTP text read through restricted preload','HTML and ANSI source as plain text','virtual text and scroll restoration','explicit reread updates content','PNG signature despite unknown extension','isolated Worker decode to one bitmaprenderer canvas','pixel correctness and zoom without remote reread','JPEG EXIF orientations1–8 with dimensions and corner pixels','static WebP decode','multi-MiB PNG stream paced within IPC budget','invalid UTF8 refusal and successful explicit reread','unknown file explicit text selection','disconnected viewer cache and disabled reread','pending format probes and viewer registrations respect a changed workspace','interrupted descriptor requires manual retry and inactive image releases canvas','Escape cancels address editing without closing sFTP'],limitation:'Current macOS arm64 development build with local ssh2 fixture; not target OS, Ubuntu/OpenSSH or signed release acceptance.'};
   await fs.writeFile(join(localPath('evidence'),'d06-viewers.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
 } finally {if (application) await closeTestApplication(application);if (fixture) await fixture.close();await fs.rm(fixtureRoot,{recursive:true,force:true});await fs.rm(env.SSHOS_RUNTIME_ROOT,{recursive:true,force:true});}

@@ -98,6 +98,8 @@ export interface DesktopBridge {
   settings: {
     onChanged(listener: (value: SettingsView) => void): () => void;
     setHidden(value: boolean): Promise<void>;
+    setDesktopScale(value: number): Promise<void>;
+    setSidebarCollapsed(value: boolean): Promise<void>;
     setTheme(value: ThemeId): Promise<void>;
     showLicenses(): Promise<LicenseEntry[]>;
     licensePage(id: string, offset: number): Promise<LicensePage>;
@@ -244,7 +246,14 @@ export interface DesktopBridge {
       sequence: number,
     ): Promise<ViewerFrame>;
     releaseProbe(token: string): Promise<void>;
-    open(entryToken: string, kind: "text" | "image"): Promise<WindowModel>;
+    open(entryToken: string, kind: import("./viewers/preview-policy").ViewerKind): Promise<WindowModel>;
+    readArchiveMember(
+      viewerToken: string,
+      readGeneration: number,
+    ): Promise<ViewerDescriptor>;
+    nextLogPage(viewerToken: string, readGeneration: number): Promise<ViewerDescriptor>;
+    actionEntry(viewerToken: string): Promise<string>;
+    openEditableText(viewerToken: string): Promise<WindowModel>;
     get(windowId: string): Promise<ViewerDescriptor>;
     reread(viewerToken: string): Promise<ViewerDescriptor>;
     stopRead(token: string, readGeneration: number): Promise<void>;
@@ -253,6 +262,7 @@ export interface DesktopBridge {
     properties(token: string): Promise<import("./files").FileProperties>;
     openStart(id: string): Promise<DirectoryPage>;
     openFolder(token: string): Promise<WindowModel>;
+    atPath(windowId: string, path: string): Promise<DirectoryPage>;
     open(windowId: string): Promise<DirectoryPage>;
     list(directoryToken: string): Promise<DirectoryPage>;
     enter(entryToken: string): Promise<DirectoryPage>;
@@ -263,6 +273,11 @@ export interface DesktopBridge {
       name?: string;
     }): Promise<MutationPreview>;
     startMutation(confirmationToken: string): Promise<string>;
+    deletePreview(windowId: string, entryTokens: string[]): Promise<{id:string;count:number;directory:string;names:string[]}>;
+    deleteApply(id:string):Promise<{completed:number;errorCode:string|null}>;
+    clipboardSet(windowId: string, entryTokens: string[], mode: "copy" | "cut"): Promise<{ count: number; mode: "copy" | "cut" }>;
+    clipboardPreview(directoryToken: string): Promise<{ id: string; count: number; mode: "copy" | "cut"; names: string[]; directory: string }>;
+    clipboardApply(id: string): Promise<{ completed: number; errorCode: string | null }>;
   };
   task: {
     list(offset: number): Promise<TaskPage>;

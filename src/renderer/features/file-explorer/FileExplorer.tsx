@@ -1,3 +1,16 @@
+import { ExplorerEntries } from "./ExplorerEntries";
+import { ExplorerAddress, ExplorerTree } from "./ExplorerNavigation";
+import { ExplorerBatchDialog, type BatchAction } from "./ExplorerBatchDialog";
+import {
+  addressPath,
+  previewKind,
+  initialSort,
+  sortEntries,
+  visit,
+  type FolderHistory,
+  type SortOrder,
+} from "./explorer-model";
+import "./explorer.css";
 import { FileContextMenu } from "./FileContextMenu";
 import { FilePropertiesDialog } from "./FilePropertiesDialog";
 import { createPortal } from "react-dom";
@@ -5,7 +18,7 @@ import { usePreferences } from "../settings/preferences";
 import { reportWindowLimit } from "../desktop/window-limit";
 import { errorCodeOf } from "../../../shared/errors";
 import { ErrorPanel } from "../../ErrorPanel";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   archiveFolderName,
   type DirectoryPage,
@@ -18,7 +31,10 @@ import type { WindowModel } from "../../../shared/windows";
 import { TransferDialog } from "../transfers/TransferDialog";
 import { MutationDialog } from "./MutationDialog";
 import { scheduleFilePage } from "./file-page-scheduler";
-import { imageSignature } from "../../../shared/viewers/image-header";
+import {
+  LOG_PAGE_BYTES,
+  type ViewerKind,
+} from "../../../shared/viewers/preview-policy";
 import { FileOpenChoice } from "./FileOpenChoice";
 import { scheduleViewerFrame } from "../viewers/viewer-stream-scheduler";
 import { useRelayActions } from "../transfers/RelayWorkspace";
@@ -34,18 +50,23 @@ type TreeRow = {
   token: string;
   parent: string | null;
 };
+let clipboardSession: string | null = null;
 export function FileExplorer({
   windowId,
   session,
   generation,
-  newWindow,
   openViewer,
   storageHealthy,
   openExecution,
+  newWindow,
   desktop = false,
+  active,
+  workspaceRevision,
   openFolder,
 }: {
   desktop?: boolean;
+  active: boolean;
+  workspaceRevision: React.RefObject<number>;
   openFolder?(token: string): Promise<void>;
   openExecution(model: WindowModel): void;
   storageHealthy: boolean;
@@ -53,7 +74,7 @@ export function FileExplorer({
   session?: SessionView;
   generation: number;
   newWindow(): void;
-  openViewer(entryToken: string, kind: "text" | "image" | "web"): Promise<void>;
+  openViewer(entryToken: string, kind: ViewerKind | "web", stillSelected?: () => boolean): Promise<void>;
 }) {
   const [context, setContext] = useState<{
     x: number;
@@ -65,7 +86,26 @@ export function FileExplorer({
   const [page, setPage] = useState<DirectoryPage | null>(null);
   const [rows, setRows] = useState<EntryView[]>([]);
   const [tree, setTree] = useState<TreeRow[]>([]);
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [icons, setIcons] = useState(false);
+  const [sort, setSort] = useState<SortOrder>(initialSort);
+  const [history, setHistory] = useState<FolderHistory>({
+    paths: [],
+    index: -1,
+  });
+  const [treeOpen, setTreeOpen] = useState(false);
+  const [batch, setBatch] = useState<BatchAction | null>(null);
+  const addressRef = useRef<HTMLInputElement>(null),
+    searchRef = useRef<HTMLInputElement>(null);
+  const container = useRef<HTMLElement>(null);
+  const identity = session?.sessionToken;
+  const [hasClipboard, setHasClipboard] = useState(false);
+  useEffect(() => {
+    const update = () =>
+      setHasClipboard(!!identity && clipboardSession === identity);
+    update();
+    window.addEventListener("sshos-file-clipboard", update);
+    return () => window.removeEventListener("sshos-file-clipboard", update);
+  }, [identity]);
   const [filter, setFilter] = useState("");
   const preferences = usePreferences();
   const showHidden = preferences?.showHiddenFiles ?? false;
@@ -80,7 +120,7 @@ export function FileExplorer({
     [picking, setPicking] = useState(false);
   const nativeBusy = useRef(false);
   const [mutation, setMutation] = useState<{
-    operation: MutationOperation;
+    operation: Exclude<MutationOperation, "copy" | "move">;
     token: string;
     name: string;
   } | null>(null);
@@ -93,12 +133,8 @@ export function FileExplorer({
     name: string;
     path: string;
     server: string;
+    size: number;
   } | null>(null);
-  const [treeScroll, setTreeScroll] = useState(0);
-  const [scroll, setScroll] = useState(0);
-  const [height, setHeight] = useState(300);
-  const [width, setWidth] = useState(800);
-  const viewport = useRef<HTMLDivElement>(null);
   const request = useRef(0);
   const alive = useRef(true);
   const connected =
@@ -110,7 +146,9 @@ export function FileExplorer({
       (session.os === "unknown" && session.osConfirmed));
   const currentView = useRef({ page, connected });
   currentView.current = { page, connected };
-  const selectedRow = rows.find((row) => row.entryToken === selected);
+  const selectedRow = selected
+    ? rows.find((row) => row.entryToken === selected)
+    : undefined;
   const relay = useRelayActions();
   const copySource = (row: EntryView) =>
     storageHealthy && !busy && !opening
@@ -150,7 +188,10 @@ export function FileExplorer({
       if (alive.current) setNotice("전체 작업에서 처리 상태를 확인하세요.");
     }
   };
-  const load = async (action: () => Promise<DirectoryPage>) => {
+  const load = async (
+    action: () => Promise<DirectoryPage>,
+    position?: number,
+  ) => {
     setContext(null);
     const id = ++request.current;
     setBusy(true);
@@ -164,8 +205,9 @@ export function FileExplorer({
       let collected = result.entries;
       setPage(result);
       setRows(collected);
-      setScroll(0);
-      if (viewport.current) viewport.current.scrollTop = 0;
+      setHistory((previous) => visit(previous, result.path, position));
+      setTreeOpen(false);
+      if (currentView.current.page?.path !== result.path) setFilter("");
       while (result.nextOffset !== null) {
         result = await scheduleFilePage(() => {
           if (!alive.current || request.current !== id)
@@ -227,27 +269,17 @@ export function FileExplorer({
           .catch(() => {});
     };
   }, [windowId]);
-  useEffect(() => {
-    const element = viewport.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => {
-      setHeight(element.clientHeight);
-      setWidth(element.clientWidth);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  const filtered = rows.filter(
-    (row) =>
-      (showHidden || !row.name.startsWith(".")) && row.name.includes(filter),
-  );
-  const columns = desktop ? Math.max(1, Math.floor(width / 144)) : 1;
-  const rowHeight = desktop ? 144 : 42;
-  const first = Math.max(0, (Math.floor(scroll / rowHeight) - 8) * columns);
-  const visible = filtered.slice(
-    first,
-    first + (Math.ceil(height / rowHeight) + 16) * columns,
-  );
+  const filtered = useMemo(() => {
+    const search = filter.toLocaleLowerCase();
+    return sortEntries(
+      rows.filter(
+        (row) =>
+          (showHidden || !row.name.startsWith(".")) &&
+          row.name.toLocaleLowerCase().includes(search),
+      ),
+      sort,
+    );
+  }, [rows, filter, sort, showHidden]);
   useEffect(() => {
     if (!showHidden) {
       const allowed = new Set(
@@ -265,7 +297,10 @@ export function FileExplorer({
   ) => {
     if (!token) return;
     let next: string[];
-    if (event.shiftKey && anchor.current) {
+    if (event.shiftKey) {
+      if (!anchor.current)
+        anchor.current =
+          filtered.find((row) => row.entryToken)?.entryToken ?? token;
       const a = filtered.findIndex((row) => row.entryToken === anchor.current),
         b = filtered.findIndex((row) => row.entryToken === token);
       next =
@@ -274,13 +309,15 @@ export function FileExplorer({
           : filtered
               .slice(Math.min(a, b), Math.max(a, b) + 1)
               .flatMap((row) => (row.entryToken ? [row.entryToken] : []));
+      if (event.ctrlKey || event.metaKey)
+        next = [...new Set([...selection, ...next])];
     } else if (event.ctrlKey || event.metaKey)
       next = selection.includes(token)
         ? selection.filter((value) => value !== token)
         : [...selection, token];
     else next = [token];
     if (next.length > 100) {
-      setNotice("한 번에 최대100개를 선택할 수 있습니다.");
+      setNotice("한 번에 최대 100개를 선택할 수 있습니다.");
       return;
     }
     setSelection(next);
@@ -373,34 +410,40 @@ export function FileExplorer({
     probeToken.current = null;
     if (token) void window.sshOS.viewer.releaseProbe(token).catch(() => {});
   };
+  useLayoutEffect(() => {
+    if (!active) {
+      cancelOpen();
+      setChoice(null);
+    }
+  }, [active]);
   const open = async (row: EntryView) => {
-    if (!connected || busy || opening || openingBusy.current || !row.entryToken)
+    if (!active || !connected || busy || opening || openingBusy.current || !row.entryToken)
       return;
     if (row.type === "directory") {
-      if (desktop && openFolder) {
-        void openFolder(row.directoryToken!).catch((failure) =>
-          setError(explain(failure)),
-        );
-      } else void load(() => window.sshOS.file.enter(row.entryToken!));
+      void load(() => window.sshOS.file.enter(row.entryToken!));
       return;
     }
     openingBusy.current = true;
     setOpening(true);
     setError("");
     const id = ++openingRequest.current;
+    const revision = workspaceRevision.current;
+    const isCurrent = () =>
+      alive.current && id === openingRequest.current && revision === workspaceRevision.current;
     let token: string | null = null;
     try {
       const probe = await window.sshOS.viewer.probe(row.entryToken);
       token = probe.probeToken;
-      if (!alive.current || id !== openingRequest.current) return;
+      if (!isCurrent()) return;
       probeToken.current = token;
       const samples: Uint8Array[] = [];
       let count = 0,
         sequence = 0,
-        path = "";
-      while (alive.current && id === openingRequest.current) {
+        path = "",
+        size = 0;
+      while (isCurrent()) {
         const frame = await scheduleViewerFrame(() => {
-          if (!alive.current || id !== openingRequest.current)
+          if (!isCurrent())
             throw new Error("REQUEST_CANCELLED");
           return window.sshOS.viewer.next(
             token!,
@@ -408,42 +451,40 @@ export function FileExplorer({
             sequence,
           );
         });
-        if (!alive.current || id !== openingRequest.current) return;
+        if (!isCurrent()) return;
         if (frame.status === "waiting") {
           await new Promise((resolve) => setTimeout(resolve, 250));
           continue;
         }
         path = frame.metadata.path;
+        size = frame.metadata.size;
         if (frame.status === "end") break;
         count += frame.bytes.length;
         if (count > 4096) throw new Error("INPUT_INVALID");
         samples.push(frame.bytes);
         sequence++;
       }
-      if (!alive.current || id !== openingRequest.current) return;
+      if (!isCurrent()) return;
       const signature = new Uint8Array(count);
       let offset = 0;
       for (const bytes of samples) {
         signature.set(bytes, offset);
         offset += bytes.length;
       }
-      if (imageSignature(signature)) await openViewer(row.entryToken, "image");
-      else if (/\.html?$/iu.test(row.name))
-        await openViewer(row.entryToken, "web");
-      else if (/\.(txt|md|log|json|yaml|yml|ini|conf|csv|sh)$/iu.test(row.name))
-        await openViewer(row.entryToken, "text");
+      const kind = previewKind(row.name, signature, size);
+      if (kind) await openViewer(row.entryToken, kind, isCurrent);
       else
         setChoice({
           entryToken: row.entryToken,
           name: row.name,
+          size,
           path,
           server: session
             ? `${session.serverName} · ${session.username}@${session.host}:${session.port}`
             : "연결 끊김",
         });
     } catch (failure) {
-      if (alive.current && id === openingRequest.current)
-        setError(explain(failure));
+      if (isCurrent()) setError(explain(failure));
     } finally {
       if (token) await window.sshOS.viewer.releaseProbe(token).catch(() => {});
       if (probeToken.current === token) probeToken.current = null;
@@ -453,143 +494,277 @@ export function FileExplorer({
       }
     }
   };
-  const visibleTree = tree
-    .filter(
-      (row) =>
-        (showHidden ||
-          !row.path.split("/").some((part) => part.startsWith("."))) &&
-        !collapsed.some(
-          (path) =>
-            row.path !== path &&
-            row.path.startsWith(path === "/" ? "/" : path + "/"),
-        ),
-    )
-    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  const treeFirst = Math.max(0, Math.floor(treeScroll / 36) - 8);
+  const locked = !connected || busy || opening;
+  const path = page?.path ?? session?.homePath ?? "/";
+  const home = session?.homePath;
+  const server = session
+    ? `${session.serverName} · ${session.username}@${session.host}:${session.port}`
+    : "연결 끊김";
+  const navigate = (value: string, position?: number) => {
+    if (locked || !page) return;
+    const destination = addressPath(value, path, home);
+    if (!destination) {
+      setError("PATH_UNSUPPORTED");
+      return;
+    }
+    void load(() => window.sshOS.file.atPath(windowId, destination), position);
+  };
+  const travel = (delta: number) => {
+    const index = history.index + delta,
+      target = history.paths[index];
+    if (target !== undefined) navigate(target, index);
+  };
+  const refresh = () =>
+    void load(() =>
+      page
+        ? window.sshOS.file.list(page.directoryToken)
+        : window.sshOS.file.open(windowId),
+    );
+  const queueCopy = async (mode: "copy" | "cut") => {
+    if (!identity || !writable || locked || !selection.length) return;
+    clipboardSession = null;
+    window.dispatchEvent(new Event("sshos-file-clipboard"));
+    try {
+      const result = await window.sshOS.file.clipboardSet(
+        windowId,
+        selection,
+        mode,
+      );
+      clipboardSession = identity;
+      window.dispatchEvent(new Event("sshos-file-clipboard"));
+      if (alive.current)
+        setNotice(
+          `${result.count}개 항목 · 대상 폴더에서 붙여넣기를 누르세요.`,
+        );
+    } catch (failure) {
+      if (alive.current) setError(explain(failure));
+    }
+  };
+  const paste = async () => {
+    if (!page || !writable || locked || !hasClipboard) return;
+    try {
+      const preview = await window.sshOS.file.clipboardPreview(
+        page.directoryToken,
+      );
+      if (
+        alive.current &&
+        currentView.current.page?.directoryToken === page.directoryToken
+      )
+        setBatch({ kind: "paste", preview });
+    } catch (failure) {
+      if (alive.current) setError(explain(failure));
+    }
+  };
+  const showMenu = (row: EntryView, x: number, y: number) => {
+    if (!row.entryToken || locked) return;
+    if (!selection.includes(row.entryToken)) {
+      setSelection([row.entryToken]);
+      anchor.current = row.entryToken;
+    }
+    setContext({ x, y, row });
+  };
+  const selectedRows = rows.filter(
+    (row) => row.entryToken && selection.includes(row.entryToken),
+  );
+  const remove = () => {
+    if (!selectedRows.length || !writable || locked) return;
+    if (selectedRow && selected)
+      setMutation({
+        operation: "delete",
+        token: selected,
+        name: selectedRow.name,
+      });
+    else setBatch({ kind: "delete", rows: selectedRows, path, windowId });
+  };
+  const rename = () => {
+    if (selectedRow && selected && writable && !locked)
+      setMutation({
+        operation: "rename",
+        token: selected,
+        name: selectedRow.name,
+      });
+  };
+  const makeFolder = () => {
+    if (page && writable && !locked)
+      setMutation({ operation: "mkdir", token: page.directoryToken, name: "" });
+  };
+  const menuActions: { label: string; disabled?: boolean; run(): void }[] = [];
+  if (context) {
+    if (selectedRow) {
+      menuActions.push({ label: "열기", run: () => void open(selectedRow) });
+      if (openFolder && selectedRow.directoryToken)
+        menuActions.push({
+          label: "새 창에서 열기",
+          run: () =>
+            void openFolder(selectedRow.directoryToken!).catch((e) =>
+              setError(explain(e)),
+            ),
+        });
+      if (
+        selectedRow.type === "file" &&
+        selected &&
+        archiveFolderName(selectedRow.name)
+      )
+        menuActions.push({
+          label: "압축 해제…",
+          disabled: !writable,
+          run: () =>
+            setMutation({
+              operation: "extract",
+              token: selected,
+              name: selectedRow.name,
+            }),
+        });
+      if (selectedRow.type === "file" && selected)
+        menuActions.push({
+          label: "실행…",
+          disabled: !writable,
+          run: () => setExecutionEntry(selected),
+        });
+    }
+    menuActions.push(
+      {
+        label: "내 PC로 받기…",
+        disabled: !writable || picking,
+        run: () => void transfer("download"),
+      },
+      { label: "복사", disabled: !writable, run: () => void queueCopy("copy") },
+      {
+        label: "잘라내기",
+        disabled: !writable,
+        run: () => void queueCopy("cut"),
+      },
+    );
+    const source = selectedRow && copySource(selectedRow);
+    if (source && relay)
+      menuActions.push({
+        label: "다른 서버로 복사",
+        run: () => relay.copy(source),
+      });
+    if (selectedRow)
+      menuActions.push({
+        label: "이름 바꾸기",
+        disabled: !writable,
+        run: rename,
+      });
+    menuActions.push(
+      {
+        label: "속성 보기",
+        run: () =>
+          selected
+            ? setProperties(selected)
+            : setBatch({ kind: "properties", rows: selectedRows, path }),
+      },
+      { label: "삭제", disabled: !writable, run: remove },
+    );
+  }
   return (
     <section
-      className={`file-explorer ${desktop ? "home-desktop" : ""}`}
+      ref={container}
+      className={`file-explorer office-explorer ${desktop ? "home-desktop" : ""}`}
       aria-label={desktop ? "Desktop 파일" : "파일 탐색기"}
+      onClick={(e) => {
+        if (
+          container.current?.contains(e.target as Node) &&
+          !(e.target as Element).closest(
+            "button,input,nav,form,.file-rows,.office-crumbs",
+          )
+        ) {
+          setSelection([]);
+          anchor.current = null;
+        }
+      }}
+      onKeyDown={(e) => {
+        if (
+          !container.current?.contains(e.target as Node) ||
+          e.nativeEvent.isComposing ||
+          context
+        )
+          return;
+        const key = e.key.toLowerCase(),
+          mod = e.ctrlKey || e.metaKey;
+        if (mod && !e.shiftKey && key === "n") {
+          e.preventDefault();
+          newWindow();
+          return;
+        }
+        if (e.target instanceof HTMLInputElement || locked) return;
+        if ((mod && key === "l") || (e.altKey && key === "d")) {
+          e.preventDefault();
+          container.current
+            ?.querySelector<HTMLButtonElement>("[data-edit-address]")
+            ?.click();
+        } else if (mod && key === "f") {
+          e.preventDefault();
+          searchRef.current?.focus();
+          searchRef.current?.select();
+        } else if (e.altKey && key === "arrowleft") {
+          e.preventDefault();
+          travel(-1);
+        } else if (e.altKey && key === "arrowright") {
+          e.preventDefault();
+          travel(1);
+        } else if (e.altKey && key === "arrowup") {
+          e.preventDefault();
+          if (page?.parentToken)
+            void load(() => window.sshOS.file.list(page.parentToken!));
+        } else if (key === "f5") {
+          e.preventDefault();
+          refresh();
+        } else if (mod && e.shiftKey && key === "n") {
+          e.preventDefault();
+          makeFolder();
+        } else if (mod && key === "a") {
+          e.preventDefault();
+          setSelection(
+            filtered
+              .flatMap((r) => (r.entryToken ? [r.entryToken] : []))
+              .slice(0, 100),
+          );
+          if (filtered.length > 100)
+            setNotice("한 번에 최대 100개를 선택할 수 있습니다.");
+        } else if (mod && (key === "c" || key === "x")) {
+          e.preventDefault();
+          void queueCopy(key === "c" ? "copy" : "cut");
+        } else if (mod && key === "v") {
+          e.preventDefault();
+          void paste();
+        } else if (key === "delete") {
+          e.preventDefault();
+          remove();
+        } else if (key === "f2") {
+          e.preventDefault();
+          rename();
+        } else if (e.altKey && key === "enter" && selectedRows.length) {
+          e.preventDefault();
+          if (selected) setProperties(selected);
+          else setBatch({ kind: "properties", rows: selectedRows, path });
+        } else if (key === "escape") {
+          setTreeOpen(false);
+          setSelection([]);
+          anchor.current = null;
+        }
+      }}
     >
-      <div className="file-toolbar">
-        <button
-          disabled={!writable || busy || opening || !selected}
-          onClick={() => {
-            if (selected) setExecutionEntry(selected);
-          }}
-        >
-          실행
-        </button>
-        <button
-          disabled={!writable || busy || opening || picking || !page}
-          onClick={() => {
-            void transfer("upload");
-          }}
-        >
-          업로드
-        </button>
-        <button
-          disabled={
-            !writable || busy || opening || picking || selection.length === 0
-          }
-          onClick={() => {
-            void transfer("download");
-          }}
-        >
-          다운로드
-        </button>
-        {opening && <button onClick={cancelOpen}>열기 취소</button>}
-        <button disabled={!connected || opening} onClick={newWindow}>
-          새 파일 창
-        </button>
-        <button
-          disabled={!writable || busy || opening || !page}
-          onClick={() => {
-            if (page)
-              setMutation({
-                operation: "mkdir",
-                token: page.directoryToken,
-                name: "",
-              });
-          }}
-        >
-          새 폴더
-        </button>
-        <button
-          disabled={
-            !writable ||
-            busy ||
-            opening ||
-            selectedRow?.type !== "file" ||
-            !selected
-          }
-          onClick={() => {
-            if (selectedRow && selected)
-              setMutation({
-                operation: "rename",
-                token: selected,
-                name: selectedRow.name,
-              });
-          }}
-        >
-          이름 변경
-        </button>
-        <button
-          disabled={!writable || busy || opening || !selected}
-          onClick={() => {
-            if (selectedRow && selected)
-              setMutation({
-                operation: "delete",
-                token: selected,
-                name: selectedRow.name,
-              });
-          }}
-        >
-          삭제
-        </button>
-        <button
-          disabled={!connected || busy || opening || !page?.parentToken}
-          onClick={() => {
-            if (page?.parentToken)
-              void load(() => window.sshOS.file.list(page.parentToken!));
-          }}
-        >
-          상위 폴더
-        </button>
-        <button
-          disabled={!connected || busy || opening}
-          onClick={() => {
-            void load(() =>
-              page
-                ? window.sshOS.file.list(page.directoryToken)
-                : window.sshOS.file.open(windowId),
-            );
-          }}
-        >
-          새로고침
-        </button>
-        <input
-          aria-label="현재 목록 이름 필터"
-          value={filter}
-          onChange={(event) => {
-            setFilter(event.target.value);
-            setSelection([]);
-            anchor.current = null;
-            setScroll(0);
-            if (viewport.current) viewport.current.scrollTop = 0;
-          }}
-          placeholder="현재 목록에서 이름 필터"
-        />
-      </div>
-      <div className="file-location">
-        {session
-          ? `${session.username}@${session.host}:${session.port}`
-          : "연결 끊김"}
-        <code>
-          {startFallback ? "SSH 시작 경로 · " : ""}
-          {page?.path ?? "폴더 확인 중"}
-        </code>
-      </div>
+      <ExplorerAddress
+        path={path}
+        home={home}
+        busy={locked}
+        addressRef={addressRef}
+        tree={() => setTreeOpen((v) => !v)}
+        back={history.index > 0 ? () => travel(-1) : undefined}
+        forward={
+          history.index + 1 < history.paths.length ? () => travel(1) : undefined
+        }
+        up={
+          page?.parentToken
+            ? () => void load(() => window.sshOS.file.list(page.parentToken!))
+            : undefined
+        }
+        go={navigate}
+        refresh={refresh}
+      />
+      {startFallback && <small>SSH 시작 경로</small>}
       {!connected && (
         <p className="file-warning" role="status">
           연결 끊김 · 마지막 조회 {page?.listedAt ?? "없음"} · 다시 연결한 뒤
@@ -622,176 +797,125 @@ export function FileExplorer({
         <ErrorPanel error={error} phase={null} target={page?.path ?? null} />
       )}
       <div className="file-panels">
-        {!desktop && (
-          <nav
-            className="file-tree"
-            aria-label="폴더 트리"
-            onScroll={(event) => setTreeScroll(event.currentTarget.scrollTop)}
-          >
-            <div
-              style={{ height: visibleTree.length * 36, position: "relative" }}
+        <ExplorerTree
+          page={page}
+          rows={rows}
+          home={home}
+          sessionToken={identity}
+          showHidden={showHidden}
+          disabled={locked}
+          open={treeOpen}
+          choose={navigate}
+          report={setError}
+        />
+        <div className="office-content">
+          <header className="office-title">
+            <h2>
+              {path === home
+                ? "내 홈"
+                : (path.split("/").filter(Boolean).at(-1) ?? "/")}
+            </h2>
+            <label>
+              <span className="office-search-mark" aria-hidden="true">
+                ⌕
+              </span>
+              <input
+                aria-label="현재 목록 이름 필터"
+                ref={searchRef}
+                type="search"
+                value={filter}
+                placeholder="이 폴더에서 찾기"
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  setSelection([]);
+                  anchor.current = null;
+                }}
+              />
+            </label>
+            <div role="group" aria-label="보기 방식">
+              <button
+                type="button"
+                aria-pressed={icons}
+                onClick={() => setIcons(true)}
+              >
+                ▦ 아이콘
+              </button>
+              <button
+                type="button"
+                aria-pressed={!icons}
+                onClick={() => setIcons(false)}
+              >
+                ☷ 목록
+              </button>
+            </div>
+          </header>
+          <div className="office-tools">
+            <button
+              disabled={!writable || locked || !page}
+              onClick={makeFolder}
             >
-              {visibleTree
-                .slice(treeFirst, treeFirst + 100)
-                .map((row, index) => (
-                  <div
-                    key={row.path}
-                    style={{
-                      position: "absolute",
-                      top: (treeFirst + index) * 36,
-                      left: Math.min(8, row.path.split("/").length - 1) * 10,
-                      height: 36,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <button
-                      aria-label={`${row.path} ${collapsed.includes(row.path) ? "펼치기" : "접기"}`}
-                      onClick={() =>
-                        setCollapsed((value) =>
-                          value.includes(row.path)
-                            ? value.filter((path) => path !== row.path)
-                            : [...value, row.path],
-                        )
-                      }
-                    >
-                      {collapsed.includes(row.path) ? "▸" : "▾"}
-                    </button>
-                    <button
-                      disabled={!connected || busy || opening}
-                      title={row.path}
-                      onClick={() => {
-                        void load(() => window.sshOS.file.list(row.token));
-                      }}
-                    >
-                      ▱ {row.name}
-                    </button>
-                  </div>
-                ))}
-            </div>
-          </nav>
-        )}
-        <div className="file-table">
-          {!desktop && (
-            <div className="file-columns">
-              <span>이름</span>
-              <span>크기</span>
-              <span>종류</span>
-            </div>
-          )}
-          <div
-            ref={viewport}
-            className="file-rows"
-            onScroll={(event) => setScroll(event.currentTarget.scrollTop)}
-            role="list"
-            aria-label="파일 목록"
-          >
-            <div
-              style={{
-                height: Math.ceil(filtered.length / columns) * rowHeight,
-                position: "relative",
+              새 폴더
+            </button>
+            <button
+              aria-label="업로드"
+              disabled={!writable || locked || picking || !page}
+              onClick={() => void transfer("upload")}
+            >
+              올리기
+            </button>
+            {hasClipboard && (
+              <button
+                disabled={!writable || locked}
+                onClick={() => void paste()}
+              >
+                붙여넣기
+              </button>
+            )}
+            {opening && <button onClick={cancelOpen}>열기 취소</button>}
+            <button
+              className="office-more"
+              disabled={locked || !selectedRows.length}
+              aria-haspopup="menu"
+              aria-expanded={!!context}
+              onClick={(e) => {
+                const b = e.currentTarget.getBoundingClientRect();
+                showMenu(selectedRows[0]!, b.left, b.bottom);
               }}
             >
-              {visible.map((row, index) => (
-                <button
-                  key={row.entryToken ?? `${first + index}:${row.name}`}
-                  role="listitem"
-                  className={`file-row ${desktop ? "desktop-entry" : ""} ${row.entryToken && selection.includes(row.entryToken) ? "selected" : ""}`}
-                  style={{
-                    position: "absolute",
-                    top:
-                      Math.floor((first + index) / columns) * rowHeight +
-                      (desktop ? 12 : 0),
-                    height: desktop ? 120 : rowHeight,
-                    left: desktop ? ((first + index) % columns) * 144 + 12 : 0,
-                    width: desktop ? 120 : "100%",
-                  }}
-                  title={`${row.name} · mode ${row.mode === null ? "?" : (row.mode & 0o777).toString(8)}`}
-                  aria-selected={Boolean(
-                    row.entryToken && selection.includes(row.entryToken),
-                  )}
-                  onClick={(event) => select(row.entryToken, event)}
-                  draggable={Boolean(relay && copySource(row))}
-                  onDragStart={(event) => {
-                    const source = copySource(row);
-                    if (!relay || !source) {
-                      event.preventDefault();
-                      return;
-                    }
-                    setSelection([source.entryToken]);
-                    relay.begin(event, source);
-                  }}
-                  onDragEnd={() => relay?.end()}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (row.entryToken && connected && !busy && !opening) {
-                      setSelection([row.entryToken]);
-                      anchor.current = row.entryToken;
-                      setContext({ x: event.clientX, y: event.clientY, row });
-                    }
-                  }}
-                  onDoubleClick={() => open(row)}
-                  onKeyDown={(event) => {
-                    if (
-                      (event.key === "ContextMenu" ||
-                        (event.key === "F10" && event.shiftKey)) &&
-                      row.entryToken
-                    ) {
-                      event.preventDefault();
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      setSelection([row.entryToken]);
-                      setContext({ x: rect.left + 16, y: rect.top + 16, row });
-                      return;
-                    }
-                    if (
-                      event.key === "Enter" &&
-                      !event.nativeEvent.isComposing &&
-                      event.keyCode !== 229
-                    ) {
-                      event.preventDefault();
-                      open(row);
-                    }
-                  }}
-                >
-                  <span>
-                    <i
-                      aria-hidden="true"
-                      className={
-                        row.type === "directory" ? "entry-folder" : "entry-file"
-                      }
-                    >
-                      {row.type === "directory"
-                        ? ""
-                        : row.type === "file"
-                          ? "≡"
-                          : "↗"}
-                    </i>
-                    <b>{row.name}</b>
-                  </span>
-                  {!desktop && (
-                    <span>
-                      {row.size === null ? "?" : row.size.toLocaleString()}
-                    </span>
-                  )}
-                  {!desktop && (
-                    <span>
-                      {!row.operable && ["file", "directory"].includes(row.type)
-                        ? "이름 미지원 · 조회만"
-                        : row.type === "directory"
-                          ? "폴더"
-                          : row.type === "file"
-                            ? "파일"
-                            : row.type === "symlink"
-                              ? "링크 · 조회만"
-                              : "특수 · 조회만"}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+              ⋯ 더보기
+            </button>
           </div>
+          <ExplorerEntries
+            entries={filtered}
+            icons={icons}
+            selection={selection}
+            sort={sort}
+            directory={path + "\0" + filter}
+            sortBy={(column) =>
+              setSort((prev) => ({
+                column,
+                ascending: prev.column === column ? !prev.ascending : true,
+              }))
+            }
+            pick={(row, e) => select(row.entryToken, e)}
+            replace={(ids) => {
+              setSelection(ids);
+              anchor.current = ids[0] ?? null;
+            }}
+            open={(row) => void open(row)}
+            menu={showMenu}
+            draggable={(row) => !!relay && !!copySource(row)}
+            dragStart={(event, row) => {
+              const source = copySource(row);
+              if (!relay || !source) {
+                event.preventDefault();
+                return;
+              }
+              setSelection([source.entryToken]);
+              relay.begin(event, source);
+            }}
+            dragEnd={() => relay?.end()}
+          />
         </div>
       </div>
       {context &&
@@ -799,44 +923,26 @@ export function FileExplorer({
           <FileContextMenu
             x={context.x}
             y={context.y}
-            writable={writable}
+            actions={menuActions}
             close={() => setContext(null)}
-            open={() => void open(context.row)}
-            remove={() =>
-              setMutation({
-                operation: "delete",
-                token: context.row.entryToken!,
-                name: context.row.name,
-              })
-            }
-            rename={() =>
-              setMutation({
-                operation: "rename",
-                token: context.row.entryToken!,
-                name: context.row.name,
-              })
-            }
-            {...(context.row.type === "file" &&
-            context.row.entryToken &&
-            archiveFolderName(context.row.name) !== null
-              ? {
-                  extract: () =>
-                    setMutation({
-                      operation: "extract",
-                      token: context.row.entryToken!,
-                      name: context.row.name,
-                    }),
-                }
-              : {})}
-            properties={() => setProperties(context.row.entryToken!)}
-            {...(relay && copySource(context.row)
-              ? {
-                  copyToServer: () => {
-                    const source = copySource(context.row);
-                    if (source) relay.copy(source);
-                  },
-                }
-              : {})}
+          />,
+          document.getElementById("root") ?? document.body,
+        )}
+      {batch &&
+        createPortal(
+          <ExplorerBatchDialog
+            action={batch}
+            server={server}
+            close={() => setBatch(null)}
+            refresh={(message) => {
+              void load(() =>
+                window.sshOS.file.list(page!.directoryToken),
+              ).then(() => setNotice(message));
+              if (batch.kind === "paste" && batch.preview.mode === "cut") {
+                clipboardSession = null;
+                window.dispatchEvent(new Event("sshos-file-clipboard"));
+              }
+            }}
           />,
           document.getElementById("root") ?? document.body,
         )}
@@ -901,7 +1007,10 @@ export function FileExplorer({
             openText={() => {
               const token = choice.entryToken;
               setChoice(null);
-              void openViewer(token, "text").catch((failure) => {
+              void openViewer(
+                token,
+                choice.size > LOG_PAGE_BYTES ? "log" : "text",
+              ).catch((failure) => {
                 if (alive.current) setError(explain(failure));
               });
             }}

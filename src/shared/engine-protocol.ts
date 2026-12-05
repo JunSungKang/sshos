@@ -7,7 +7,7 @@ import {
 import { executionReceiptSchema, executionSpecSchema } from "./executions";
 import { executionRuntimeSchema } from "./execution-protocol";
 import { connectInputSchema, sessionSnapshotSchema } from "./session-contracts";
-import { remotePathSchema } from "./files";
+import { remotePathSchema, viewedFileSchema } from "./files";
 import {
   mutationSpecSchema,
   initialStatSchema,
@@ -293,6 +293,8 @@ export const engineRequestSchema = z.discriminatedUnion("action", [
       path: remotePathSchema,
       parent: remotePathSchema,
       kind: viewerReadKindSchema,
+      expectedFile: viewedFileSchema.optional(),
+      range: z.object({ offset: z.int().nonnegative().safe(), size: z.int().nonnegative().safe(), mtime: z.int().nonnegative().safe() }).strict().optional(),
     })
     .strict(),
   z

@@ -6,6 +6,56 @@ import { LicenseDialog } from "./LicenseDialog";
 import { useEffect, useRef, useState } from "react";
 import type { DiagnosticPreview } from "../../../shared/diagnostics";
 import type { SettingsView } from "../../../shared/settings";
+
+function DesktopScaleControl({ value, disabled, save }: {
+  value: number;
+  disabled: boolean;
+  save(value: number): Promise<void>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const saveLatest = useRef(save);
+  saveLatest.current = save;
+  const pending = useRef<number | null>(null);
+  const writing = useRef(false);
+  const [draft, setDraft] = useState<number | null>(null);
+  useEffect(() => {
+    const slider = input.current;
+    if (!slider) return;
+    // A native range change commits on release (or a keyboard step).
+    // Pointer input updates the displayed percentage without writing on every move.
+    const commit = async () => {
+      pending.current = slider.valueAsNumber;
+      if (writing.current) return;
+      writing.current = true;
+      try {
+        while (pending.current !== null) {
+          const next = pending.current;
+          pending.current = null;
+          await saveLatest.current(next);
+        }
+      } finally {
+        writing.current = false;
+        setDraft(null);
+      }
+    };
+    slider.addEventListener("change", commit);
+    return () => slider.removeEventListener("change", commit);
+  }, []);
+  const shown = draft ?? value;
+  return (
+    <label className="desktop-scale-setting">
+      <span>Desktop 표시 배율 <output>{shown}%</output></span>
+      <span className="desktop-scale-range">
+        <small aria-hidden="true">70%</small>
+        <input ref={input} aria-label="Desktop 표시 배율" aria-valuetext={`${shown}%`}
+          type="range" min={70} max={150} step={5} disabled={disabled} value={shown}
+          onChange={(event) => setDraft(event.currentTarget.valueAsNumber)} />
+        <small aria-hidden="true">150%</small>
+      </span>
+    </label>
+  );
+}
+
 export function SettingsPane({
   version,
   visible = true,
@@ -95,6 +145,18 @@ export function SettingsPane({
           <h3>화면과 파일</h3>
           <p>파일 목록의 표시 방식을 정합니다.</p>
         </div>
+        <DesktopScaleControl
+          value={preferences?.desktopScale ?? 90}
+          disabled={busy || !preferences}
+          save={async (value) => {
+            try {
+              setError("");
+              await window.sshOS.settings.setDesktopScale(value);
+            } catch (failure) {
+              setError(errorCodeOf(failure));
+            }
+          }}
+        />
         <label className="settings-toggle">
           <input
             type="checkbox"

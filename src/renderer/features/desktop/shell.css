@@ -1,0 +1,158 @@
+#root .desktop {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+}
+
+#root .shell-plane {
+  --rail-width: 172px;
+  --divider-hit: 16px;
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-columns: var(--rail-width) var(--divider-hit) minmax(0, 1fr);
+}
+
+#root .shell-plane[data-sidebar-collapsed="true"] { --rail-width: 0px; }
+#root .shell-plane > .sidebar {
+  position: relative;
+  inset: auto;
+  grid-area: 1 / 1;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 9px 16px 12px;
+  border: 0;
+}
+
+#root .sidebar nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+#root .shell-icon { width: 18px; height: 18px; flex-shrink: 0; }
+#root .sidebar .server-workspaces { min-height: 0; }
+#root .server-workspace .workspace-server-copy { overflow: hidden; }
+#root .workspace-server-copy .server-endpoint {
+  display: block;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--secondary);
+}
+#root .sidebar-status { min-height: 0; margin-top: auto; }
+
+#root .shell-plane > .sidebar-divider {
+  --divider-color: color-mix(in srgb, var(--accent-text) 48%, var(--boundary));
+  position: relative;
+  display: grid;
+  grid-area: 1 / 2;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(to right, var(--sidebar) 50%, transparent 50%);
+  color: var(--accent-text);
+}
+#root .sidebar-divider::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 1.5px;
+  background: var(--divider-color);
+  pointer-events: none;
+}
+#root .sidebar-divider > svg {
+  position: relative;
+  width: 13px;
+  height: 22px;
+  background: var(--sidebar);
+  pointer-events: none;
+}
+#root .sidebar-divider:hover::before,
+#root .sidebar-divider:focus-visible::before { --divider-color: var(--accent-text); width: 2px; }
+#root .sidebar-divider:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) { #root .shell-plane { --divider-hit: 44px; } }
+
+#root .shell-plane > .desktop-area {
+  position: relative;
+  inset: auto;
+  grid-area: 1 / 3;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#root .desktop-area .console-workspace { position: absolute; inset: 0; }
+#root .desktop-area .navigation-window {
+  inset: 8px !important;
+  width: auto !important;
+  height: auto !important;
+}
+#root .desktop-area .engine-state { pointer-events: none; }
+#root .desktop-area .engine-state button { pointer-events: auto; }
+#root .taskbar {
+  position: relative;
+  inset: auto;
+  flex: 0 0 auto;
+  height: 43px;
+}
+#root .taskbar:empty { display: none; }
+#root .desktop-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 60px;
+  padding-right: 12px;
+  background: var(--sidebar);
+  border-top: 1px solid var(--boundary);
+  z-index: 200000;
+}
+#root .desktop-statusbar .transfers {
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 58px;
+  padding-inline: 16px 0;
+  border: none;
+  z-index: auto;
+}
+#root .desktop-statusbar .mode-switch { display: flex; gap: 2px; margin: 0; }
+#root .desktop-statusbar .mode-switch button {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+}
+#root .mode-tooltip {
+  position: absolute;
+  inset: auto 0 calc(100% + 7px) auto;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--window-shadow);
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+}
+#root .mode-switch button:is(:hover,:focus-visible) .mode-tooltip { visibility: visible; }
+#root .desktop-scale-setting { display: grid; gap: 8px; padding-block: 8px 20px; }
+#root .desktop-scale-setting output { margin-inline-start: 8px; color: var(--accent-text); }
+#root .desktop-scale-range {
+  display: grid;
+  grid-template-columns: auto minmax(5rem, 18rem) auto;
+  align-items: center;
+  justify-content: start;
+  gap: 12px;
+}
+#root .desktop-scale-range input { width: 100%; accent-color: var(--accent); }
+#root .desktop-scale-range small { margin: 0; color: var(--secondary); }

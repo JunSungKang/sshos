@@ -105,7 +105,7 @@ async function main(): Promise<void> {
   ses.setPermissionCheckHandler(() => false);
   ses.on("will-download", (event) => event.preventDefault());
   ses.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !isAppOrigin(details.url) }),
+    callback({ cancel: !isAppOrigin(details.url) && !(details.resourceType === "image" && details.url.startsWith("blob:app://ui/")) }),
   );
   ses.protocol.handle("app", async (request) => {
     if (request.method !== "GET") return new Response(null, { status: 405 });
@@ -927,6 +927,8 @@ async function main(): Promise<void> {
     "settings:update",
     "settings:setHidden",
     "settings:setTheme",
+    "settings:setDesktopScale",
+    "settings:setSidebarCollapsed",
     "settings:removeTrust",
     "settings:removeSecret",
   ])
@@ -940,7 +942,8 @@ async function main(): Promise<void> {
           throw new Error("INPUT_INVALID");
         const result = await settings.handle(action, payload);
         if (
-          (action === "settings:setHidden" || action === "settings:setTheme") &&
+          (action === "settings:setHidden" || action === "settings:setTheme" ||
+            action === "settings:setDesktopScale" || action === "settings:setSidebarCollapsed") &&
           win &&
           !win.isDestroyed()
         )
@@ -1131,6 +1134,7 @@ async function main(): Promise<void> {
     "file:properties",
     "file:open",
     "file:openFolder",
+    "file:atPath",
     "file:list",
     "file:enter",
     "file:page",
@@ -1155,6 +1159,11 @@ async function main(): Promise<void> {
     });
   }
   for (const action of [
+    "file:deletePreview",
+    "file:deleteApply",
+    "file:clipboardSet",
+    "file:clipboardPreview",
+    "file:clipboardApply",
     "file:previewMutation",
     "file:startMutation",
     "task:list",
@@ -1312,6 +1321,10 @@ async function main(): Promise<void> {
     "viewer:open",
     "viewer:get",
     "viewer:reread",
+    "viewer:nextLogPage",
+    "viewer:readArchiveMember",
+    "viewer:openEditableText",
+    "viewer:actionEntry",
     "viewer:stopRead",
   ]) {
     ipcMain.handle(action, async (event, payload: unknown) => {

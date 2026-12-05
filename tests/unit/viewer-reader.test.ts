@@ -6,6 +6,7 @@ import type {
   ViewerReadKind,
 } from "../../src/shared/viewers/reader";
 import { TEXT_LIMIT } from "../../src/shared/viewers/text";
+import { LOG_PAGE_BYTES } from "../../src/shared/viewers/preview-policy";
 import { createHash } from "node:crypto";
 function fixture(
   data: Buffer,
@@ -17,6 +18,7 @@ function fixture(
     readCount?: number;
     factoryFailure?: boolean;
     readyFailure?: boolean;
+    inode?: string;
   } = {},
 ) {
   let mtime = 1,
@@ -88,6 +90,19 @@ function fixture(
         },
       };
     },
+    async (_server, _generation, path) => ({
+      path,
+      type: "file",
+      size: data.length,
+      mtime,
+      mode: 0o644,
+      uid: 0,
+      gid: 0,
+      device: "1",
+      inode: options.inode ?? "1",
+      links: 1,
+      listedAt: new Date().toISOString(),
+    }),
   );
   const serverId = crypto.randomUUID(),
     viewerId = crypto.randomUUID();
@@ -136,6 +151,74 @@ function fixture(
 }
 afterEach(() => vi.useRealTimers());
 describe("bounded viewer read and consumer ACK", () => {
+  it("checks the command-backed inode after SFTP OPEN and refuses to read any bytes from a replacement", async () => {
+    const f = fixture(Buffer.from("x"), { inode: "2" });
+    f.service.open({
+      serverId: f.serverId,
+      generation: 1,
+      viewerId: f.viewerId,
+      readGeneration: 1,
+      path: "/home/file",
+      parent: "/home",
+      kind: "pdf",
+      expectedFile: { size: 1, mtime: 1, identity: "1:1" },
+    });
+    await expect(f.ready()).rejects.toThrow("SOURCE_CHANGED");
+    expect(f.reads).toBe(0);
+    expect(f.cancels).toBe(1);
+  });
+  it("reads logs using immutable server offsets and tolerates a slow but progressing SFTP connection", async () => {
+    vi.useFakeTimers();
+    const data = Buffer.alloc(LOG_PAGE_BYTES + 4, 65);
+    data.write("TAIL", LOG_PAGE_BYTES);
+    const f = fixture(data);
+    f.open("log");
+    let frame = await f.ready(),
+      seq = 0,
+      bytes = 0;
+    while (frame.status === "chunk") {
+      bytes += frame.bytes.length;
+      await vi.advanceTimersByTimeAsync(11000);
+      frame = await f.next(++seq);
+    }
+    expect(bytes).toBe(LOG_PAGE_BYTES);
+    expect(frame.status).toBe("end");
+    const spec = {
+      serverId: f.serverId,
+      generation: 1,
+      viewerId: f.viewerId,
+      path: "/home/file",
+      parent: "/home",
+      kind: "log" as const,
+      range: { offset: LOG_PAGE_BYTES, size: data.length, mtime: 1 },
+    };
+    expect(() =>
+      f.service.open({ ...spec, readGeneration: 2, kind: "image" }),
+    ).toThrow("INPUT_INVALID");
+    expect(() =>
+      f.service.open({
+        ...spec,
+        readGeneration: 2,
+        range: { ...spec.range, offset: data.length },
+      }),
+    ).toThrow("INPUT_INVALID");
+    f.service.open({ ...spec, readGeneration: 2 });
+    async function first(n: number) {
+      for (let i = 0; i < 200; i++) {
+        const r = await f.service.next(f.serverId, 1, f.viewerId, n, 0);
+        if (r.status !== "waiting") return r;
+      }
+      throw Error("timeout");
+    }
+    const tail = await first(2);
+    expect(tail.status === "chunk" && Buffer.from(tail.bytes).toString()).toBe(
+      "TAIL",
+    );
+    f.change();
+    f.service.open({ ...spec, readGeneration: 3 });
+    await expect(first(3)).rejects.toThrow("SOURCE_CHANGED");
+    f.service.cancel(f.viewerId, 3);
+  });
   it("exposes an edit baseline only after a complete identity-bound text read", async () => {
     const bytes = Buffer.from("baseline\n"),
       f = fixture(bytes);

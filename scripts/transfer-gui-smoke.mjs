@@ -39,7 +39,7 @@ try {
   await explorer.getByRole('listitem').filter({hasText:'upload.bin'}).click();await explorer.getByRole('listitem').filter({hasText:'alternate.txt'}).click({modifiers:[process.platform==='darwin' ? 'Meta' : 'Control']});
   assert.equal(await explorer.locator('.file-row.selected').count(),2);
   await application.evaluate(({dialog},paths)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:paths});},[join(nativeRoot,'downloads')]);
-  await explorer.getByRole('button',{name:'다운로드',exact:true}).click();modal=page.getByRole('dialog',{name:'파일 전송 확인'});await modal.getByRole('button',{name:'유효한 2개만 전송 · 나머지 0개 제외',exact:true}).click();await modal.waitFor({state:'detached'});
+  await explorer.getByRole('button',{name:/더보기/}).click();await page.getByRole('menuitem',{name:'내 PC로 받기…',exact:true}).click();modal=page.getByRole('dialog',{name:'파일 전송 확인'});await modal.getByRole('button',{name:'유효한 2개만 전송 · 나머지 0개 제외',exact:true}).click();await modal.waitFor({state:'detached'});
   await expect.poll(()=>page.evaluate(async()=>(await window.sshOS.task.list(0)).rows.filter(row=>row.operation==='download' && row.phase==='completed').length),{timeout:30000}).toBe(2);
   assert.equal(digest(await fs.readFile(join(nativeRoot,'downloads/upload.bin'))),digest(bytes));assert.equal(await fs.readFile(join(nativeRoot,'downloads/alternate.txt'),'utf8'),'second-source');assert.equal((await fs.readdir(join(nativeRoot,'downloads'))).some(name=>name.endsWith('.part')),false);
   await page.getByRole('button',{name:'전체 작업',exact:true}).click();await tasks.getByText('다운로드 · 전송 GUI 검사',{exact:true}).first().waitFor();await page.screenshot({path:join(localPath('evidence'),'d07-transfer-completed.png')});

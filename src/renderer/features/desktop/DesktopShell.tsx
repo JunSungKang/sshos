@@ -4,6 +4,9 @@ import { reportWindowLimit, WINDOW_LIST_EVENT } from "./window-limit";
 import { errorCodeOf } from "../../../shared/errors";
 import { WindowList } from "./WindowList";
 import { SettingsPane } from "../settings/SettingsPane";
+import { usePreferences } from "../settings/preferences";
+import { ShellIcon } from "./ShellIcon";
+import "./shell.css";
 import {
   useEffect,
   useRef,
@@ -24,7 +27,6 @@ import type { RuntimeSnapshot } from "../../../shared/contracts";
 import type { SessionView } from "../../../shared/session-contracts";
 import { ProfileManager } from "../connections/ProfileManager";
 import { ServerWorkspaces } from "../connections/ServerWorkspaces";
-import { ServerGlyph } from "../connections/ServerGlyph";
 import { connectionStatusLabel } from "../connections/connection-status";
 import { FileExplorer } from "../file-explorer/FileExplorer";
 import { ProbeStatus } from "../connections/ProbeStatus";
@@ -37,6 +39,8 @@ import type { ExecutionActionPreview } from "../../../shared/execution-ui";
 import { TransferShelf } from "../transfers/TransferShelf";
 import { TaskManager } from "../tasks/TaskManager";
 import { ViewerPane } from "../viewers/ViewerPane";
+import { RemotePreviewPane } from "../viewers/RemotePreviewPane";
+import { isViewerKind, type ViewerKind } from "../../../shared/viewers/preview-policy";
 import {
   RelayWorkspace,
   useRelayDropTarget,
@@ -48,6 +52,11 @@ const labels: Record<WindowKind, string> = {
   files: "파일",
   text: "텍스트",
   image: "이미지",
+  log: "로그",
+  media: "이미지",
+  archive: "압축 파일",
+  workbook: "스프레드시트",
+  pdf: "PDF",
   web: "웹 미리보기",
   execution: "실행 출력",
   terminal: "터미널",
@@ -60,17 +69,22 @@ const icons: Record<WindowKind, string> = {
   files: "▱",
   text: "≡",
   image: "▧",
+  log: "≡",
+  media: "▧",
+  archive: "▣",
+  workbook: "▦",
+  pdf: "▤",
   web: "◎",
   execution: "▷",
   terminal: "›_",
   tasks: "⇅",
   settings: "⚙",
 };
-const getArea = (): Bounds => ({
-  x: 184,
-  y: 48,
-  width: Math.max(1, window.innerWidth - 184),
-  height: Math.max(1, window.innerHeight - 156),
+const workspaceBounds = (area: HTMLElement | null): Bounds => ({
+  x: 0,
+  y: 0,
+  width: Math.max(1, area?.clientWidth ?? window.innerWidth),
+  height: Math.max(1, area?.clientHeight ?? window.innerHeight),
 });
 
 export function DesktopShell({
@@ -80,6 +94,10 @@ export function DesktopShell({
   snapshot: RuntimeSnapshot | null;
   error: boolean;
 }) {
+  const preferences = usePreferences();
+  const collapsed = preferences?.sidebarCollapsed ?? false;
+  const [savingSidebar, setSavingSidebar] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
   const [windowList, setWindowList] = useState(false);
   useEffect(() => {
     const show = () => setWindowList(true);
@@ -87,11 +105,13 @@ export function DesktopShell({
     return () => window.removeEventListener(WINDOW_LIST_EVENT, show);
   }, []);
   const modeRequest = useRef(0);
+  const pendingViewerOpens = useRef(0);
+  const unusedViewerWindows = useRef(new Set<string>());
   const nextId = useRef("");
   const openingWindows = useRef(new Set<string>());
   const manager = useRef<WindowManager | null>(null);
   if (!manager.current)
-    manager.current = new WindowManager(getArea(), () => nextId.current);
+    manager.current = new WindowManager(workspaceBounds(workspace.current), () => nextId.current);
   const [windows, setWindows] = useState<WindowModel[]>([]);
   const [titles, setTitles] = useState<
     Record<string, { name: string; serverName: string }>
@@ -251,42 +271,32 @@ export function DesktopShell({
   };
   const openViewer = async (
     entryToken: string,
-    kind: "text" | "image" | "web",
+    kind: ViewerKind | "web",
+    stillSelected: () => boolean = () => true,
   ) => {
-    setPanel(null);
-    setDisplayMode("desktop");
-    const registered = windowModelSchema.parse(
-      await (kind === "web"
-        ? window.sshOS.web.open(entryToken)
-        : window.sshOS.viewer.open(entryToken, kind)),
-    );
+    const request = modeRequest.current;
+    pendingViewerOpens.current++;
     try {
-      if (
-        manager
-          .current!.snapshot()
-          .some((row) => row.windowId === registered.windowId)
-      )
-        manager.current!.restore(registered.windowId);
-      else {
-        nextId.current = registered.windowId;
-        manager.current!.open(
-          kind,
-          registered.serverId,
-          registered.sessionGeneration,
-          registered.resourceId,
-        );
+      const registered = windowModelSchema.parse(
+        await (kind === "web"
+          ? window.sshOS.web.open(entryToken)
+          : window.sshOS.viewer.open(entryToken, kind)),
+      );
+      unusedViewerWindows.current.add(registered.windowId);
+      if (request === modeRequest.current && stillSelected()) {
+        attachRegistered(registered);
+        unusedViewerWindows.current.delete(registered.windowId);
       }
-      update();
-    } catch (error) {
-      if (
-        !manager
-          .current!.snapshot()
-          .some((row) => row.windowId === registered.windowId)
-      )
-        await window.sshOS.desktop
-          .closeWindow(registered.windowId)
-          .catch(() => {});
-      throw error;
+    } finally {
+      // Concurrent opens can resolve to the same viewer, including an existing draft.
+      if (--pendingViewerOpens.current === 0) {
+        const unused = [...unusedViewerWindows.current];
+        unusedViewerWindows.current.clear();
+        const retained = new Set(manager.current!.snapshot().map(row => row.windowId));
+        await Promise.all(unused.filter(id => !retained.has(id)).map(id =>
+          window.sshOS.desktop.closeWindow(id).catch(() => {}),
+        ));
+      }
     }
   };
   const addExecutionWindow = (registered: WindowModel) => {
@@ -377,10 +387,11 @@ export function DesktopShell({
       })
       .catch(() => setNotice("작업 공간 상태를 불러오지 못했습니다."));
     const resized = () => {
-      manager.current!.resizeArea(getArea());
+      manager.current!.resizeArea(workspaceBounds(workspace.current));
       update();
     };
-    window.addEventListener("resize", resized);
+    const observer = new ResizeObserver(resized);
+    if (workspace.current) observer.observe(workspace.current);
     const timer = setInterval(() => {
       const rows = manager.current!.snapshot();
       for (const row of rows) {
@@ -413,7 +424,7 @@ export function DesktopShell({
       alive = false;
       clearInterval(timer);
       clearInterval(poll);
-      window.removeEventListener("resize", resized);
+      observer.disconnect();
     };
   }, []);
   useEffect(() => {
@@ -536,6 +547,7 @@ export function DesktopShell({
     }
   };
   const openPanel = async (kind: WindowKind) => {
+    modeRequest.current++;
     setPanel(kind);
     if (kind === "files") {
       if (!selected || selected.status !== "connected") return;
@@ -569,12 +581,27 @@ export function DesktopShell({
         !isHidden(row),
     )
     .sort((a, b) => b.lastFocusedSequence - a.lastFocusedSequence)[0]?.windowId;
+  const viewerProps = (row: WindowModel) => {
+    const session = sessions.find(
+      (item) => item.serverId === row.serverId && item.generation === row.sessionGeneration,
+    );
+    return {
+      windowId: row.windowId,
+      ...(session ? { session } : {}),
+      onName: (name: string, serverName: string) =>
+        setTitles((value) => ({
+          ...value,
+          [row.windowId]: { name, serverName },
+        })),
+    };
+  };
   return (
     <RelayWorkspace
       sessions={sessions}
       shellClass={`desktop mode-${displayMode}`}
     >
-      <aside className="sidebar">
+      <div className="shell-plane" data-sidebar-collapsed={collapsed}>
+      <aside className="sidebar" id="server-sidebar" hidden={collapsed}>
         <BowDropTarget />
         <nav aria-label="주 메뉴">
           {(
@@ -592,7 +619,7 @@ export function DesktopShell({
                 void openPanel(kind);
               }}
             >
-              {label}
+              <ShellIcon name={kind} />{label}
             </button>
           ))}
         </nav>
@@ -602,7 +629,6 @@ export function DesktopShell({
           select={selectServer}
         />
         <div className="sidebar-status">
-          <strong>{selected?.serverName ?? "서버 선택 안 됨"}</strong>
           <span>
             {selected ? connectionStatusLabel(selected.status) : "연결 대기"}
           </span>
@@ -615,42 +641,26 @@ export function DesktopShell({
           )}
         </div>
       </aside>
-      <header>
-        <div className="workspace-context">
-          <span className="workspace-context-icon">
-            <ServerGlyph />
-          </span>
-          <div>
-            <strong>{selected?.serverName ?? "서버 작업 공간"}</strong>
-            <small
-              title={
-                selected
-                  ? `${selected.username}@${selected.host}:${selected.port}`
-                  : undefined
-              }
-            >
-              {selected
-                ? `${selected.username}@${selected.host}:${selected.port}`
-                : "좌측에서 작업할 서버를 선택하세요"}
-            </small>
-          </div>
-        </div>
-        <nav className="mode-switch" aria-label="작업 모드">
-          <button
-            aria-pressed={displayMode === "desktop"}
-            onClick={() => chooseMode("desktop")}
-          >
-            Desktop
-          </button>
-          <button
-            aria-pressed={displayMode === "console"}
-            onClick={() => chooseMode("console")}
-          >
-            Console
-          </button>
-        </nav>
-      </header>
-      <div className="desktop-area">
+      <button className="sidebar-divider" type="button"
+        aria-expanded={!collapsed} aria-controls="server-sidebar"
+        aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
+        disabled={!preferences}
+        aria-disabled={savingSidebar || !preferences}
+        onClick={async () => {
+          if (savingSidebar) return;
+          setSavingSidebar(true);
+          try {
+            await window.sshOS.settings.setSidebarCollapsed(!collapsed);
+          } catch {
+            setNotice("사이드바 표시 설정을 저장하지 못했습니다.");
+          } finally {
+            setSavingSidebar(false);
+          }
+        }}>
+        <ShellIcon name={collapsed ? "expand" : "collapse"} />
+      </button>
+      <div className="desktop-area" ref={workspace}
+        style={{ zoom: displayMode === "desktop" && (!panel || panel === "files") ? (preferences?.desktopScale ?? 90) / 100 : 1 }}>
         {!selected && (
           <p className="workspace-empty">
             Connect에서 작업할 서버에 연결하세요.
@@ -694,7 +704,12 @@ export function DesktopShell({
             >
               <FileExplorer
                 desktop
+                active={row.serverId === activeServer && row.sessionGeneration === selected?.generation && displayMode === "desktop" && panel === null}
+                workspaceRevision={modeRequest}
                 openFolder={openFolder}
+                newWindow={() => {
+                  if (selected) void openFor("files", selected, true);
+                }}
                 windowId={row.windowId}
                 generation={row.sessionGeneration!}
                 {...(sessions.find(
@@ -706,9 +721,6 @@ export function DesktopShell({
                       )!,
                     }
                   : {})}
-                newWindow={() => {
-                  if (selected) void openFor("files", selected, true);
-                }}
                 openViewer={openViewer}
                 openExecution={addExecutionWindow}
                 storageHealthy={Boolean(
@@ -855,38 +867,30 @@ export function DesktopShell({
                   }
                 />
               ) : row.kind === "text" || row.kind === "image" ? (
-                <ViewerPane
-                  windowId={row.windowId}
-                  kind={row.kind}
-                  onName={(name, serverName) =>
-                    setTitles((value) => ({
-                      ...value,
-                      [row.windowId]: { name, serverName },
-                    }))
-                  }
-                  {...(sessions.find(
-                    (session) => session.serverId === row.serverId,
-                  )
-                    ? {
-                        session: sessions.find(
-                          (session) => session.serverId === row.serverId,
-                        )!,
-                      }
-                    : {})}
-                />
+                <ViewerPane kind={row.kind} {...viewerProps(row)}
+                  active={row.serverId === activeServer && displayMode === "desktop"} />
+              ) : isViewerKind(row.kind) ? (
+                <RemotePreviewPane kind={row.kind} {...viewerProps(row)}
+                  active={row.serverId === activeServer && displayMode === "desktop"}
+                  registerTextWindow={attachRegistered}
+                  onClose={() => void closeWindow(row)} />
               ) : row.kind === "files" ? (
                 <FileExplorer
+                  active={row.serverId === activeServer &&
+                    ((displayMode === "desktop" && panel === null) ||
+                      (panel === "files" && panelWindow === row.windowId))}
+                  workspaceRevision={modeRequest}
+                  openFolder={openFolder}
+                  newWindow={() => {
+                    const session = sessions.find(s => s.serverId === row.serverId &&
+                      s.generation === row.sessionGeneration);
+                    if (session) void openFor("files", session, true);
+                  }}
                   openExecution={addExecutionWindow}
                   storageHealthy={Boolean(
                     snapshot && snapshot.storage.status !== "unavailable",
                   )}
                   openViewer={openViewer}
-                  newWindow={() => {
-                    const session = sessions.find(
-                      (value) => value.serverId === row.serverId,
-                    );
-                    if (session) void openFor("files", session, true);
-                  }}
                   windowId={row.windowId}
                   generation={row.sessionGeneration!}
                   {...(sessions.find(
@@ -976,6 +980,7 @@ export function DesktopShell({
           )}
         </div>
       </div>
+      </div>
       {windowList && (
         <WindowList
           rows={windows.filter((row) => row.kind !== "home")}
@@ -1049,11 +1054,6 @@ export function DesktopShell({
           hidden={() => removeWindow(executionClose.windowId)}
         />
       )}
-      <TransferShelf
-        openTasks={() => {
-          void openPanel("tasks");
-        }}
-      />
       {displayMode === "desktop" && (
         <footer className="taskbar">
           {windows
@@ -1081,6 +1081,19 @@ export function DesktopShell({
             ))}
         </footer>
       )}
+      <div className="desktop-statusbar">
+        <TransferShelf openTasks={() => void openPanel("tasks")} />
+        <nav className="mode-switch" aria-label="작업 모드">
+          {(["desktop", "console"] as const).map((mode) => {
+            const label = mode === "desktop" ? "Desktop" : "Console";
+            return <button key={mode} type="button" aria-label={label}
+              aria-pressed={displayMode === mode} onClick={() => void chooseMode(mode)}>
+              <ShellIcon name={mode} />
+              <span role="tooltip" className="mode-tooltip">{label}</span>
+            </button>;
+          })}
+        </nav>
+      </div>
     </RelayWorkspace>
   );
 }
@@ -1175,8 +1188,10 @@ function WindowFrame({
     const current = drag.current;
     const point = latest.current;
     if (!current || !point) return;
-    const dx = point.x - current.x;
-    const dy = point.y - current.y;
+    const area = root.current?.parentElement ?? null;
+    const scale = area && area.clientWidth ? area.getBoundingClientRect().width / area.clientWidth : 1;
+    const dx = (point.x - current.x) / scale;
+    const dy = (point.y - current.y) / scale;
     move(
       current.edge
         ? resizeBounds(
@@ -1185,7 +1200,7 @@ function WindowFrame({
             dx,
             dy,
             model.kind,
-            getArea(),
+            workspaceBounds(area),
           )
         : {
             ...current.bounds,
@@ -1320,7 +1335,7 @@ function WindowFrame({
       }}
       onPointerDown={focus}
       style={{
-        position: "fixed",
+        position: "absolute",
         left: model.bounds.x,
         top: model.bounds.y,
         width: model.bounds.width,

@@ -100,7 +100,7 @@
   color: var(--accent-text);
 }
 #root
-  :is(.profile-server-icon, .workspace-server-icon, .workspace-context-icon)
+  :is(.profile-server-icon, .workspace-server-icon)
   svg {
   width: 28px;
   height: 28px;
@@ -462,43 +462,6 @@
   flex-shrink: 0;
 }
 #root .sidebar-status > strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#root .workspace-context {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-}
-#root .workspace-context-icon {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  color: var(--accent-text);
-}
-#root .workspace-context-icon svg {
-  width: 24px;
-  height: 24px;
-}
-#root .workspace-context > div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 1px;
-}
-#root .workspace-context strong {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 550;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#root .workspace-context small {
-  color: var(--secondary);
-  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

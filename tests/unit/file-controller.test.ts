@@ -104,6 +104,39 @@ function fixture(path = "/home/u") {
   };
 }
 describe("main file capabilities and explicit cache", () => {
+  it("binds an editable address to the existing file window and rejects invalid or disconnected input", async () => {
+    const f = fixture();
+    const input = { windowId: f.window.windowId, path: "/srv/a b" };
+    await expect(f.controller.handle("file:atPath", input)).rejects.toThrow(
+      "TOKEN_EXPIRED",
+    );
+    await f.open();
+    const listed = (await f.controller.handle(
+      "file:atPath",
+      input,
+    )) as DirectoryPage;
+    expect(listed.path).toBe(input.path);
+    expect(f.gateway.request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: "file:list",
+        path: input.path,
+        generation: 1,
+      }),
+    );
+    const count = f.requests.length;
+    await expect(
+      f.controller.handle("file:atPath", { ...input, path: "/srv/../etc" }),
+    ).rejects.toThrow();
+    await expect(
+      f.controller.handle("file:atPath", {
+        ...input,
+        windowId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow("TOKEN_EXPIRED");
+    f.disconnect();
+    await expect(f.controller.handle("file:atPath", input)).rejects.toThrow();
+    expect(f.requests.length).toBe(count);
+  });
   it("issues only operable entry/directory capabilities and does not enumerate again on UI reload", async () => {
     const f = fixture(),
       first = await f.open();

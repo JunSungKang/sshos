@@ -83,7 +83,7 @@ export const errorMessages = {
   REQUEST_BUSY: "앞선 요청을 처리 중입니다. 잠시 후 다시 시도하세요.",
   TOKEN_EXPIRED: "요청 정보가 만료됐습니다. 대상과 상태를 다시 확인하세요.",
   VIEW_LIMIT: "파일 보기의 크기 또는 읽기 한도를 초과했습니다.",
-  VIEW_FORMAT_UNSUPPORTED: "지원하는 텍스트 또는 이미지 형식이 아닙니다.",
+  VIEW_FORMAT_UNSUPPORTED: "이 파일 형식을 미리 볼 수 없거나 파일 내용이 손상되었습니다.",
   PATH_CHANGED: "조회 이후 경로가 변경됐습니다. 다시 조회하세요.",
   DISPLAY_LIMIT: "터미널 표시 메모리 한도 초과 · 새 표시 시작을 선택하세요.",
   RESTORE_REQUIRED: "터미널 표시 복구를 완료해야 입력할 수 있습니다.",

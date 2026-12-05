@@ -1,3 +1,5 @@
+import { viewedFile, verifyViewedFile } from "../../shared/files";
+import { UbuntuMetadata } from "../remote-files/metadata/ubuntu-metadata";
 import type { LocalDirectory } from "../../platform/local-files/selection";
 import type { SFTPWrapper, Stats } from "ssh2";
 import {
@@ -44,7 +46,10 @@ export class SFTPTransferPorts implements TransferPorts {
   constructor(
     private readonly row: TransferReceipt,
     directory: LocalDirectory,
-    private readonly sessions: Pick<SessionManager, "auxiliary" | "control">,
+    private readonly sessions: Pick<
+      SessionManager,
+      "auxiliary" | "control" | "commandAccess"
+    >,
     signal: AbortSignal,
     late: (stage: MutationACK) => void,
   ) {
@@ -91,6 +96,28 @@ export class SFTPTransferPorts implements TransferPorts {
     verification = false,
   ): Promise<TransferSource> {
     const sftp = this.remote();
+    const expected =
+      !verification &&
+      this.row.direction === "download" &&
+      this.row.sourceInitialStat.identity
+        ? this.row.sourceInitialStat
+        : null;
+    const checkIdentity = async () => {
+      if (!expected) return;
+      const stat = await this.scope.wait(
+        new UbuntuMetadata(
+          this.sessions.commandAccess(this.row.serverId, this.row.generation),
+        ).properties(path),
+      );
+      verifyViewedFile(
+        {
+          size: expected.size,
+          mtime: Number(expected.mtime),
+          identity: expected.identity,
+        },
+        viewedFile(path, stat),
+      );
+    };
     const mapError = (error: unknown): never => {
       if (
         verification &&
@@ -105,6 +132,7 @@ export class SFTPTransferPorts implements TransferPorts {
         sftp.lstat(path, done),
       );
       remoteTransferStat(before);
+      await checkIdentity();
       const handle = await this.scope.remote<Buffer>((done) =>
         sftp.open(path, "r", (error, value) => {
           if (!error) this.handles.add(value);
@@ -128,10 +156,16 @@ export class SFTPTransferPorts implements TransferPorts {
               null,
             )
             .catch(mapError),
-        stat: async () =>
-          remoteTransferStat(
+        stat: async () => {
+          const stat = remoteTransferStat(
             await this.scope.remote<Stats>((done) => sftp.fstat(handle, done)),
-          ),
+          );
+          if (expected) {
+            await checkIdentity();
+            stat.identity = expected.identity;
+          }
+          return stat;
+        },
         close: async () => {
           if (!this.handles.has(handle)) return;
           await this.scope.remote<void>((done) =>
