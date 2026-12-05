@@ -33,6 +33,7 @@ async function fixture(
     remoteNames?: string[];
     longParent?: boolean;
     windowsNames?: boolean;
+    viewerInode?: string;
   } = {},
 ) {
   await mkdir(resolve(".local/tmp"), { recursive: true });
@@ -75,6 +76,15 @@ async function fixture(
         path: parent,
         rawName: name,
         type: "file" as const,
+        ...(options.viewerInode
+          ? {
+              viewerFile: {
+                size: 3,
+                mtime: 1,
+                identity: "2:" + options.viewerInode,
+              },
+            }
+          : {}),
         listedAt: new Date().toISOString(),
       },
     ]),
@@ -128,6 +138,20 @@ async function fixture(
       path: string;
     }) => {
       requests.push(request);
+      if (request.action === "file:properties")
+        return {
+          path: request.path,
+          type: "file",
+          size: 3,
+          mtime: 1,
+          mode: 0o644,
+          uid: 1,
+          gid: 1,
+          device: "2",
+          inode: options.viewerInode,
+          links: 1,
+          listedAt: new Date().toISOString(),
+        };
       if (request.action !== "transfer:inspect")
         throw new Error("Unexpected mutation");
       if (request.direction === "upload") {
@@ -181,6 +205,31 @@ async function fixture(
   };
 }
 describe("transfer preview and immutable confirmation scope", () => {
+  it("rejects a viewer download changed before preview or after confirmation mint, preserving identity on successful dispatch", async () => {
+    const options = { viewerInode: "3" },
+      f = await fixture(options);
+    const open = () =>
+      f.previews.download({
+        entryTokens: f.entryTokens,
+        directoryToken: f.folder.token,
+      });
+    options.viewerInode = "4";
+    const changed = await f.ready(open().previewId);
+    expect(changed.rows[0]?.errorCode).toBe("SOURCE_CHANGED");
+    expect(changed.confirmationToken).toBeNull();
+    options.viewerInode = "3";
+    const before = await f.ready(open().previewId);
+    options.viewerInode = "4";
+    await expect(f.previews.consume(before.confirmationToken!)).rejects.toThrow(
+      "SOURCE_CHANGED",
+    );
+    options.viewerInode = "3";
+    const allowed = await f.ready(open().previewId);
+    expect(
+      (await f.previews.consume(allowed.confirmationToken!)).specs[0]?.row
+        .sourceInitialStat,
+    ).toEqual({ size: 3, mtime: "1", identity: "2:3" });
+  });
   it("bounds preview authorities, rejects invalid edits and releases capacity explicitly", async () => {
     const f = await fixture(),
       ids = [];
@@ -207,7 +256,7 @@ describe("transfer preview and immutable confirmation scope", () => {
     const token = f.previews.get(ids[0]!, 0).confirmationToken!;
     f.previews.release(ids[0]!);
     f.previews.release(ids[0]!);
-    expect(() => f.previews.consume(token)).toThrow("TOKEN_EXPIRED");
+    await expect(f.previews.consume(token)).rejects.toThrow("TOKEN_EXPIRED");
     const next = f.previews.upload({
       fileTokens: [f.upload[0]!.token],
       directoryToken: f.directoryToken,
@@ -291,9 +340,9 @@ describe("transfer preview and immutable confirmation scope", () => {
       errorCode: "TOKEN_EXPIRED",
       confirmationToken: null,
     });
-    expect(() => g.previews.consume(current.confirmationToken!)).toThrow(
-      "TOKEN_EXPIRED",
-    );
+    await expect(
+      g.previews.consume(current.confirmationToken!),
+    ).rejects.toThrow("TOKEN_EXPIRED");
   });
   it("preserves ineligible download rows and refuses selection or mixing explorer contexts", async () => {
     const f = await fixture({ remoteNames: ["one", "two"] }),
@@ -359,11 +408,11 @@ describe("transfer preview and immutable confirmation scope", () => {
     expect(f.requests.every((row) => row.action === "transfer:inspect")).toBe(
       true,
     );
-    const confirmation = f.previews.consume(page.confirmationToken!);
+    const confirmation = await f.previews.consume(page.confirmationToken!);
     expect(confirmation.specs[0]?.row.source).toBe(f.native[0]);
     expect(confirmation.specs[0]?.row.destination).toBe("/home/a.txt");
     expect(confirmation.specs[0]?.row.phase).toBe("queued");
-    expect(() => f.previews.consume(page.confirmationToken!)).toThrow(
+    await expect(f.previews.consume(page.confirmationToken!)).rejects.toThrow(
       "TOKEN_EXPIRED",
     );
   });
@@ -381,13 +430,13 @@ describe("transfer preview and immutable confirmation scope", () => {
     page = f.previews.get(previewId, 0);
     expect(page.selectedCount).toBe(2);
     expect(page.confirmationToken).not.toBe(old);
-    expect(() => f.previews.consume(old)).toThrow("TOKEN_EXPIRED");
+    await expect(f.previews.consume(old)).rejects.toThrow("TOKEN_EXPIRED");
     await f.previews.update(previewId, 1, { selected: false });
     const current = f.previews.get(previewId, 0);
     expect(
-      f.previews
-        .consume(current.confirmationToken!)
-        .specs.map((spec) => spec.row.destination),
+      (await f.previews.consume(current.confirmationToken!)).specs.map(
+        (spec) => spec.row.destination,
+      ),
     ).toEqual(["/home/new.txt"]);
   });
   it("resolves duplicate targets by explicitly skipping one source", async () => {
@@ -403,7 +452,8 @@ describe("transfer preview and immutable confirmation scope", () => {
     const updated = f.previews.get(previewId, 0);
     expect(updated.selectedCount).toBe(1);
     expect(
-      f.previews.consume(updated.confirmationToken!).specs[0]?.row.source,
+      (await f.previews.consume(updated.confirmationToken!)).specs[0]?.row
+        .source,
     ).toBe(f.native[0]);
   });
   it("allows a valid replacement for a Windows-incompatible source filename without changing the remote source", async () => {
@@ -420,7 +470,7 @@ describe("transfer preview and immutable confirmation scope", () => {
     await f.previews.update(previewId, 0, { name: "valid.txt" });
     page = f.previews.get(previewId, 0);
     expect(page.rows[0]?.status).toBe("valid");
-    const spec = f.previews.consume(page.confirmationToken!).specs[0]!;
+    const spec = (await f.previews.consume(page.confirmationToken!)).specs[0]!;
     expect(spec.row.source).toBe("/home/bad:name.txt");
     expect(spec.row.destination).toBe(join(f.root, "downloads/valid.txt"));
   });
@@ -455,7 +505,7 @@ describe("transfer preview and immutable confirmation scope", () => {
     });
     const page = await f.ready(previewId);
     clock.mockReturnValue(60000);
-    expect(() => f.previews.consume(page.confirmationToken!)).toThrow(
+    await expect(f.previews.consume(page.confirmationToken!)).rejects.toThrow(
       "TOKEN_EXPIRED",
     );
     const g = await fixture();
@@ -465,7 +515,7 @@ describe("transfer preview and immutable confirmation scope", () => {
     });
     const ready = await g.ready(next.previewId);
     g.disconnect();
-    expect(() => g.previews.consume(ready.confirmationToken!)).toThrow(
+    await expect(g.previews.consume(ready.confirmationToken!)).rejects.toThrow(
       "SESSION_UNAVAILABLE",
     );
     g.previews.invalidate();

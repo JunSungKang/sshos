@@ -85,8 +85,11 @@ const sessions = new SessionManager((snapshot) => {
 probes = new SSHProbe(epoch, (serverId, generation) =>
   sessions.probeAccess(serverId, generation),
 );
-readers = new ViewerReader((serverId, generation) =>
-  sessions.readClient(serverId, generation),
+readers = new ViewerReader(
+  (serverId, generation) => sessions.readClient(serverId, generation),
+  undefined,
+  (serverId, generation, path) =>
+    new UbuntuMetadata(sessions.commandAccess(serverId, generation)).properties(path),
 );
 const files = new FileBrowser((serverId, generation) =>
   sessions.commandAccess(serverId, generation),

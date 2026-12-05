@@ -105,6 +105,8 @@ export function DesktopShell({
     return () => window.removeEventListener(WINDOW_LIST_EVENT, show);
   }, []);
   const modeRequest = useRef(0);
+  const pendingViewerOpens = useRef(0);
+  const unusedViewerWindows = useRef(new Set<string>());
   const nextId = useRef("");
   const openingWindows = useRef(new Set<string>());
   const manager = useRef<WindowManager | null>(null);
@@ -270,26 +272,31 @@ export function DesktopShell({
   const openViewer = async (
     entryToken: string,
     kind: ViewerKind | "web",
+    stillSelected: () => boolean = () => true,
   ) => {
     const request = modeRequest.current;
-    const registered = windowModelSchema.parse(
-      await (kind === "web"
-        ? window.sshOS.web.open(entryToken)
-        : window.sshOS.viewer.open(entryToken, kind)),
-    );
+    pendingViewerOpens.current++;
     try {
-      attachRegistered(registered, request === modeRequest.current);
-    } catch (error) {
-      if (
-        !manager
-          .current!.snapshot()
-          .some((row) => row.windowId === registered.windowId)
-      ) {
-        await window.sshOS.desktop
-          .closeWindow(registered.windowId)
-          .catch(() => {});
+      const registered = windowModelSchema.parse(
+        await (kind === "web"
+          ? window.sshOS.web.open(entryToken)
+          : window.sshOS.viewer.open(entryToken, kind)),
+      );
+      unusedViewerWindows.current.add(registered.windowId);
+      if (request === modeRequest.current && stillSelected()) {
+        attachRegistered(registered);
+        unusedViewerWindows.current.delete(registered.windowId);
       }
-      throw error;
+    } finally {
+      // Concurrent opens can resolve to the same viewer, including an existing draft.
+      if (--pendingViewerOpens.current === 0) {
+        const unused = [...unusedViewerWindows.current];
+        unusedViewerWindows.current.clear();
+        const retained = new Set(manager.current!.snapshot().map(row => row.windowId));
+        await Promise.all(unused.filter(id => !retained.has(id)).map(id =>
+          window.sshOS.desktop.closeWindow(id).catch(() => {}),
+        ));
+      }
     }
   };
   const addExecutionWindow = (registered: WindowModel) => {
@@ -697,6 +704,8 @@ export function DesktopShell({
             >
               <FileExplorer
                 desktop
+                active={row.serverId === activeServer && row.sessionGeneration === selected?.generation && displayMode === "desktop" && panel === null}
+                workspaceRevision={modeRequest}
                 openFolder={openFolder}
                 newWindow={() => {
                   if (selected) void openFor("files", selected, true);
@@ -858,7 +867,8 @@ export function DesktopShell({
                   }
                 />
               ) : row.kind === "text" || row.kind === "image" ? (
-                <ViewerPane kind={row.kind} {...viewerProps(row)} />
+                <ViewerPane kind={row.kind} {...viewerProps(row)}
+                  active={row.serverId === activeServer && displayMode === "desktop"} />
               ) : isViewerKind(row.kind) ? (
                 <RemotePreviewPane kind={row.kind} {...viewerProps(row)}
                   active={row.serverId === activeServer && displayMode === "desktop"}
@@ -866,6 +876,10 @@ export function DesktopShell({
                   onClose={() => void closeWindow(row)} />
               ) : row.kind === "files" ? (
                 <FileExplorer
+                  active={row.serverId === activeServer &&
+                    ((displayMode === "desktop" && panel === null) ||
+                      (panel === "files" && panelWindow === row.windowId))}
+                  workspaceRevision={modeRequest}
                   openFolder={openFolder}
                   newWindow={() => {
                     const session = sessions.find(s => s.serverId === row.serverId &&

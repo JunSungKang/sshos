@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { z } from "zod";
 import { errorCodeOf } from "../../shared/errors";
-import { archiveFolderName, validName } from "../../shared/files";
+import {
+  archiveFolderName,
+  validName,
+  verifyViewedFile,
+} from "../../shared/files";
 import {
   initialStatSchema,
   mutationResultSchema,
@@ -35,6 +39,7 @@ type Preview = {
   sessionToken: string;
   deadline: number;
   view: MutationPreview;
+  viewerEntryToken?: string;
 };
 export class MutationController {
   private readonly previews = new Map<string, Preview>();
@@ -397,14 +402,11 @@ export class MutationController {
       if (value.deadline < performance.now()) this.previews.delete(id);
     if (this.previews.size >= 20) throw new Error("REQUEST_BUSY");
     const prepared = await this.inspectSpec(spec, target.browser);
-    if (entry?.viewerFile) this.files.resolveEntry(input.targetToken, "extract");
-    if (
-      entry?.viewerFile &&
-      (prepared.stat?.size !== entry.viewerFile.size ||
-        prepared.stat.mtime !== entry.viewerFile.mtime ||
-        prepared.stat.identity !== entry.viewerFile.identity)
-    )
-      throw new Error("SOURCE_CHANGED");
+    if (entry?.viewerFile) {
+      this.files.resolveEntry(input.targetToken, "extract");
+      verifyViewedFile(entry.viewerFile, prepared.stat);
+      prepared.viewerEntryToken = input.targetToken;
+    }
     if (this.previews.size >= 20) throw new Error("REQUEST_BUSY");
     this.previews.set(prepared.view.confirmationToken, prepared);
     return prepared.view;
@@ -452,6 +454,17 @@ export class MutationController {
     this.previews.delete(token);
     if (!preview || preview.deadline < performance.now())
       throw new Error("TOKEN_EXPIRED");
+    if (preview.viewerEntryToken) {
+      const entry = this.files.resolveEntry(
+        preview.viewerEntryToken,
+        "extract",
+      );
+      const fresh = await this.inspectSpec(preview.spec, entry.browser);
+      this.files.resolveEntry(preview.viewerEntryToken, "extract");
+      if (!entry.viewerFile || preview.deadline <= performance.now())
+        throw new Error("TOKEN_EXPIRED");
+      verifyViewedFile(entry.viewerFile, fresh.stat);
+    }
     return this.startPrepared(preview, false);
   }
   private async startPrepared(

@@ -9,6 +9,19 @@ import {
 import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker";
 import { PDF_PAGE_PIXELS } from "../../../shared/viewers/preview-policy";
 
+class OfflinePDFResources {
+  async fetch({
+    kind,
+    filename,
+  }: {
+    kind: string;
+    filename: string;
+  }): Promise<Uint8Array> {
+    if (kind !== "cMapUrl") throw new Error("VIEW_FORMAT_UNSUPPORTED");
+    return (await import("./pdf-cmaps")).decodeNamedCMap(filename);
+  }
+}
+
 export default function PdfView({
   bytes,
   onCancel,
@@ -37,6 +50,8 @@ export default function PdfView({
       disableFontFace: true,
       enableXfa: false,
       useWorkerFetch: false,
+      BinaryDataFactory: OfflinePDFResources,
+      cMapPacked: true,
       disableAutoFetch: true,
       maxImageSize: PDF_PAGE_PIXELS,
       canvasMaxAreaInBytes: PDF_PAGE_PIXELS * 4,

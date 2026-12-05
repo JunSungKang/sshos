@@ -75,9 +75,13 @@ export function ArchiveView({
             key={item.path}
             aria-pressed={selected === item.path}
             onClick={() => {
-              if (item.kind === "file") {
-                if (member?.path !== item.path) open(item);
-              } else setSelected(item.path);
+              setSelected(item.path);
+              if (
+                item.kind === "file" &&
+                member?.path !== item.path &&
+                !(reading && selected === item.path)
+              )
+                openMember(item.path);
             }}
             onDoubleClick={() => {
               if (item.kind === "folder") open(item);

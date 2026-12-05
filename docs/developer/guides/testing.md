@@ -20,7 +20,7 @@ Select affected checks rather than treating every command as required for every 
 
 Unit coverage enforces per-file statement 90%/branch 85% for configured modules. Preserve documented actual-process entrypoint verification; do not add exclusions or lower thresholds to pass. Meaningful boundary/state/fault behavior matters beyond percentages.
 
-The `document-preview-gui-smoke` suite opens actual XLSX and BIFF8 files, inspects cells and stored formulas, switches worksheets, compares rendered pixels across PDF pages, reads nested tar members, and checks the browser image decoder. It exercises byte progress, cancellation and UTF-8 across log pages. Fixtures stay inside the test workspace.
+The `document-preview-gui-smoke` suite opens actual XLSX and BIFF8 files, inspects cells and stored formulas, switches worksheets, compares rendered pixels across PDF pages, and verifies Korean CID text against bundled offline character maps. It reopens cached archive members after directory navigation and checks the browser image decoder. It exercises measured byte progress and cancellation, then opens a paginated UTF-8 log across a split character and compares the complete editable text to its source. Fixtures stay inside the test workspace.
 
 The `file-smoke` suite exercises navigation, folder-first sorting, selection and capability-bound clipboard operations against a loopback SSH fixture. It checks the remote fixture filesystem after confirmation, including partial completion when a selected file changes during a batch delete.
 

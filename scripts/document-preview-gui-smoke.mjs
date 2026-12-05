@@ -34,6 +34,25 @@ function pdfDocument() {
     stream("0 1 0"),
     stream("0 0 1"),
   ];
+  return buildPdf(objects);
+}
+
+function koreanTextPDF() {
+  // The two KS X 1001 codes are 가 and 각. This file has no embedded ToUnicode
+  // map. PDF.js must consult both KSC-EUC-H and Adobe-Korea1-UCS2 locally.
+  const paint = "BT /F1 32 Tf 8 34 Td <B0A1B0A2> Tj ET\n";
+  return buildPdf([
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 96 96] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    "<< /Length " + paint.length + " >>\nstream\n" + paint + "endstream",
+    "<< /Type /Font /Subtype /Type0 /BaseFont /HYSMyeongJo-Medium /Encoding /KSC-EUC-H /DescendantFonts [6 0 R] >>",
+    "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HYSMyeongJo-Medium /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 0 >> /FontDescriptor 7 0 R >>",
+    "<< /Type /FontDescriptor /FontName /HYSMyeongJo-Medium /Flags 6 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>",
+  ]);
+}
+
+function buildPdf(objects) {
   let source = "%PDF-1.4\n";
   const offsets = [0];
   for (const [i, object] of objects.entries()) {
@@ -144,6 +163,11 @@ try {
     "base64",
   );
   await fs.writeFile(join(remote, "report.pdf"), pdfDocument());
+  const swappedPDF = join(remote, "replacement.pdf");
+  await fs.writeFile(swappedPDF, pdfDocument());
+  const fixedTime = new Date("2024-04-01T02:03:04Z");
+  await fs.utimes(swappedPDF, fixedTime, fixedTime);
+  await fs.writeFile(join(remote, "korean.pdf"), koreanTextPDF());
   await fs.writeFile(join(remote, "pixel.gif"), gif);
   await fs.writeFile(join(remote, "bitmap.bmp"), bitmap());
   await fs.writeFile(join(remote, "app.ico"), icon());
@@ -177,7 +201,7 @@ try {
   await fs.writeFile(
     join(remote, "events.log"),
     Buffer.concat([
-      Buffer.alloc(256 * 1024 - 1, 65),
+      Buffer.from(("A".repeat(1023) + "\n").repeat(255) + "A".repeat(1023)),
       Buffer.from("끝.다음 페이지"),
     ]),
   );
@@ -294,6 +318,71 @@ try {
   await download.getByRole("button", { name: "전체 취소" }).click();
   await close();
   await home.getByRole("button", { name: "새로고침", exact: true }).click();
+  await open("replacement.pdf");
+  await expect.poll(pixelColor).toEqual([0, 255, 0, 255]);
+  const beforeSwap = await fs.stat(swappedPDF);
+  const newBytes = Buffer.from(pdfDocument());
+  const color = newBytes.indexOf("0 1 0 rg");
+  assert.ok(color >= 0);
+  newBytes.write("1 0 0 rg", color);
+  const stagedPDF = join(remote, "staged.pdf");
+  await fs.writeFile(stagedPDF, newBytes);
+  await fs.utimes(stagedPDF, fixedTime, fixedTime);
+  await fs.rename(stagedPDF, swappedPDF);
+  const replacement = await fs.stat(swappedPDF);
+  assert.equal(replacement.size, beforeSwap.size);
+  assert.equal(replacement.mtimeMs, beforeSwap.mtimeMs);
+  assert.notEqual(replacement.ino, beforeSwap.ino);
+  await pane.getByRole("button", { name: "내 PC로 받기" }).click();
+  await expect(
+    pane.getByRole("alert", { name: "요청 오류" }).locator("code"),
+  ).toHaveText("SOURCE_CHANGED");
+  await expect(download).toHaveCount(0);
+  assert.deepEqual(await fs.readdir(downloads), []);
+  await close();
+
+  const externalRequests = [];
+  const recordExternal = (request) => {
+    if (/^https?:/u.test(request.url())) externalRequests.push(request.url());
+  };
+  page.on("request", recordExternal);
+  await page.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    window.__koreanPDFGlyphs = [];
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (this.canvas.closest(".pdf-view")) window.__koreanPDFGlyphs.push(text);
+      return draw.call(this, text, ...args);
+    };
+    window.__restorePDFCanvas = () => {
+      CanvasRenderingContext2D.prototype.fillText = draw;
+    };
+  });
+  await open("korean.pdf");
+  await expect(pane.locator(".pdf-view output")).toHaveText("읽기 전용");
+  assert.ok(
+    await page.evaluate(() =>
+      window.__koreanPDFGlyphs.join("").includes("가각"),
+    ),
+  );
+  const painted = await pane.locator(".pdf-view canvas").evaluate((canvas) => {
+    const data = canvas
+      .getContext("2d")
+      .getImageData(0, 0, canvas.width, canvas.height).data;
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] < 100 && data[i + 3] === 255) ink++;
+    }
+    return ink;
+  });
+  assert.ok(painted > 100, "Korean page contains visible glyph strokes");
+  page.off("request", recordExternal);
+  assert.deepEqual(externalRequests, []);
+  await page.evaluate(() => {
+    window.__restorePDFCanvas();
+    delete window.__restorePDFCanvas;
+    delete window.__koreanPDFGlyphs;
+  });
+  await close();
   await open("bundle.tar.gz");
   const index = pane.locator(".archive-index");
   await index.getByRole("button", { name: /docs/ }).dblclick();
@@ -304,6 +393,14 @@ try {
   await page.screenshot({
     path: join(localPath("evidence"), "desktop-office-archive.png"),
   });
+  const bytesAfterMember = fixture.metrics.readBytes;
+  await index.getByRole("button", { name: "상위 폴더" }).click();
+  await index.getByRole("button", { name: /docs/ }).dblclick();
+  await index.getByRole("button", { name: /note\.txt/ }).click();
+  await expect(pane.locator(".archive-member-text")).toHaveText(
+    "압축 내부의 실제 텍스트",
+  );
+  assert.equal(fixture.metrics.readBytes, bytesAfterMember);
   await index.getByRole("button", { name: /pixel\.gif/ }).click();
   await expect
     .poll(async () => pane.locator("img").evaluate((img) => img.naturalWidth))
@@ -395,9 +492,13 @@ try {
   await expect(pane.locator(".log-page")).toHaveText("끝.다음 페이지");
   await expect(pane.getByRole("button", { name: "더 읽기" })).toBeDisabled();
   await pane.getByRole("button", { name: "전체 문서 열기" }).click();
-  await expect(
-    page.getByRole("button", { name: "편집", exact: true }),
-  ).toBeVisible();
+  const edit = page.getByRole("button", { name: "편집", exact: true });
+  await expect(edit).toBeEnabled();
+  await edit.click();
+  assert.equal(
+    await page.locator("textarea:visible").inputValue(),
+    await fs.readFile(join(remote, "events.log"), "utf8"),
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Real loopback SSH and Electron previews passed for XLSX, BIFF8, PDF pixels, GIF, SVG, BMP, ICO, AVIF, gzip tar members, paginated UTF-8, real byte progress and cancellation.",

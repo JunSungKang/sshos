@@ -14,6 +14,41 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const path of owned.splice(0)) await rm(path, { recursive: true });
 });
+
+it("keeps a viewer archive's device/inode through extraction confirmation", async () => {
+  const f = await fixture();
+  const base = f.files.resolveEntry(f.targetToken);
+  vi.spyOn(f.files, "resolveEntry").mockReturnValue({
+    ...base,
+    rawName: "sample.tar.gz",
+    viewerFile: { size: 1, mtime: 1, identity: "1:1" },
+  });
+  const original = f.gateway.request.bind(f.gateway);
+  let replaced = false;
+  let mutationStarted = false;
+  f.gateway.request = async (req) => {
+    if (req.action === "mutation:inspect")
+      return {
+        type: "file",
+        size: 1,
+        mtime: 1,
+        mode: 384,
+        identity: replaced ? "1:2" : "1:1",
+      };
+    if (req.action === "mutation:prepare") mutationStarted = true;
+    return original(req);
+  };
+  const p = (await f.controller.handle("file:previewMutation", {
+    operation: "extract",
+    targetToken: f.targetToken,
+    name: "folder",
+  })) as { confirmationToken: string };
+  replaced = true;
+  await expect(
+    f.controller.handle("file:startMutation", p.confirmationToken),
+  ).rejects.toThrow("SOURCE_CHANGED");
+  expect(mutationStarted).toBe(false);
+});
 async function fixture(failPhase?: string) {
   const base = resolve(".local/tmp");
   await mkdir(base, { recursive: true });

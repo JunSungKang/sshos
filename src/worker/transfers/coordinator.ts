@@ -52,7 +52,10 @@ export class TransferCoordinator {
   private readonly factory: Factory;
   constructor(
     private readonly epoch: string,
-    private readonly sessions: Pick<SessionManager, "control" | "auxiliary">,
+    private readonly sessions: Pick<
+      SessionManager,
+      "control" | "auxiliary" | "commandAccess"
+    >,
     locks: PathLocks,
     private readonly writer: Pick<WorkerReceiptWriter, "persist" | "faulted"> &
       Partial<Pick<WorkerReceiptWriter, "checkRelay">>,

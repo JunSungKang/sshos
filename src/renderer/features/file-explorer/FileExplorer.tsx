@@ -18,7 +18,7 @@ import { usePreferences } from "../settings/preferences";
 import { reportWindowLimit } from "../desktop/window-limit";
 import { errorCodeOf } from "../../../shared/errors";
 import { ErrorPanel } from "../../ErrorPanel";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   archiveFolderName,
   type DirectoryPage,
@@ -60,9 +60,13 @@ export function FileExplorer({
   openExecution,
   newWindow,
   desktop = false,
+  active,
+  workspaceRevision,
   openFolder,
 }: {
   desktop?: boolean;
+  active: boolean;
+  workspaceRevision: React.RefObject<number>;
   openFolder?(token: string): Promise<void>;
   openExecution(model: WindowModel): void;
   storageHealthy: boolean;
@@ -70,7 +74,7 @@ export function FileExplorer({
   session?: SessionView;
   generation: number;
   newWindow(): void;
-  openViewer(entryToken: string, kind: ViewerKind | "web"): Promise<void>;
+  openViewer(entryToken: string, kind: ViewerKind | "web", stillSelected?: () => boolean): Promise<void>;
 }) {
   const [context, setContext] = useState<{
     x: number;
@@ -406,8 +410,14 @@ export function FileExplorer({
     probeToken.current = null;
     if (token) void window.sshOS.viewer.releaseProbe(token).catch(() => {});
   };
+  useLayoutEffect(() => {
+    if (!active) {
+      cancelOpen();
+      setChoice(null);
+    }
+  }, [active]);
   const open = async (row: EntryView) => {
-    if (!connected || busy || opening || openingBusy.current || !row.entryToken)
+    if (!active || !connected || busy || opening || openingBusy.current || !row.entryToken)
       return;
     if (row.type === "directory") {
       void load(() => window.sshOS.file.enter(row.entryToken!));
@@ -417,20 +427,23 @@ export function FileExplorer({
     setOpening(true);
     setError("");
     const id = ++openingRequest.current;
+    const revision = workspaceRevision.current;
+    const isCurrent = () =>
+      alive.current && id === openingRequest.current && revision === workspaceRevision.current;
     let token: string | null = null;
     try {
       const probe = await window.sshOS.viewer.probe(row.entryToken);
       token = probe.probeToken;
-      if (!alive.current || id !== openingRequest.current) return;
+      if (!isCurrent()) return;
       probeToken.current = token;
       const samples: Uint8Array[] = [];
       let count = 0,
         sequence = 0,
         path = "",
         size = 0;
-      while (alive.current && id === openingRequest.current) {
+      while (isCurrent()) {
         const frame = await scheduleViewerFrame(() => {
-          if (!alive.current || id !== openingRequest.current)
+          if (!isCurrent())
             throw new Error("REQUEST_CANCELLED");
           return window.sshOS.viewer.next(
             token!,
@@ -438,7 +451,7 @@ export function FileExplorer({
             sequence,
           );
         });
-        if (!alive.current || id !== openingRequest.current) return;
+        if (!isCurrent()) return;
         if (frame.status === "waiting") {
           await new Promise((resolve) => setTimeout(resolve, 250));
           continue;
@@ -451,7 +464,7 @@ export function FileExplorer({
         samples.push(frame.bytes);
         sequence++;
       }
-      if (!alive.current || id !== openingRequest.current) return;
+      if (!isCurrent()) return;
       const signature = new Uint8Array(count);
       let offset = 0;
       for (const bytes of samples) {
@@ -459,7 +472,7 @@ export function FileExplorer({
         offset += bytes.length;
       }
       const kind = previewKind(row.name, signature, size);
-      if (kind) await openViewer(row.entryToken, kind);
+      if (kind) await openViewer(row.entryToken, kind, isCurrent);
       else
         setChoice({
           entryToken: row.entryToken,
@@ -471,8 +484,7 @@ export function FileExplorer({
             : "연결 끊김",
         });
     } catch (failure) {
-      if (alive.current && id === openingRequest.current)
-        setError(explain(failure));
+      if (isCurrent()) setError(explain(failure));
     } finally {
       if (token) await window.sshOS.viewer.releaseProbe(token).catch(() => {});
       if (probeToken.current === token) probeToken.current = null;

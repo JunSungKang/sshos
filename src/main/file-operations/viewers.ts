@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { z } from "zod";
 import { TEXT_LIMIT } from "../../shared/viewers/text";
-import { filePropertiesSchema } from "../../shared/files";
+import {
+  filePropertiesSchema,
+  viewedFile,
+  verifyViewedFile,
+  type ViewedFile,
+} from "../../shared/files";
 import {
   LOG_PAGE_BYTES,
   viewerKindSchema,
@@ -39,6 +44,7 @@ type Resource = {
   kind: "probe" | ViewerKind;
   range?: { offset: number; size: number; mtime: number };
   lastFile?: { size: number; mtime: number };
+  openedFile?: ViewedFile;
   listedFile?: { size: number; mtime: number };
   grant?: {
     token: string;
@@ -117,7 +123,7 @@ export class ViewerController {
     this.checkAction(row);
     const gen = row.readGeneration,
       file = row.lastFile ?? row.listedFile;
-    if (!file) throw new Error("TOKEN_EXPIRED");
+    if (!file || !row.openedFile) throw new Error("TOKEN_EXPIRED");
     const stat = filePropertiesSchema.parse(
       await this.gateway.request({
         action: "file:properties",
@@ -135,7 +141,8 @@ export class ViewerController {
       stat.mtime !== file.mtime
     )
       throw new Error("SOURCE_CHANGED");
-    const identity = stat.device + ":" + stat.inode,
+    verifyViewedFile(row.openedFile, viewedFile(row.path, stat));
+    const identity = row.openedFile.identity,
       old = row.grant;
     if (old?.readGeneration === gen) {
       if (old.entry.viewerFile?.identity !== identity)
@@ -233,7 +240,32 @@ export class ViewerController {
       errorCode: null,
     };
   }
-  private async start(resource: Resource): Promise<void> {
+  private async start(
+    resource: Resource,
+    previous?: ViewedFile,
+  ): Promise<void> {
+    delete resource.openedFile;
+    delete resource.grant;
+    if (resource.kind !== "probe") {
+      let observed: ViewedFile | undefined;
+      try {
+        const stat = filePropertiesSchema.parse(
+          await this.gateway.request({
+            action: "file:properties",
+            serverId: resource.serverId,
+            generation: resource.generation,
+            path: resource.path,
+          }),
+        );
+        observed = viewedFile(resource.path, stat);
+      } catch (error) {
+        // SFTP readers can work without device/inode metadata. Follow-up file actions require it.
+        if (previous) throw error;
+      }
+      this.checkAction(resource);
+      if (previous && observed) verifyViewedFile(previous, observed);
+      if (observed) resource.openedFile = observed;
+    }
     await this.gateway.request({
       action: "viewer:open",
       serverId: resource.serverId,
@@ -244,6 +276,7 @@ export class ViewerController {
       parent: resource.parent,
       kind: resource.kind,
       ...(resource.range ? { range: resource.range } : {}),
+      ...(resource.openedFile ? { expectedFile: resource.openedFile } : {}),
     });
   }
   private descriptor(resource: Resource): ViewerDescriptor {
@@ -499,7 +532,7 @@ export class ViewerController {
         resourceToken: resource.token,
       }) as WindowModel;
       resource.windowId = window.windowId;
-      await this.start(resource);
+      await this.start(resource, resource.openedFile);
       return window;
     } catch (error) {
       this.resources.delete(resource.token);
@@ -577,7 +610,7 @@ export class ViewerController {
         resource.pending = false;
         resource.readState = "pending";
         resource.errorCode = null;
-        await this.start(resource);
+        await this.start(resource, page ? resource.openedFile : undefined);
         return this.descriptor(resource);
       } catch (error) {
         resource.readState = "failed";

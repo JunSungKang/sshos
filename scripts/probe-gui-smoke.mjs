@@ -118,7 +118,9 @@ try {
     window.emit("focus");
   });
   const metric = page.getByTestId("ssh-response");
-  await expect(metric).toContainText(/SSH 응답 \d+ ms/u);
+  // A pre-focus sample may have just closed. Allow the full five-second
+  // cooldown, scheduling tick and SSH round trip before expecting a new sample.
+  await expect(metric).toContainText(/SSH 응답 \d+ ms/u, { timeout: 12000 });
   let snapshot = await page.evaluate(() =>
     window.sshOS.lifecycle.getSnapshot(),
   );

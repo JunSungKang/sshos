@@ -115,6 +115,20 @@ function fixture(fileSize = 1) {
       path: string;
     }) => {
       trace.push(request);
+      if (request.action === "file:properties")
+        return {
+          path: request.path,
+          type: "file",
+          size: fileSize,
+          mtime: 1,
+          mode: 0o644,
+          uid: 0,
+          gid: 0,
+          device: "2",
+          inode: "1",
+          links: 1,
+          listedAt: new Date().toISOString(),
+        };
       if (request.action === "viewer:open")
         specifications.set(request.viewerId, { path: request.path });
       if (request.action === "viewer:next") {
@@ -569,6 +583,26 @@ describe("main-owned viewer capabilities", () => {
       f.controller.handle("viewer:reread", value.descriptor.viewerToken),
     ).rejects.toThrow("TOKEN_EXPIRED");
   });
+  it("keeps the preview readable without command metadata but cannot mint a late grant", async () => {
+    const f = fixture();
+    const request = f.gateway.request.bind(f.gateway);
+    let supported = false;
+    vi.spyOn(f.gateway, "request").mockImplementation(async (req) => {
+      if (req.action === "file:properties" && !supported)
+        throw new Error("COMMAND_UNAVAILABLE");
+      return request(req);
+    });
+    const { descriptor: d } = await f.open(f.entryA, "archive");
+    await f.controller.handle("viewer:next", {
+      token: d.viewerToken,
+      readGeneration: 1,
+      sequence: 0,
+    });
+    supported = true;
+    await expect(
+      f.controller.handle("viewer:actionEntry", d.viewerToken),
+    ).rejects.toThrow("TOKEN_EXPIRED");
+  });
   it("issues short-lived file actions from the viewer after the source row and Explorer are gone", async () => {
     const f = fixture(),
       { descriptor: d } = await f.open(f.entryA, "archive");
@@ -602,6 +636,9 @@ describe("main-owned viewer capabilities", () => {
     vi.spyOn(f.gateway, "request").mockImplementation(async (req) =>
       req.action === "file:properties" ? properties : original(req),
     );
+    properties.inode = "9";
+    await expect(issue()).rejects.toThrow("SOURCE_CHANGED");
+    properties.inode = "1";
     const token = await issue();
     expect(await issue()).toBe(token);
     expect(f.resolveAction(token, "download")).toMatchObject({
@@ -641,7 +678,7 @@ describe("main-owned viewer capabilities", () => {
             uid: 1,
             gid: 1,
             inode: "1",
-            device: "1",
+            device: "2",
             links: 1,
             listedAt: new Date().toISOString(),
           }

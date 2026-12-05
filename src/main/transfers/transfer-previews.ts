@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
 import { z } from "zod";
-import { validName } from "../../shared/files";
+import {
+  validName,
+  filePropertiesSchema,
+  viewedFile,
+  verifyViewedFile,
+  type ViewedFile,
+} from "../../shared/files";
 import { transferStatSchema, type TransferStat } from "../../shared/transfers";
 import {
   stagedTransferSchema,
@@ -31,7 +37,7 @@ type Candidate = {
   parent: string;
   fileToken: string | null;
   nativeSource: Source | null;
-  viewerFile?: { size: number; mtime: number };
+  viewerFile?: ViewedFile;
   stat: TransferStat | null;
   status: TransferPreviewRow["status"];
   errorCode: string | null;
@@ -323,6 +329,19 @@ export class TransferPreviews {
       throw new Error("PATH_UNSUPPORTED");
     return spec;
   }
+  private async checkViewerSource(preview: Preview, row: Candidate) {
+    if (!row.viewerFile) return;
+    const properties = filePropertiesSchema.parse(
+      await this.gateway.request({
+        action: "file:properties",
+        serverId: preview.serverId,
+        generation: preview.generation,
+        path: row.sourcePath,
+      }),
+    );
+    this.current(preview);
+    verifyViewedFile(row.viewerFile, viewedFile(row.sourcePath, properties));
+  }
   private async inspect(preview: Preview, row: Candidate): Promise<void> {
     if (!row.eligible) return;
     this.current(preview);
@@ -359,6 +378,10 @@ export class TransferPreviews {
             String(row.viewerFile.mtime) !== stat.mtime)
         )
           throw new Error("SOURCE_CHANGED");
+        if (row.viewerFile) {
+          await this.checkViewerSource(preview, row);
+          stat.identity = row.viewerFile.identity;
+        }
         row.stat = stat;
         const directory = await inspectLocalDirectory(preview.folder!.path);
         this.current(preview);
@@ -524,7 +547,7 @@ export class TransferPreviews {
     }
     this.mint(preview);
   }
-  consume(token: string): ConfirmedTransfer {
+  async consume(token: string): Promise<ConfirmedTransfer> {
     const id = this.confirmations.get(token);
     const preview = id ? this.previews.get(id) : null;
     if (
@@ -539,6 +562,15 @@ export class TransferPreviews {
     this.current(preview);
     const selected = this.selected(preview);
     if (!selected.length) throw new Error("INPUT_INVALID");
+    for (const row of selected) {
+      if (row.viewerFile) await this.checkViewerSource(preview, row);
+    }
+    if (
+      preview.confirmation !== token ||
+      this.confirmations.get(token) !== id ||
+      preview.deadline <= performance.now()
+    )
+      throw new Error("TOKEN_EXPIRED");
     const specs = selected.map((row) => this.spec(preview, row));
     this.confirmations.delete(token);
     this.previews.delete(preview.id);

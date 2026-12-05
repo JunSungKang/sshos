@@ -21,6 +21,9 @@ export async function prepareLicenses(){
   const id=`npm-${metadata.name.replace(/[^a-z0-9-]/gu,'-')}`;await add(id,`${metadata.name} ${row.version}`,license,join(root,location,name));
   components.push({type:'library',name:metadata.name,version:row.version,'bom-ref':`pkg:npm/${metadata.name.replace('@','%40')}@${row.version}`,purl:`pkg:npm/${metadata.name.replace('@','%40')}@${row.version}`,licenses:[{license:{id:license}}],properties:[{name:'sshos:lockIntegrity',value:row.integrity ?? ''}]});
  }
+ const pdf=lock.packages['node_modules/pdfjs-dist'];
+ await add('adobe-cmaps','Adobe CMap resources (PDF.js)','BSD-3-Clause',join(root,'node_modules/pdfjs-dist/cmaps/LICENSE'));
+ components.push({type:'data',name:'Adobe CMap resources',version:pdf.version,'bom-ref':`adobe-cmaps@pdfjs-dist-${pdf.version}`,licenses:[{license:{id:'BSD-3-Clause'}}],properties:[{name:'sshos:lockIntegrity',value:pdf.integrity},{name:'sshos:thirdPartyNotices',value:'adobe-cmaps.txt'}]});
  const electron=JSON.parse(await readFile(join(root,'node_modules/electron/package.json'),'utf8'));
  await add('electron',`Electron ${electron.version}`,'MIT',join(root,'node_modules/electron/LICENSE'));
  await add('electron-third-party',`Electron ${electron.version} bundled third-party notices`,'LicenseRef-Electron-Third-Party',join(root,'node_modules/electron/dist/LICENSES.chromium.html'));

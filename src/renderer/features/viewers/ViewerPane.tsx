@@ -1,6 +1,6 @@
 import { ErrorPanel } from "../../ErrorPanel";
 import { errorCodeOf } from "../../../shared/errors";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./preview.css";
 import { flushSync } from "react-dom";
 import type { SessionView } from "../../../shared/session-contracts";
@@ -12,15 +12,28 @@ import { scheduleViewerFrame } from "./viewer-stream-scheduler";
 import { useTextFileInsertion } from "./use-text-file-insertion";
 
 const explain = errorCodeOf;
+const resumeMessage = "다시 읽기를 요청하세요";
+function stopPending(value: ViewerDescriptor | null) {
+  if (value?.readState === "pending")
+    void window.sshOS.viewer.stopRead(value.viewerToken, value.readGeneration).catch(() => {});
+}
+function clearCanvas(element: HTMLCanvasElement | null) {
+  if (!element) return;
+  element.getContext("bitmaprenderer")?.transferFromImageBitmap(null);
+  element.width = 0;
+  element.height = 0;
+}
 export function ViewerPane({
   windowId,
   kind,
   session,
+  active,
   onName,
 }: {
   windowId: string;
   kind: "text" | "image";
   session?: SessionView;
+  active: boolean;
   onName(name: string, serverName: string): void;
 }) {
   const [descriptor, setDescriptor] = useState<ViewerDescriptor | null>(null);
@@ -83,6 +96,7 @@ export function ViewerPane({
   const canvas = useRef<HTMLCanvasElement>(null);
   const decoder = useRef<ViewerDecoder | null>(null);
   const alive = useRef(true);
+  const workspaceActive = useRef(active);
   const job = useRef(0);
   const nameCallback = useRef(onName);
   nameCallback.current = onName;
@@ -176,15 +190,12 @@ export function ViewerPane({
           readAt: frame.metadata.readAt,
         });
         setStatus("읽기 전용");
-        setDescriptor((previous) =>
-          previous
-            ? {
-                ...previous,
-                readState: "complete",
-                lastReadAt: frame.metadata.readAt,
-              }
-            : previous,
-        );
+        descriptorRef.current = {
+          ...value,
+          readState: "complete",
+          lastReadAt: frame.metadata.readAt,
+        };
+        setDescriptor(descriptorRef.current);
         complete = true;
         return;
       }
@@ -196,49 +207,58 @@ export function ViewerPane({
     } finally {
       current?.dispose();
       if (decoder.current === current) decoder.current = null;
-      if (!complete)
-        void window.sshOS.viewer
-          .stopRead(value.viewerToken, value.readGeneration)
-          .catch(() => {});
+      if (!complete && alive.current && job.current === id) stopPending(value);
     }
   };
+  useLayoutEffect(() => {
+    workspaceActive.current = active;
+    if (active) return;
+    job.current++;
+    decoder.current?.dispose();
+    decoder.current = null;
+    stopPending(descriptorRef.current);
+    if (!editing && !editBusy) {
+      clearCanvas(canvas.current);
+      setImage(null);
+      setText(null);
+      setDisplayed(null);
+      setStatus(resumeMessage);
+    }
+  }, [active]);
   useEffect(() => {
     alive.current = true;
+    let mounted = true;
+    const initialJob = job.current;
+    const wasActive = workspaceActive.current;
     const imageCanvas = canvas.current;
     void window.sshOS.viewer
       .get(windowId)
       .then((value) => {
-        if (!alive.current) return;
+        if (!mounted) {
+          stopPending(value);
+          return;
+        }
         descriptorRef.current = value;
         setDescriptor(value);
         nameCallback.current(value.name, value.serverName);
-        if (value.readState === "pending" && value.nextSequence === 0)
+        if (wasActive && workspaceActive.current && initialJob === job.current &&
+          value.readState === "pending" && value.nextSequence === 0)
           void consume(value);
         else {
-          setStatus("다시 읽기를 요청하세요");
-          if (value.readState === "pending")
-            void window.sshOS.viewer
-              .stopRead(value.viewerToken, value.readGeneration)
-              .catch(() => {});
+          setStatus(resumeMessage);
+          stopPending(value);
         }
       })
       .catch((failure) => {
-        if (alive.current) setError(explain(failure));
+        if (mounted) setError(explain(failure));
       });
     return () => {
+      mounted = false;
       alive.current = false;
       job.current++;
       decoder.current?.dispose();
-      const value = descriptorRef.current;
-      if (value)
-        void window.sshOS.viewer
-          .stopRead(value.viewerToken, value.readGeneration)
-          .catch(() => {});
-      imageCanvas?.getContext("bitmaprenderer")?.transferFromImageBitmap(null);
-      if (imageCanvas) {
-        imageCanvas.width = 0;
-        imageCanvas.height = 0;
-      }
+      stopPending(descriptorRef.current);
+      clearCanvas(imageCanvas);
     };
   }, [windowId]);
   useEffect(() => {
@@ -254,18 +274,28 @@ export function ViewerPane({
   const reread = async () => {
     const previous = descriptorRef.current;
     if (!previous || restartPending) return;
+    if (!workspaceActive.current) {
+      setText(null);
+      setDisplayed(null);
+      setStatus(resumeMessage);
+      return;
+    }
     insertion.invalidate();
     setRestartPending(true);
-    job.current++;
+    const restart = ++job.current;
     decoder.current?.dispose();
     try {
       const next = await window.sshOS.viewer.reread(previous.viewerToken);
-      if (!alive.current) return;
+      if (!alive.current) {
+        stopPending(next);
+        return;
+      }
       descriptorRef.current = next;
       setDescriptor(next);
-      void consume(next);
+      if (workspaceActive.current && restart === job.current) void consume(next);
+      else stopPending(next);
     } catch (failure) {
-      if (alive.current) {
+      if (alive.current && restart === job.current) {
         setError(explain(failure));
         setStatus("읽기 중단");
       }
@@ -362,6 +392,7 @@ export function ViewerPane({
   };
   const canInsert =
     kind === "text" &&
+    active &&
     connected &&
     !editBusy &&
     !restartPending &&

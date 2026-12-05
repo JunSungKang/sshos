@@ -6,7 +6,13 @@ import {
 } from "../../shared/viewers/editor";
 import { posix } from "node:path";
 import type { Client, Stats } from "ssh2";
-import { remotePathSchema } from "../../shared/files";
+import {
+  remotePathSchema,
+  viewedFile,
+  verifyViewedFile,
+  type ViewedFile,
+  type FileProperties,
+} from "../../shared/files";
 import {
   type ViewerReadKind,
   type ViewerFrame,
@@ -29,6 +35,7 @@ type ReadSpec = {
   path: string;
   parent: string;
   kind: ViewerReadKind;
+  expectedFile?: ViewedFile | undefined;
   range?: { offset: number; size: number; mtime: number } | undefined;
 };
 type RecordEntry = ReadSpec & {
@@ -67,6 +74,11 @@ export class ViewerReader {
     private readonly channelFactory: (
       client: Client,
     ) => ReadChannel = openReadChannel,
+    private readonly fileProperties?: (
+      serverId: string,
+      generation: number,
+      path: string,
+    ) => Promise<FileProperties>,
   ) {}
   open(spec: ReadSpec): void {
     remotePathSchema.parse(spec.path);
@@ -240,6 +252,22 @@ export class ViewerReader {
         stat.mtime < 0
       )
         throw new Error("PATH_UNSUPPORTED");
+      if (entry.expectedFile) {
+        if (!this.fileProperties) throw new Error("COMMAND_UNAVAILABLE");
+        const properties = await this.observed(
+          entry,
+          this.fileProperties(entry.serverId, entry.generation, entry.path),
+        );
+        verifyViewedFile(
+          entry.expectedFile,
+          viewedFile(entry.path, properties),
+        );
+        if (
+          stat.size !== entry.expectedFile.size ||
+          stat.mtime !== entry.expectedFile.mtime
+        )
+          throw new Error("SOURCE_CHANGED");
+      }
       if (
         entry.range &&
         (entry.range.size !== stat.size || entry.range.mtime !== stat.mtime)

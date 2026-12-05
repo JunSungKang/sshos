@@ -18,6 +18,7 @@ function fixture(
     readCount?: number;
     factoryFailure?: boolean;
     readyFailure?: boolean;
+    inode?: string;
   } = {},
 ) {
   let mtime = 1,
@@ -89,6 +90,19 @@ function fixture(
         },
       };
     },
+    async (_server, _generation, path) => ({
+      path,
+      type: "file",
+      size: data.length,
+      mtime,
+      mode: 0o644,
+      uid: 0,
+      gid: 0,
+      device: "1",
+      inode: options.inode ?? "1",
+      links: 1,
+      listedAt: new Date().toISOString(),
+    }),
   );
   const serverId = crypto.randomUUID(),
     viewerId = crypto.randomUUID();
@@ -137,6 +151,22 @@ function fixture(
 }
 afterEach(() => vi.useRealTimers());
 describe("bounded viewer read and consumer ACK", () => {
+  it("checks the command-backed inode after SFTP OPEN and refuses to read any bytes from a replacement", async () => {
+    const f = fixture(Buffer.from("x"), { inode: "2" });
+    f.service.open({
+      serverId: f.serverId,
+      generation: 1,
+      viewerId: f.viewerId,
+      readGeneration: 1,
+      path: "/home/file",
+      parent: "/home",
+      kind: "pdf",
+      expectedFile: { size: 1, mtime: 1, identity: "1:1" },
+    });
+    await expect(f.ready()).rejects.toThrow("SOURCE_CHANGED");
+    expect(f.reads).toBe(0);
+    expect(f.cancels).toBe(1);
+  });
   it("reads logs using immutable server offsets and tolerates a slow but progressing SFTP connection", async () => {
     vi.useFakeTimers();
     const data = Buffer.alloc(LOG_PAGE_BYTES + 4, 65);
