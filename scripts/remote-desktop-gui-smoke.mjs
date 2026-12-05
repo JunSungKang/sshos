@@ -286,30 +286,49 @@ try {
   await expect
     .poll(() => inspect('document.querySelector("#outside")?.naturalWidth'))
     .toBe(1);
-  const visible = () =>
-    application.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0]
-        .contentView.children.filter(
-          (v) => v.constructor.name === "WebContentsView",
-        )
-        .map((v) => ({ visible: v.getVisible(), bounds: v.getBounds() })),
-    );
-  await expect
-    .poll(async () => (await visible()).filter((v) => v.visible).length)
-    .toBe(1);
+  const host = await application.browserWindow(page);
+  const nativePresentation = () =>
+    host.evaluate((win) => ({
+      focused: win.isFocused(),
+      minimized: win.isMinimized(),
+      size: win.getContentSize(),
+      views: win.contentView.children
+        .filter((view) => view.constructor.name === "WebContentsView")
+        .map((view) => ({ visible: view.getVisible(), bounds: view.getBounds() })),
+    }));
+  const visible = async () => (await nativePresentation()).views;
+  // Playwright can click a DOM control while another native window has focus.
+  // The actual guest is deliberately hidden whenever this host loses focus.
+  const foreground = async () => {
+    if (process.platform === "darwin")
+      await application.evaluate(({ app }) => app.focus({ steal: true }));
+    await host.evaluate((win) => win.focus());
+    await expect.poll(nativePresentation).toMatchObject({ focused: true, minimized: false });
+  };
+  const expectGuest = (focused, shown) =>
+    expect.poll(nativePresentation).toMatchObject({
+      focused,
+      minimized: false,
+      views: [{ visible: shown }],
+    });
+  await foreground();
+  await expectGuest(true, true);
   const bounds = (await visible()).find((v) => v.visible).bounds;
   assert.ok(bounds.x >= 184 && bounds.y >= 48 && bounds.width > 200);
   await page.screenshot({
     path: join(localPath("evidence"), "remote-desktop-web.png"),
   });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect
-    .poll(async () => (await visible()).some((v) => v.visible))
-    .toBe(false);
+  await foreground();
+  await expectGuest(true, false);
   await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
-  await expect
-    .poll(async () => (await visible()).some((v) => v.visible))
-    .toBe(true);
+  await expect(page.locator(".navigation-window:visible")).toHaveCount(0);
+  await foreground();
+  await expectGuest(true, true);
+  await host.evaluate((win) => win.blur());
+  await expectGuest(false, false);
+  await foreground();
+  await expectGuest(true, true);
   await page.mouse.click(bounds.x + 20, bounds.y + 20);
   await page.waitForTimeout(150);
   assert.equal(
@@ -409,7 +428,7 @@ try {
       "no preload/require/SSH authority",
       "external network blocked",
       "explicit root expansion",
-      "native preview bounds and Settings overlay visibility",
+      "native preview bounds, Settings overlay visibility and blur/focus restoration",
       "closing preview disposes its webContents",
     ],
     limitation:
