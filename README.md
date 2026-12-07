@@ -18,7 +18,7 @@ Testing on the target operating systems is still in progress. Current Windows de
 
 ### Run from source
 
-Install Git and **Node.js 24.23.0** (including npm), then run:
+Install Git and **Node.js 24.23.0** (including npm). Run these commands from the directory where you want to keep the project.
 
 ```sh
 git clone https://github.com/JunSungKang/sshos.git
@@ -33,9 +33,10 @@ npm start
 The interface currently uses Korean labels.
 
 1. Open **Connect** in the left sidebar and choose **서버 추가** (Add server).
-2. Enter a display name, host, SSH port (usually `22`) and username. Choose password or private-key authentication, then select **서버 등록** (Save server).
-3. Select **연결** (Connect) on the server card. On first connection, compare the displayed SHA-256 host fingerprint with one you obtained from the server administrator through a trusted channel. If they match, choose **지문을 확인하고 연결** (Confirm fingerprint and connect).
-4. **Desktop** opens at the remote account's home directory (`~/`). Double-click a folder to enter it. Use the terminal icon at the bottom right to switch to **Console**.
+2. Enter a display name, host, SSH port (usually `22`) and username. Choose **비밀번호** (Password) or **SSH 개인키** (SSH private key). For a key, use **개인키 선택** (Choose private key) to select the file on your computer. Select **서버 등록** (Save server).
+3. Select **연결** (Connect) on the server card. In the dialog, enter the account password or the key's passphrase. Leave the field empty for an unencrypted key. Select **연결** again.
+4. On first connection, compare the displayed SHA-256 host fingerprint with one you obtained from the server administrator through a trusted channel. If they match, choose **지문을 확인하고 연결** (Confirm fingerprint and connect).
+5. **Desktop** opens at the remote account's home directory (`~/`). Double-click a folder to enter it. Use the terminal icon at the bottom right to switch to **Console**.
 
 ## Working with remote files
 
