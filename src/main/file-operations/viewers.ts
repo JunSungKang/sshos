@@ -191,6 +191,7 @@ export class ViewerController {
       !row.windowId
     )
       throw new Error("TOKEN_EXPIRED");
+    if (!row.openedFile) throw new Error("TEXT_IDENTITY_UNAVAILABLE");
     this.desktop.requireWindow(row.windowId, "text");
     return row;
   }
@@ -393,6 +394,18 @@ export class ViewerController {
         };
       }
       if (frame.status === "end") {
+        // A read can finish on SFTP alone. Only a worker-confirmed inode grants text editing.
+        if (resource.kind === "text" && resource.openedFile) {
+          if (frame.metadata.textIdentity === undefined) {
+            delete resource.openedFile;
+          } else {
+            verifyViewedFile(resource.openedFile, {
+              size: frame.metadata.size,
+              mtime: frame.metadata.mtime,
+              identity: frame.metadata.textIdentity,
+            });
+          }
+        }
         resource.readState = "complete";
         resource.lastReadAt = frame.metadata.readAt;
       }
@@ -430,7 +443,10 @@ export class ViewerController {
         row.readState !== "complete"
       )
         throw new Error("TOKEN_EXPIRED");
-      if (input.active) this.connections.sessionCapability(row.sessionToken);
+      if (input.active) {
+        this.connections.sessionCapability(row.sessionToken);
+        if (!row.openedFile) throw new Error("TEXT_IDENTITY_UNAVAILABLE");
+      }
       row.editing = input.active;
       return;
     }

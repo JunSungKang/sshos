@@ -14,23 +14,10 @@ const PROGRAM =
   String.raw`
 import ctypes, errno, os, stat, sys
 op, source, dest, identity, expected_size, expected_mtime, expected_mode = sys.argv[1:]
-DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 changed = False
 count = 0
 seen = set()
 created_dirs = set()
-def directory(path):
-    fd = os.open("/", DIR)
-    try:
-        for name in path.split("/"):
-            if not name: continue
-            child = os.open(name, DIR, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        return fd
-    except BaseException:
-        os.close(fd)
-        raise
 def key(s): return (s.st_dev,s.st_ino)
 def version(s): return (key(s),s.st_mode,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
 def verify_name(fd,name,parent):
@@ -43,13 +30,21 @@ def finish_copy(fd, source):
     mode = source.st_mode & 0o777
     if (target.st_uid, target.st_gid) != (source.st_uid, source.st_gid):
         mode &= 0o700
+    if stat.S_ISDIR(source.st_mode):
+        mode |= source.st_mode & stat.S_ISVTX
     os.fchmod(fd, mode)
+    if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
+        raise ValueError("ACCESS_POLICY_UNSUPPORTED")
 def copy_at(sf, sn, df, dn, before):
     global changed, count
     count += 1
     if count > 100000: raise ValueError("FILE_LIMIT")
     if before.st_dev != top.st_dev: raise ValueError("PATH_UNSUPPORTED")
     is_dir = stat.S_ISDIR(before.st_mode)
+    # Setgid directories define future group inheritance. Creating one with a
+    # different group or losing its bit would change access to future files.
+    if is_dir and before.st_mode & (stat.S_ISGID | stat.S_ISUID):
+        raise ValueError("ACCESS_POLICY_UNSUPPORTED")
     if not is_dir and not stat.S_ISREG(before.st_mode): raise ValueError("PATH_UNSUPPORTED")
     flags = DIR if is_dir else os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
     fd = os.open(sn,flags,dir_fd=sf)

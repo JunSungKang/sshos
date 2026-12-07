@@ -238,6 +238,7 @@ function fixture(
       queue,
     ),
     baseline = {
+      identity: "1:3",
       path,
       parent: "/home",
       sha256: createHash("sha256").update(original.bytes).digest("hex"),
@@ -725,4 +726,12 @@ it("requires the original preview inode even when a replacement has matching con
   await expect(prepare("1:9")).rejects.toThrow("SOURCE_CHANGED");
   expect(f.files.has(f.tempPath)).toBe(false);
   await expect(prepare("1:3")).resolves.toHaveProperty("stat");
+});
+
+it("denies a save preparation without an original identity even if the content and metadata match", async () => {
+  const f = fixture();
+  const { identity: _original, ...missing } = f.baseline;
+  expect(textBaselineSchema.safeParse(missing).success).toBe(false);
+  await expect(f.service.prepare(f.serverId, 1, f.taskId, missing as typeof f.baseline, f.tempPath)).rejects.toThrow("TEXT_IDENTITY_UNAVAILABLE");
+  expect(f.files.has(f.tempPath)).toBe(false);
 });

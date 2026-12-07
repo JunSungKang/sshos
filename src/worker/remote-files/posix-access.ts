@@ -6,6 +6,22 @@ import { runCommand, type CommandAccess } from "./metadata/command-runner";
 // be an ACL mask; the absence of an ACL must be proven on a known filesystem.
 export const POSIX_ACCESS_CHECK = String.raw`
 import errno, os, stat, subprocess, sys
+DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+TRAVERSE = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY | os.O_NOFOLLOW
+def directory(path):
+    # Parent capabilities need search permission. Actual directory objects
+    # that must be enumerated or modified are opened separately.
+    fd = os.open("/", TRAVERSE)
+    try:
+        for part in path.split("/"):
+            if part:
+                child = os.open(part, TRAVERSE, dir_fd=fd)
+                os.close(fd)
+                fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
 verified_devices = set()
 def simple_acl(fd, directory=False):
     if sys.platform != "linux" or not hasattr(os, "getxattr"):
@@ -22,9 +38,12 @@ def simple_acl(fd, directory=False):
         verified_devices.add(device)
     names = ["system.posix_acl_access"]
     if directory: names.append("system.posix_acl_default")
+    # fgetxattr rejects O_PATH descriptors. The kernel's proc magic link
+    # follows the held directory itself, even if its pathname has changed.
+    subject = "/proc/self/fd/" + str(fd) if directory else fd
     for name in names:
         try:
-            os.getxattr(fd, name)
+            os.getxattr(subject, name)
         except OSError as e:
             if e.errno == errno.ENODATA: continue
         raise ValueError("ACCESS_POLICY_UNSUPPORTED")
@@ -34,19 +53,13 @@ const TEXT_ACCESS =
   POSIX_ACCESS_CHECK +
   String.raw`
 op, path, expected, staged, expected_stage, attributes = sys.argv[1:]
-DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 def identity(st):
     return "%d:%d" % (st.st_dev, st.st_ino)
 def stamp(parent, entry):
     return identity(os.fstat(parent)) + ":" + identity(os.fstat(entry))
 def inspect():
-    parent = os.open("/", DIR)
-    for part in os.path.dirname(path).split("/"):
-        if part:
-            child = os.open(part, DIR, dir_fd=parent)
-            os.close(parent)
-            parent = child
+    parent = directory(os.path.dirname(path))
     simple_acl(parent, True)
     source = os.open(os.path.basename(path), FILE, dir_fd=parent)
     props = os.fstat(source)

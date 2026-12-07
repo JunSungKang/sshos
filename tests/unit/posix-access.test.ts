@@ -1,11 +1,13 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmod,
   lstat,
   mkdir,
   mkdtemp,
   readFile,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
@@ -78,11 +80,21 @@ policy=req["policy"]
 sys.platform="linux"
 subprocess.run=lambda *a, **kw: types.SimpleNamespace(stdout=b"ef53" if policy!="unknown-filesystem" else b"unknown")
 def acl(fd,name):
+    if isinstance(fd,str) and fd.startswith("/proc/self/fd/"): fd=int(fd.rsplit("/",1)[-1])
     if name=="system.posix_acl_default" and policy=="default-acl": return b"acl"
     if name=="system.posix_acl_access" and os.path.samestat(os.fstat(fd),os.stat(req["source"])) and policy=="access-acl": return b"acl"
     if policy=="unreadable": raise OSError(errno.EACCES,"denied")
     raise OSError(errno.ENODATA,"absent")
 os.getxattr=acl
+if policy=="search-only":
+    actual_open=os.open
+    native_path=getattr(os,"O_PATH",0)
+    os.O_PATH=native_path or (1<<29)
+    def guarded_open(path,flags,*args,**kwargs):
+        if path in ("search-only", "write-search") and not (flags & os.O_PATH and flags & os.O_NOFOLLOW):
+            raise PermissionError(errno.EACCES,"directory listing denied")
+        return actual_open(path,flags if native_path else flags & ~os.O_PATH,*args,**kwargs)
+    os.open=guarded_open
 if policy=="cross-device":
     scan=os.scandir
     class Scan:
@@ -163,6 +175,80 @@ describe.skipIf(process.platform === "win32")("embedded ACL checks", () => {
     expect(check(permissions)).toBe(tempId);
     expect((await lstat(tempPath)).mode & 0o777).toBe(0o640);
     expect(check({ ...stage, action: "publish", tempId })).toBe(tempId);
+  });
+  it("checks a named file beneath search-only ancestors and a write/search-only parent", async () => {
+    const root = await folder();
+    const ancestor = join(root, "search-only");
+    const parent = join(ancestor, "write-search");
+    await mkdir(parent, { recursive: true });
+    const path = join(parent, "doc");
+    const tempPath = join(parent, "stage");
+    await writeFile(path, "hello", { mode: 0o640 });
+    await writeFile(tempPath, "", { mode: 0o600 });
+    const check = (input: TextAccessCheck) =>
+      run(textAccessCommand(input), path, "search-only");
+    const sourceId = check({ action: "source", path });
+    expect(sourceId).toMatch(/^\d+:\d+:\d+:\d+$/);
+    const stage = { action: "stage" as const, path, sourceId, tempPath };
+    const tempId = check(stage);
+    const stat = await lstat(path);
+    expect(
+      check({
+        ...stage,
+        action: "permissions",
+        tempId,
+        permissions: { uid: stat.uid, gid: stat.gid, mode: stat.mode & 0o777 },
+      }),
+    ).toBe(tempId);
+    expect(check({ ...stage, action: "publish", tempId })).toBe(tempId);
+    await symlink(ancestor, join(root, "link"));
+    expect(
+      check({
+        action: "source",
+        path: join(root, "link", "write-search", "doc"),
+      }),
+    ).toBe("ACCESS_POLICY_UNSUPPORTED");
+  });
+  it("verifies sticky bits throughout a directory copy and refuses unpreserved group-inheritance semantics", async () => {
+    const root = await folder(),
+      source = join(root, "source"),
+      nested = join(source, "nested");
+    await mkdir(nested, { recursive: true });
+    await chmod(source, 0o1777);
+    await chmod(nested, 0o1770);
+    const copy = async (name: string) => {
+      const s = await lstat(source, { bigint: true });
+      const spec = {
+        operation: "copy" as const,
+        type: "directory" as const,
+        source,
+        parent: root,
+        destination: join(root, name),
+      };
+      return run(
+        clipboardCommand(spec, {
+          type: "directory",
+          identity: s.dev + ":" + s.ino,
+          size: Number(s.size),
+          mtime: Number(s.mtimeNs / 1000000000n),
+          mode: Number(s.mode & 0o7777n),
+        }),
+        source,
+      );
+    };
+    expect(await copy("out")).toBe("OK");
+    expect((await lstat(join(root, "out"))).mode & 0o7777).toBe(0o1777);
+    expect((await lstat(join(root, "out", "nested"))).mode & 0o7777).toBe(
+      0o1770,
+    );
+    await chmod(nested, 0o2770);
+    expect(await copy("partial")).toBe("PARTIAL");
+    expect(
+      await lstat(join(root, "partial", "nested")).catch(() => null),
+    ).toBeNull();
+    await chmod(source, 0o2770);
+    expect(await copy("refused")).toBe("ACCESS_POLICY_UNSUPPORTED");
+    expect(await lstat(join(root, "refused")).catch(() => null)).toBeNull();
   });
   it("copies ordinary bytes and refuses ACL-bearing or cross-filesystem objects", async () => {
     const root = await folder(),

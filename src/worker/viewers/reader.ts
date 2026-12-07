@@ -252,21 +252,44 @@ export class ViewerReader {
         stat.mtime < 0
       )
         throw new Error("PATH_UNSUPPORTED");
+      let textIdentity: string | undefined;
       if (entry.expectedFile) {
-        if (!this.fileProperties) throw new Error("COMMAND_UNAVAILABLE");
-        const properties = await this.observed(
-          entry,
-          this.fileProperties(entry.serverId, entry.generation, entry.path),
-        );
-        verifyViewedFile(
-          entry.expectedFile,
-          viewedFile(entry.path, properties),
-        );
         if (
           stat.size !== entry.expectedFile.size ||
           stat.mtime !== entry.expectedFile.mtime
         )
           throw new Error("SOURCE_CHANGED");
+        let properties: FileProperties | undefined;
+        try {
+          if (!this.fileProperties) throw new Error("COMMAND_UNAVAILABLE");
+          properties = await this.observed(
+            entry,
+            this.fileProperties(entry.serverId, entry.generation, entry.path),
+          );
+        } catch (error) {
+          this.check(entry);
+          // Permit a read-only text preview when the metadata command is unavailable.
+          // Observed mismatches, cancellation and transport failures still stop the read.
+          if (
+            entry.kind !== "text" ||
+            ![
+              "COMMAND_UNAVAILABLE",
+              "COMMAND_FAILED",
+              "COMMAND_OUTPUT_INVALID",
+              "PERMISSION_DENIED",
+              "REQUEST_BUSY",
+              "IO_TIMEOUT",
+            ].includes(fixedError(error))
+          )
+            throw error;
+        }
+        if (properties) {
+          verifyViewedFile(
+            entry.expectedFile,
+            viewedFile(entry.path, properties),
+          );
+          if (entry.kind === "text") textIdentity = entry.expectedFile.identity;
+        }
       }
       if (
         entry.range &&
@@ -284,6 +307,7 @@ export class ViewerReader {
         size: stat.size,
         mtime: stat.mtime,
         readAt: null,
+        ...(textIdentity ? { textIdentity } : {}),
       };
       entry.state = "reading";
     } catch (error) {
@@ -488,11 +512,13 @@ export class ViewerReader {
       !entry.stat
     )
       throw new Error("TOKEN_EXPIRED");
+    if (!entry.metadata?.textIdentity)
+      throw new Error("TEXT_IDENTITY_UNAVAILABLE");
     return textBaselineSchema.parse({
       path: entry.path,
       parent: entry.parent,
       sha256: entry.sha256,
-      ...(entry.expectedFile ? { identity: entry.expectedFile.identity } : {}),
+      identity: entry.metadata.textIdentity,
       size: entry.stat.size,
       mtime: entry.stat.mtime,
       mode: entry.stat.mode,

@@ -19,6 +19,7 @@ function fixture(
     factoryFailure?: boolean;
     readyFailure?: boolean;
     inode?: string;
+    propertiesError?: string;
   } = {},
 ) {
   let mtime = 1,
@@ -90,7 +91,9 @@ function fixture(
         },
       };
     },
-    async (_server, _generation, path) => ({
+    async (_server, _generation, path) => {
+      if (options.propertiesError) throw new Error(options.propertiesError);
+      return {
       path,
       type: "file",
       size: data.length,
@@ -102,7 +105,8 @@ function fixture(
       inode: options.inode ?? "1",
       links: 1,
       listedAt: new Date().toISOString(),
-    }),
+      };
+    },
   );
   const serverId = crypto.randomUUID(),
     viewerId = crypto.randomUUID();
@@ -222,7 +226,10 @@ describe("bounded viewer read and consumer ACK", () => {
   it("exposes an edit baseline only after a complete identity-bound text read", async () => {
     const bytes = Buffer.from("baseline\n"),
       f = fixture(bytes);
-    f.open();
+    f.service.open({ serverId: f.serverId, generation: 1, viewerId: f.viewerId,
+      readGeneration: 1, path: "/home/file", parent: "/home", kind: "text",
+      expectedFile: { size: bytes.length, mtime: 1, identity: "1:1" },
+    });
     expect(() => f.service.baseline(f.serverId, 1, f.viewerId, 1)).toThrow(
       "TOKEN_EXPIRED",
     );
@@ -230,6 +237,7 @@ describe("bounded viewer read and consumer ACK", () => {
     await f.next(1);
     expect(f.service.baseline(f.serverId, 1, f.viewerId, 1)).toMatchObject({
       path: "/home/file",
+      identity: "1:1",
       size: bytes.length,
       sha256: createHash("sha256").update(bytes).digest("hex"),
       uid: 0,
@@ -491,4 +499,18 @@ it("exposes prepared metadata without reading web content and limits growth veri
     "SOURCE_CHANGED",
   );
   g.cancel();
+});
+
+it.each(["initial", "after-open"])("keeps the read-only bytes without granting an edit baseline when %s identity is unavailable", async (phase) => {
+  const f = fixture(Buffer.from("A"), { propertiesError: "COMMAND_UNAVAILABLE" });
+  f.service.open({
+    serverId: f.serverId, generation: 1, viewerId: f.viewerId, readGeneration: 1,
+    path: "/home/file", parent: "/home", kind: "text",
+    ...(phase === "after-open" ? { expectedFile: { size: 1, mtime: 1, identity: "1:1" } } : {}),
+  });
+  const frame = await f.ready();
+  expect(frame.status === "chunk" && Buffer.from(frame.bytes).toString()).toBe("A");
+  expect(await f.next(1)).toMatchObject({ status: "end" });
+  expect(() => f.service.baseline(f.serverId, 1, f.viewerId, 1)).toThrow("TEXT_IDENTITY_UNAVAILABLE");
+  f.cancel();
 });

@@ -6,7 +6,7 @@ export const textBaselineSchema = z
   .object({
     path: remotePathSchema,
     parent: remotePathSchema,
-    identity: viewedFileSchema.shape.identity.optional(),
+    identity: viewedFileSchema.shape.identity,
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
     size: z.int().min(0).max(TEXT_LIMIT),
     mtime: z.int().nonnegative(),

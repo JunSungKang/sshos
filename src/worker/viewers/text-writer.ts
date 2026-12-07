@@ -8,6 +8,7 @@ import {
 } from "../../shared/mutations";
 import {
   encodeEditedText,
+  textBaselineSchema,
   type TextBaseline,
 } from "../../shared/viewers/editor";
 import {
@@ -139,6 +140,8 @@ export class TextWriter {
     baseline: TextBaseline,
     tempPath: string,
   ) {
+    if (!textBaselineSchema.shape.identity.safeParse(baseline.identity).success)
+      throw new Error("TEXT_IDENTITY_UNAVAILABLE");
     if (
       this.tasks.has(taskId) ||
       this.preparations.has(taskId) ||
@@ -173,7 +176,7 @@ export class TextWriter {
           action: "source",
           path: baseline.path,
         });
-        if (baseline.identity && !sourceId.endsWith(":" + baseline.identity))
+        if (!sourceId.endsWith(":" + baseline.identity))
           throw new Error("SOURCE_CHANGED");
         if (preparation.cancelled) throw new Error("REQUEST_CANCELLED");
         const format = decodeText(original.bytes);
