@@ -117,6 +117,20 @@ describe("web image preview dimensions before decode", () => {
       "VIEW_LIMIT",
     );
   });
+  it("skips complete comments in order and rejects an unfinished SVG comment", () => {
+    expect(inspectMediaPreview(svg("<!-- a --><!-- b --><svg width='5'><!-- c --><path/></svg>")).width).toBe(5);
+    expect(() => inspectMediaPreview(svg("<svg><!-- unfinished"))).toThrow("VIEW_FORMAT_UNSUPPORTED");
+  });
+  it("bounds the AVIF compatibility table and checks both major and compatible brands", () => {
+    const fixture = (brands: Buffer) => Buffer.concat([box("ftyp", brands), ispe()]);
+    expect(inspectMediaPreview(fixture(Buffer.from("mif1\0\0\0\0avif"))).width).toBe(6);
+    for (const brands of ["mif1\0\0\0\0mif1", "avif\0\0\0\0avis", "avif\0\0\0\0x"]) {
+      expect(() => inspectMediaPreview(fixture(Buffer.from(brands)))).toThrow("VIEW_FORMAT_UNSUPPORTED");
+    }
+    const overflow = Buffer.alloc(8 + 10000 * 4);
+    overflow.write("avif");
+    expect(() => inspectMediaPreview(fixture(overflow))).toThrow("VIEW_LIMIT");
+  });
   it("checks GIF count, extensions, bounds, malformed blocks and missing terminator", () => {
     const ext = Buffer.concat([
       gif.subarray(0, 19),

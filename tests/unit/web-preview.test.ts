@@ -129,6 +129,7 @@ function fixture() {
     contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
     getContentSize: () => [1400, 900],
     isVisible: () => true,
+    isFocused: () => true,
     isMinimized: () => false,
   };
   const service = new WebPreviewController(
@@ -364,6 +365,37 @@ describe("isolated remote web resource resolution", () => {
     );
     f.service.closeWindow(win.windowId);
     await expect(f.service.handle("web:get", win.windowId)).rejects.toThrow();
+  });
+  it("uses current native focus and bounds for late layout updates and reactivation", async () => {
+    const f = fixture();
+    const a = await f.open();
+    const b = await f.open();
+    const layout = { visible: true, x: 30, y: 40, width: 600, height: 200 };
+    const present = (id: string, visible = true) =>
+      f.service.handle("web:present", { ...layout, id, visible });
+    await present(a.windowId);
+    f.host.isFocused = () => false;
+    f.service.hideAll();
+    await present(b.windowId);
+    expect(state.views.map(v => v.visible)).toEqual([false, false]);
+
+    f.host.isFocused = () => true;
+    f.host.getContentSize = () => [500, 180];
+    f.service.restore();
+    expect(state.views.map(v => v.visible)).toEqual([false, false]);
+
+    f.host.getContentSize = () => [1200, 800];
+    f.service.restore();
+    await present(a.windowId, false);
+    expect(state.views.map(v => v.visible)).toEqual([false, true]);
+    f.host.isVisible = () => false;
+    f.service.restore();
+    expect(state.views[1].visible).toBe(false);
+    await present(b.windowId, false);
+    f.host.isVisible = () => true;
+    f.service.restore();
+    expect(state.views[1].visible).toBe(false);
+    f.service.destroy();
   });
   it("rejects unsupported targets, missing resources, wrong operations, old epochs and view-limit overflow", async () => {
     const f = fixture();

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { open, rename, unlink, realpath } from "node:fs/promises";
+import { open, rename, unlink, realpath, lstat } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -8,7 +8,7 @@ import {
   isAbsolute,
   sep,
 } from "node:path";
-import { constants } from "node:fs";
+import { readBoundedRegularFile } from "../../platform/local-files/regular-file";
 import { z } from "zod";
 
 function compareCodePoints(a: string, b: string): number {
@@ -94,40 +94,21 @@ export class AtomicJSONStore<T> {
     const rel = relative(parent, actual);
     if (!rel || isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`))
       throw new Error("STORAGE_INVALID");
-    const fd = await open(
-      path,
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-    );
-    try {
-      const stat = await fd.stat();
-      if (!stat.isFile() || stat.size > this.limit || stat.size === 0)
-        throw new Error("STORAGE_INVALID");
-      const buffer = Buffer.alloc(this.limit + 1);
-      let size = 0;
-      while (size < buffer.length) {
-        const r = await fd.read(buffer, size, buffer.length - size, size);
-        if (!r.bytesRead) break;
-        size += r.bytesRead;
-      }
-      if (size > this.limit) throw new Error("STORAGE_INVALID");
-      const raw = Buffer.from(buffer.subarray(0, size));
-      const decoded: unknown = JSON.parse(raw.toString("utf8"));
-      if (
-        typeof decoded === "object" &&
-        decoded !== null &&
-        "schemaVersion" in decoded &&
-        typeof decoded.schemaVersion === "number" &&
-        decoded.schemaVersion > 1
-      )
-        throw new Error("STORAGE_FUTURE_SCHEMA");
-      const envelope = envelopeSchema.parse(decoded);
-      const payload = this.schema.parse(envelope.payload);
-      if (hash(envelope.payload) !== envelope.payloadSha256)
-        throw new Error("STORAGE_INVALID");
-      return { payload, revision: envelope.revision, raw };
-    } finally {
-      await fd.close();
-    }
+    const raw = await readBoundedRegularFile(path, this.limit);
+    const decoded: unknown = JSON.parse(raw.toString("utf8"));
+    if (
+      typeof decoded === "object" &&
+      decoded !== null &&
+      "schemaVersion" in decoded &&
+      typeof decoded.schemaVersion === "number" &&
+      decoded.schemaVersion > 1
+    )
+      throw new Error("STORAGE_FUTURE_SCHEMA");
+    const envelope = envelopeSchema.parse(decoded);
+    const payload = this.schema.parse(envelope.payload);
+    if (hash(envelope.payload) !== envelope.payloadSha256)
+      throw new Error("STORAGE_INVALID");
+    return { payload, revision: envelope.revision, raw };
   }
   async load(): Promise<{ value: T; recovered: boolean }> {
     try {
@@ -163,8 +144,7 @@ export class AtomicJSONStore<T> {
       throw new Error("STORAGE_FAILED");
     for (const path of [this.path, this.backup]) {
       try {
-        const fd = await open(path, "r");
-        await fd.close();
+        await lstat(path);
         throw new Error("STORAGE_EXISTS");
       } catch (error) {
         if (code(error) !== "ENOENT") throw error;

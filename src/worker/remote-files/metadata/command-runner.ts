@@ -27,7 +27,8 @@ export function runCommand(
       truncated = false,
       stderr = false;
     let channelFailure: Error | undefined;
-    const parts: Buffer[] = [];
+    // Retain one bounded allocation regardless of how SSH splits the data.
+    let output = Buffer.alloc(0);
     const finish = (error?: Error) => {
       if (settled) return;
       settled = true;
@@ -37,7 +38,7 @@ export function runCommand(
         try {
           access.check();
           resolve({
-            bytes: Buffer.concat(parts, size),
+            bytes: output.subarray(0, size),
             code,
             truncated,
             stderr,
@@ -66,18 +67,20 @@ export function runCommand(
         channel = stream;
         stream.on("data", (part: Buffer) => {
           if (settled || truncated) return;
-          const left = limit - size;
-          if (part.length > left) {
-            if (left) {
-              parts.push(part.subarray(0, left));
-              size += left;
-            }
+          const length = Math.min(part.length, limit - size);
+          const needed = size + length;
+          if (needed > output.length) {
+            const capacity = Math.min(limit, Math.max(4096, output.length * 2, needed));
+            const next = Buffer.alloc(capacity);
+            output.copy(next, 0, 0, size);
+            output = next;
+          }
+          part.copy(output, size, 0, length);
+          size = needed;
+          if (length < part.length) {
             truncated = true;
             stream.close();
-            return;
           }
-          parts.push(Buffer.from(part));
-          size += part.length;
         });
         stream.stderr.on("data", () => {
           stderr = true;

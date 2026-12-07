@@ -61,6 +61,10 @@ export function WebPreviewPane({
     const schedule = () => {
       if (!pending && !stopped) pending = setTimeout(update, 50);
     };
+    const republish = () => {
+      last = "";
+      schedule();
+    };
     const resized = new ResizeObserver(schedule);
     if (area.current) resized.observe(area.current);
     const mutations = new MutationObserver(schedule);
@@ -71,6 +75,8 @@ export function WebPreviewPane({
       childList: true,
     });
     window.addEventListener("resize", schedule);
+    window.addEventListener("focus", republish);
+    document.addEventListener("visibilitychange", republish);
     schedule();
     return () => {
       stopped = true;
@@ -78,6 +84,8 @@ export function WebPreviewPane({
       resized.disconnect();
       mutations.disconnect();
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("focus", republish);
+      document.removeEventListener("visibilitychange", republish);
       void window.sshOS.web
         .present({
           id: windowId,

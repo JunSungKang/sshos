@@ -39,6 +39,7 @@ const actions: Partial<Record<ErrorCode, readonly string[]>> = {
   REMOTE_QUOTA_EXCEEDED: ["도착 서버 계정의 할당량을 확인하세요."],
   REMOTE_WRITE_FAILED: ["도착 폴더의 권한과 저장 공간을 확인하세요."],
   HARDLINK_UNSUPPORTED: ["다른 위치를 선택하세요."],
+  TEXT_IDENTITY_UNAVAILABLE: ["편집하려면 ‘다시 읽기’를 누른 뒤 ‘편집’을 선택하세요."],
   SOURCE_CHANGED: ["원본을 다시 선택하세요."],
   VERIFY_READ_DENIED: ["작업 상세에서 결과와 임시 경로를 확인하세요."],
   VERIFY_MISMATCH: ["작업 결과를 확인하세요."],

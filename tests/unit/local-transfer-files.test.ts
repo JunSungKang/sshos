@@ -96,8 +96,18 @@ describe("canonical local transfer authority", () => {
       );
       await expect(inspectLocalFile(path)).rejects.toThrow("PATH_UNSUPPORTED");
     }
-    for (const name of ["..", ".", "a/b", "LPT1.txt", "file."])
+    for (const name of ["..", ".", "a/b", "LPT1.txt", "file.", "COM¹.txt", "lpt²", "COM³.log", "CON .txt", "CONIN$", "CONOUT$.txt"])
       expect(localDownloadName(name, "win32")).toBe(false);
+    for (const name of ["com10.txt", "comé.txt", "LPT¹report", "office notes.txt"])
+      expect(localDownloadName(name, "win32")).toBe(true);
+    expect(localDownloadName("COM¹.txt", "darwin")).toBe(true);
+  });
+  it("requires the directory picker selection to be a real directory", async () => {
+    const f = await fixture();
+    const selected = join(f.directory.path, "ordinary.txt");
+    await writeFile(selected, "notes");
+    await expect(inspectLocalDirectory(selected)).rejects.toThrow("PATH_UNSUPPORTED");
+    expect((await inspectLocalFile(selected)).stat.size).toBe(5);
   });
   it("rejects changed parent, outside source/destination and noncanonical temporary filenames", async () => {
     const f = await fixture();

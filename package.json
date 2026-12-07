@@ -3,7 +3,7 @@
   "productName": "sshOS",
   "version": "0.1.0",
   "private": true,
-  "description": "sshOS(시오스): client-only SSH desktop workspace",
+  "description": "sshOS(\uc2dc\uc624\uc2a4): client-only SSH desktop workspace",
   "license": "AGPL-3.0-only",
   "author": "JunSungKang",
   "main": "dist/main/index.js",
@@ -46,7 +46,7 @@
     "@types/react-dom": "19.3.0",
     "@types/ssh2": "1.15.6",
     "@vitest/coverage-v8": "5.1.0",
-    "electron": "45.3.4",
+    "electron": "45.6.1",
     "electron-builder": "26.18.0",
     "pdfjs-dist": "6.5.438",
     "typescript": "7.0.2",
@@ -55,7 +55,11 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "overrides": {
-    "minimatch@^9.0.3": "11.0.9",
-    "minimatch@^10.2.5": "11.0.9"
+    "minimatch@^9.0.3": "11.0.10",
+    "minimatch@^10.2.5": "11.0.10",
+    "tar@^7.5.7": "8.1.4",
+    "tar@^7.5.4": "8.1.4",
+    "cross-spawn@^7.0.1": "7.1.2",
+    "cross-spawn@^7.0.6": "7.1.2"
   }
 }

@@ -55,12 +55,19 @@ function gif(bytes: Uint8Array, v: DataView) {
 }
 function svg(bytes: Uint8Array) {
   if (bytes.length > 2 * 1024 * 1024) throw new Error("VIEW_LIMIT");
-  const xml = new TextDecoder("utf-8", { fatal: true })
-    .decode(bytes)
-    .trim()
-    .replace(/^<\?xml\s+[^?]*\?>\s*/iu, "")
-    .replace(/<!--[\s\S]*?-->/gu, "")
-    .trim();
+  const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
+  const declaration = /^<\?xml\s+[^?]*\?>/iu.exec(source);
+  let from = declaration?.[0].length ?? 0;
+  const segments: string[] = [];
+  for (let start = source.indexOf("<!--", from); start >= 0; start = source.indexOf("<!--", from)) {
+    const end = source.indexOf("--", start + 4);
+    if (end < 0 || source[end + 2] !== ">") invalid();
+    if (segments.length === 100000) throw new Error("VIEW_LIMIT");
+    segments.push(source.slice(from, start));
+    from = end + 3;
+  }
+  segments.push(source.slice(from));
+  const xml = segments.join("").trim();
   const root = /^<svg(?=[\s/>])([^>]*)>/u.exec(xml);
   // Only static geometry/paint/text. Reject active elements, external references, stylesheets and DTDs.
   if (
@@ -94,7 +101,7 @@ function svg(bytes: Uint8Array) {
   };
   const box = (attr("viewBox") ?? "")
     .trim()
-    .split(/[\s,]+/u)
+    .split(/[\s,]+/u, 5)
     .map(Number);
   const w =
       size(attr("width")) || (box.length === 4 ? Math.ceil(box[2]!) : 300),
@@ -133,10 +140,21 @@ function avif(bytes: Uint8Array, v: DataView) {
     }
   }
   const length = v.getUint32(0);
-  if (length < 16 || length > bytes.length) invalid();
-  const brands = [type(8)];
-  for (let i = 16; i + 4 <= length; i += 4) brands.push(type(i));
-  if (!brands.includes("avif") || brands.includes("avis")) invalid();
+  if (length < 16 || length > bytes.length || length % 4 !== 0) invalid();
+  // ftyp contains a major brand, minor version and zero or more compatible brands.
+  const brandCount = 1 + (length - 16) / 4;
+  if (brandCount > 10000) throw new Error("VIEW_LIMIT");
+  const staticBrand = 0x61766966; // avif
+  const sequenceBrand = 0x61766973; // avis
+  const major = v.getUint32(8);
+  if (major === sequenceBrand) invalid();
+  let compatible = major === staticBrand;
+  for (let at = 16; at < length; at += 4) {
+    const brand = v.getUint32(at);
+    if (brand === sequenceBrand) invalid();
+    compatible ||= brand === staticBrand;
+  }
+  if (!compatible) invalid();
   boxes(0, bytes.length, 0);
   if (!width || !height) invalid();
   return { width, height };

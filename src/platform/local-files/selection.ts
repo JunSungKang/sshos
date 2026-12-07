@@ -1,6 +1,7 @@
-import { constants, type BigIntStats } from "node:fs";
-import { open, lstat, realpath, type FileHandle } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
+import { lstat, realpath, type FileHandle } from "node:fs/promises";
 import { isAbsolute, dirname, basename, join } from "node:path";
+import { openRegularFile } from "./regular-file";
 import { validName } from "../../shared/files";
 import {
   MAX_TRANSFER_BYTES,
@@ -30,7 +31,7 @@ export function localDownloadName(
     platform !== "win32" ||
     (!/[<>:"\\|?*]/u.test(name) &&
       !/[. ]$/u.test(name) &&
-      !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(name))
+      !/^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/iu.test(name))
   );
 }
 export const identity = (stat: BigIntStats) => `${stat.dev}:${stat.ino}`;
@@ -79,11 +80,9 @@ export async function inspectLocalFile(
     fileStat(before);
     const parent = await inspectLocalDirectory(dirname(selected));
     const path = join(parent.path, basename(selected));
-    handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-    const stat = await handle.stat({ bigint: true });
-    if (identity(before) !== identity(stat))
-      throw new TransferIOFailure("SOURCE_CHANGED");
-    return { path, parent, stat: fileStat(stat) };
+    const opened = await openRegularFile(path, "read", before);
+    handle = opened.handle;
+    return { path, parent, stat: fileStat(opened.stat) };
   } catch (error) {
     throw transferFailure(error);
   } finally {

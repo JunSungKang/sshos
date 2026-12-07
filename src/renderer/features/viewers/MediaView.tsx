@@ -1,16 +1,7 @@
 import { useEffect, useState } from "react";
-import { parseImageHeader } from "../../../shared/viewers/image-header";
-import { inspectMediaPreview } from "../../../shared/viewers/media-preview";
+import { DocumentParser } from "./document-parser";
 import { errorCodeOf, userMessage } from "../../../shared/errors";
 
-export function mediaType(bytes: Uint8Array) {
-  try {
-    const h = parseImageHeader(bytes);
-    return { ...h, mime: "image/" + (h.format === "jpeg" ? "jpeg" : h.format) };
-  } catch {
-    return inspectMediaPreview(bytes);
-  }
-}
 export function MediaView({
   bytes,
   name,
@@ -33,14 +24,28 @@ export function MediaView({
     setImage(null);
     setLoaded(false);
     let url: string | undefined;
-    try {
-      const h = mediaType(bytes);
-      url = URL.createObjectURL(new Blob([bytes], { type: h.mime }));
-      setImage({ url, width: h.width, height: h.height });
-    } catch (e) {
-      setError(userMessage(errorCodeOf(e)));
-    }
+    let active = true;
+    let parser: DocumentParser | undefined;
+    void (async () => {
+      try {
+        parser = new DocumentParser(new Worker(new URL("./media-inspection.worker.ts", import.meta.url), { type: "module" }));
+        const blob = new Blob([bytes]);
+        const info = await parser.call<{ mime: string; width: number; height: number }>("inspect", { blob });
+        if (active) {
+          url = URL.createObjectURL(blob.slice(0, blob.size, info.mime));
+          setImage({ url, width: info.width, height: info.height });
+        }
+      } catch (e) {
+        if (active) setError(userMessage(errorCodeOf(e)));
+      } finally {
+        parser?.dispose();
+        parser = undefined;
+      }
+    })();
     return () => {
+      active = false;
+      parser?.dispose();
+      parser = undefined;
       if (url) URL.revokeObjectURL(url);
     };
   }, [bytes]);

@@ -22,7 +22,7 @@ type File = {
 };
 function fixture(
   content = "original\n",
-  queue?: ConstructorParameters<typeof TextWriter>[3],
+  queue?: ConstructorParameters<typeof TextWriter>[4],
 ) {
   const serverId = crypto.randomUUID(),
     taskId = crypto.randomUUID(),
@@ -48,6 +48,7 @@ function fixture(
     hold?: () => Promise<void>;
     readHold?: Promise<void>;
     reading?: () => void;
+    aclDenied?: "source" | "stage" | "permissions" | "publish";
   } = {};
   const stats = (f: File): Stats =>
     ({
@@ -219,9 +220,25 @@ function fixture(
       },
       locks,
       writer,
+      async (_id, _generation, check) => {
+        if (options.aclDenied === check.action)
+          throw Error("ACCESS_POLICY_UNSUPPORTED");
+        const source = files.get(path)!;
+        const stage = files.get(tempPath);
+        if (check.action === "permissions") {
+          if (options.fail === "chmod") throw Error("PERMISSION_DENIED");
+          Object.assign(stage!, {
+            mode: source.mode,
+            uid: source.uid,
+            gid: source.gid,
+          });
+        }
+        return check.action === "source" && !renames ? "1:2:1:3" : "1:2:1:4";
+      },
       queue,
     ),
     baseline = {
+      identity: "1:3",
       path,
       parent: "/home",
       sha256: createHash("sha256").update(original.bytes).digest("hex"),
@@ -665,4 +682,56 @@ describe("staged bounded SFTP text replacement", () => {
       f.service.finish(f.serverId, 1, f.taskId, false),
     ).not.toThrow();
   });
+});
+
+it("refuses to prepare or start a save when ACL inspection is unavailable", async () => {
+  const f = fixture();
+  f.options.aclDenied = "source";
+  await expect(f.prepare()).rejects.toThrow("ACCESS_POLICY_UNSUPPORTED");
+  delete f.options.aclDenied;
+  await f.prepare();
+  f.options.aclDenied = "source";
+  expect((await f.save()).receipt).toMatchObject({
+    phase: "failed",
+    errorCode: "ACCESS_POLICY_UNSUPPORTED",
+  });
+  expect(f.files.has(f.tempPath)).toBe(false);
+});
+it.each(["stage", "permissions", "publish"] as const)(
+  "protects publication when ACL checking fails at %s",
+  async (phase) => {
+    const f = fixture();
+    await f.prepare();
+    f.options.aclDenied = phase;
+    expect((await f.save()).receipt).toMatchObject({
+      phase: "partial",
+      errorCode: "ACCESS_POLICY_UNSUPPORTED",
+    });
+    expect(f.renames).toBe(0);
+    if (phase === "stage")
+      expect(f.files.get(f.tempPath)?.bytes.length).toBe(0);
+  },
+);
+
+it("requires the original preview inode even when a replacement has matching contents and timestamps", async () => {
+  const f = fixture();
+  const prepare = (identity: string) =>
+    f.service.prepare(
+      f.serverId,
+      1,
+      f.taskId,
+      { ...f.baseline, identity },
+      f.tempPath,
+    );
+  await expect(prepare("1:9")).rejects.toThrow("SOURCE_CHANGED");
+  expect(f.files.has(f.tempPath)).toBe(false);
+  await expect(prepare("1:3")).resolves.toHaveProperty("stat");
+});
+
+it("denies a save preparation without an original identity even if the content and metadata match", async () => {
+  const f = fixture();
+  const { identity: _original, ...missing } = f.baseline;
+  expect(textBaselineSchema.safeParse(missing).success).toBe(false);
+  await expect(f.service.prepare(f.serverId, 1, f.taskId, missing as typeof f.baseline, f.tempPath)).rejects.toThrow("TEXT_IDENTITY_UNAVAILABLE");
+  expect(f.files.has(f.tempPath)).toBe(false);
 });

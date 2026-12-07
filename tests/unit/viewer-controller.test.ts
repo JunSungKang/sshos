@@ -100,7 +100,7 @@ function fixture(fileSize = 1) {
     readGeneration?: number;
     path?: string;
   }[] = [];
-  const specifications = new Map<string, { path: string }>();
+  const specifications = new Map<string, { path: string; textIdentity?: string }>();
   let delayed = false,
     deliver: ((frame: unknown) => void) | null = null;
   const gateway = {
@@ -113,6 +113,8 @@ function fixture(fileSize = 1) {
       readGeneration: number;
       sequence: number;
       path: string;
+      kind?: string;
+      expectedFile?: { identity: string };
     }) => {
       trace.push(request);
       if (request.action === "file:properties")
@@ -130,14 +132,17 @@ function fixture(fileSize = 1) {
           listedAt: new Date().toISOString(),
         };
       if (request.action === "viewer:open")
-        specifications.set(request.viewerId, { path: request.path });
+        specifications.set(request.viewerId, {
+          path: request.path,
+          ...(request.kind === "text" && request.expectedFile ? { textIdentity: request.expectedFile.identity } : {}),
+        });
       if (request.action === "viewer:next") {
         if (delayed)
           return new Promise((resolve) => {
             deliver = resolve;
           });
         const metadata = {
-          path: specifications.get(request.viewerId)!.path,
+          ...specifications.get(request.viewerId)!,
           size: fileSize,
           mtime: 1,
           readAt: request.sequence === 0 ? null : new Date().toISOString(),
@@ -819,4 +824,38 @@ describe("main-owned viewer capabilities", () => {
       large.controller.handle("viewer:openEditableText", l.viewerToken),
     ).rejects.toThrow("VIEW_LIMIT");
   });
+});
+
+it.each(["initial lookup", "worker lookup"])("keeps text read-only after %s failure and restores editing after verified reread", async (failure) => {
+  const f = fixture();
+  let unavailable = true;
+  const original = f.gateway.request.bind(f.gateway);
+  vi.spyOn(f.gateway, "request").mockImplementation(async (request) => {
+    if (unavailable && failure === "initial lookup" && request.action === "file:properties")
+      throw new Error("COMMAND_UNAVAILABLE");
+    const value = await original(request);
+    if (unavailable && failure === "worker lookup" && request.action === "viewer:next") {
+      const frame = value as { metadata: { textIdentity?: string } };
+      delete frame.metadata.textIdentity;
+    }
+    return value;
+  });
+  const { descriptor } = await f.open();
+  const token = descriptor.viewerToken;
+  const finishRead = async (readGeneration: number) => {
+    for (const sequence of [0, 1])
+      await f.controller.handle("viewer:next", { token, readGeneration, sequence });
+  };
+  const edit = (readGeneration: number) =>
+    f.controller.handle("viewer:setEditing", { token, readGeneration, active: true });
+  await finishRead(1);
+  await expect(edit(1)).rejects.toThrow("TEXT_IDENTITY_UNAVAILABLE");
+  expect(f.controller.editingCount).toBe(0);
+  expect(() => f.controller.editTarget(token, 1)).toThrow();
+  unavailable = false;
+  await f.controller.handle("viewer:reread", token);
+  await finishRead(2);
+  await expect(edit(1)).rejects.toThrow("TOKEN_EXPIRED");
+  await edit(2);
+  expect(f.controller.editTarget(token, 2).openedFile?.identity).toBe("2:1");
 });

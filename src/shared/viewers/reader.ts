@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { remotePathSchema } from "../files";
+import { remotePathSchema, viewedFileSchema } from "../files";
 import { viewerKinds, type ViewerKind } from "./preview-policy";
 export const viewerReadKindSchema = z.enum(["probe", "web", ...viewerKinds]);
 export type ViewerReadKind = z.infer<typeof viewerReadKindSchema>;
@@ -9,6 +9,7 @@ export const viewerMetadataSchema = z
     size: z.number().int().nonnegative().safe(),
     mtime: z.number().int().nonnegative().safe(),
     readAt: z.iso.datetime().nullable(),
+    textIdentity: viewedFileSchema.shape.identity.optional(),
   })
   .strict();
 export type ViewerMetadata = z.infer<typeof viewerMetadataSchema>;

@@ -19,6 +19,7 @@ export const errorMessages = {
   OS_UNSUPPORTED: "현재 확인된 서버 OS는 지원 대상이 아닙니다.",
   OS_UNKNOWN: "서버 OS를 확인하지 못했습니다.",
   PATH_UNSUPPORTED: "이 이름 또는 파일 종류는 지원하지 않습니다.",
+  ACCESS_POLICY_UNSUPPORTED: "파일의 접근 권한을 안전하게 확인할 수 없어 작업을 중단했습니다.",
   PERMISSION_DENIED: "이 경로에서 요청한 작업을 수행할 권한이 없습니다.",
   NAME_CONFLICT: "같은 이름의 항목이 이미 있습니다.",
   NOREPLACE_UNSUPPORTED:
@@ -45,6 +46,7 @@ export const errorMessages = {
   INTERNAL_ERROR: "앱 내부 오류로 작업을 중단했습니다.",
   ATOMIC_RENAME_UNSUPPORTED:
     "이 서버는 텍스트 파일의 안전한 교체 저장을 지원하지 않습니다.",
+  TEXT_IDENTITY_UNAVAILABLE: "원본 파일을 확인하지 못해 읽기 전용으로 열었습니다.",
   TEXT_EDIT_UNSUPPORTED: "혼합 또는 단독 CR 줄바꿈 파일은 읽기 전용입니다.",
   TEXT_UNSAVED:
     "편집 중인 텍스트가 있습니다. 저장하거나 변경을 버린 뒤 닫으세요.",

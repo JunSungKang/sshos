@@ -36,29 +36,44 @@ export function parseListing(
   path: string,
   truncated = false,
 ): { rows: FileEntry[]; partial: boolean } {
-  const f = new TextDecoder().decode(bytes).split("\0");
-  if (f.shift() !== path) throw new Error("PATH_CHANGED");
-  const complete = f.at(-1) === "";
-  if (complete) f.pop();
-  else if (!truncated) throw new Error("COMMAND_OUTPUT_INVALID");
+  const prefix = bytes.indexOf(0);
+  if (prefix < 0 || !bytes.subarray(0, prefix).equals(Buffer.from(path)))
+    throw new Error("PATH_CHANGED");
+  let offset = prefix + 1;
   const rows: FileEntry[] = [];
-  let partial = truncated;
-  if (!truncated && f.length % 7) throw new Error("COMMAND_OUTPUT_INVALID");
-  for (let i = 0; i + 7 <= f.length; i += 7) {
+  while (offset < bytes.length) {
     if (rows.length === 10000) {
-      partial = true;
-      break;
+      // Preserve the framing check for complete output beyond the display limit.
+      if (!truncated) {
+        let fields = 0;
+        for (let i = offset; i < bytes.length; i++) if (bytes[i] === 0) fields++;
+        if (bytes.at(-1) !== 0 || fields % 7 !== 0)
+          throw new Error("COMMAND_OUTPUT_INVALID");
+      }
+      return { rows, partial: true };
     }
-    const [name, kind, size, mtime, mode, uid, gid] = f.slice(i, i + 7) as [
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
+    const record: string[] = [];
+    for (let column = 0; column < 7; column++) {
+      const end = bytes.indexOf(0, offset);
+      if (end < 0) {
+        if (truncated) return { rows, partial: true };
+        throw new Error("COMMAND_OUTPUT_INVALID");
+      }
+      const value = bytes.subarray(offset, end);
+      if (column === 0) {
+        if (value.includes(47)) throw new Error("COMMAND_OUTPUT_INVALID");
+        // 257 Unicode scalars suffice for the display prefix and ellipsis.
+        record.push(value.toString("utf8", 0, 257 * 4));
+      } else {
+        if (value.length > 64) throw new Error("COMMAND_OUTPUT_INVALID");
+        record.push(value.toString("utf8"));
+      }
+      offset = end + 1;
+    }
+    const [name, kind, size, mtime, mode, uid, gid] = record as [
+      string, string, string, string, string, string, string,
     ];
-    if (!name || name === "." || name === ".." || name.includes("/"))
+    if (!name || name === "." || name === "..")
       throw new Error("COMMAND_OUTPUT_INVALID");
     if (!/^[fdlbcpsD?]$/.test(kind) || !/^\d+(?:\.\d+)?$/.test(mtime))
       throw new Error("COMMAND_OUTPUT_INVALID");
@@ -77,9 +92,10 @@ export function parseListing(
     const seconds = Math.floor(Number(mtime));
     if (!Number.isSafeInteger(seconds))
       throw new Error("COMMAND_OUTPUT_INVALID");
-    const operable = validName(name) && ["file", "directory"].includes(type);
+    const supportedName = validName(name);
+    const operable = supportedName && ["file", "directory"].includes(type);
     rows.push({
-      rawName: validName(name) ? name : "",
+      rawName: supportedName ? name : "",
       name: displayName(name),
       type,
       operable,
@@ -90,7 +106,7 @@ export function parseListing(
       gid: uint(gid),
     });
   }
-  return { rows, partial };
+  return { rows, partial: truncated };
 }
 export function parseProperties(bytes: Buffer, path: string): FileProperties {
   const f = fields(bytes);

@@ -1,6 +1,11 @@
 import { constants } from "node:fs";
 import { mkdir, open, realpath, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import {
+  openRegularFile,
+  readBoundedRegularFile,
+  regularFileFlags,
+} from "../../platform/local-files/regular-file";
 import { z } from "zod";
 import { errorMessages } from "../../shared/errors";
 const phases = [
@@ -119,46 +124,28 @@ export class DiagnosticLog {
     return join(this.directory, `events${index ? "." + index : ""}.jsonl`);
   }
   private async read(index: number): Promise<Buffer> {
-    let file;
     try {
-      file = await open(
-        this.path(index),
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-      );
-      const stat = await file.stat();
-      if (!stat.isFile() || stat.size > LIMIT)
-        throw new Error("STORAGE_FAILED");
-      const bytes = Buffer.alloc(LIMIT + 1);
-      let at = 0;
-      while (at < bytes.length) {
-        const read = await file.read(
-          bytes,
-          at,
-          Math.min(32768, bytes.length - at),
-          at,
-        );
-        if (!read.bytesRead) break;
-        at += read.bytesRead;
-      }
-      if (at > LIMIT) throw new Error("STORAGE_FAILED");
-      return bytes.subarray(0, at);
+      return await readBoundedRegularFile(this.path(index), LIMIT);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
         return Buffer.alloc(0);
-      throw error;
-    } finally {
-      await file?.close();
+      throw new Error("STORAGE_FAILED");
     }
   }
   private async append(bytes: Buffer): Promise<void> {
-    let file = await open(
-      this.path(0),
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_APPEND |
-        (constants.O_NOFOLLOW ?? 0),
+    const path = this.path(0);
+    const create = () => open(
+      path,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | regularFileFlags,
       0o600,
     );
+    let file;
+    try {
+      file = (await openRegularFile(path, "append")).handle;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      file = await create();
+    }
     try {
       const stat = await file.stat();
       if (!stat.isFile() || stat.size > LIMIT)
@@ -175,14 +162,7 @@ export class DiagnosticLog {
                 throw error;
             },
           );
-        file = await open(
-          this.path(0),
-          constants.O_WRONLY |
-            constants.O_CREAT |
-            constants.O_EXCL |
-            (constants.O_NOFOLLOW ?? 0),
-          0o600,
-        );
+        file = await create();
       }
       await file.writeFile(bytes);
     } finally {

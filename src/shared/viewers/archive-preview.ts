@@ -1,3 +1,4 @@
+import { validName } from "../files";
 import {
   ARCHIVE_ENTRIES,
   ARCHIVE_SCAN_BYTES,
@@ -15,7 +16,7 @@ export type ArchivePreview = {
   partial: boolean;
   member?: Uint8Array<ArrayBuffer>;
 };
-const utf8 = new TextDecoder("utf-8", { fatal: true });
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 function invalid(): never {
   throw new Error("ARCHIVE_INVALID");
 }
@@ -38,15 +39,18 @@ function field(data: Uint8Array): string {
   return utf8.decode(last < 0 ? data : data.subarray(0, last));
 }
 function cleanPath(name: string): string {
-  const path = name.replace(/^(?:\.\/)+/u, "").replace(/\/+$/u, "");
-  if (path === "." || !path) return "";
   if (
-    path.length > 4096 ||
-    path.startsWith("/") ||
-    /[\\\u0000-\u001f\u007f]/u.test(path) ||
-    path.split("/").some((part) => !part || part === "." || part === "..")
-  )
-    invalid();
+    name.length > 4095 ||
+    new TextEncoder().encode(name).length > 4095 ||
+    name.startsWith("/") ||
+    name.includes("\\")
+  ) invalid();
+  let end = name.length;
+  while (end > 0 && name[end - 1] === "/") end--;
+  const path = name.slice(0, end).replace(/^(?:\.\/)+/u, "");
+  if (path === "." || !path) return "";
+  const parts = path.split("/");
+  if (parts.length > 64 || !parts.every(validName)) invalid();
   return path;
 }
 function paxFields(bytes: Uint8Array): { path?: string; size?: number } {
@@ -133,12 +137,6 @@ class TarScanner {
       extensions = ["x", "g", "L", "K"];
     const extended = extensions.includes(type);
     let size = numeric(h.subarray(124, 136));
-    // GNU tar uses this header region for timestamps and sparse metadata.
-    const prefix =
-      field(h.subarray(257, 263)) === "ustar"
-        ? field(h.subarray(345, 500))
-        : "";
-    const base = field(h.subarray(0, 100));
     if (!extended) size = this.local.size ?? size;
     this.left = size;
     this.padding = (512 - (size % 512)) % 512;
@@ -147,9 +145,14 @@ class TarScanner {
       this.mark = type;
       this.payload = new Uint8Array(size);
     } else {
-      const path = cleanPath(
-        this.local.path ?? (prefix ? prefix + "/" + base : base),
-      );
+      let memberName = this.local.path;
+      if (memberName === undefined) {
+        // GNU uses the prefix region for timestamps; only POSIX ustar stores a path there.
+        const prefix = field(h.subarray(257, 263)) === "ustar" ? field(h.subarray(345, 500)) : "";
+        const base = field(h.subarray(0, 100));
+        memberName = prefix ? prefix + "/" + base : base;
+      }
+      const path = cleanPath(memberName);
       this.local = {};
       if (++this.rawEntries > ARCHIVE_ENTRIES) {
         this.partial = true;

@@ -127,3 +127,18 @@ describe("fixed local plain-text license documents", () => {
     ).rejects.toThrow();
   });
 });
+
+it("rejects an oversized or linked manifest before parsing and retries after installing a valid one", async () => {
+  const f = await fixture();
+  const manifest = join(f.root, "index.json");
+  const original = JSON.stringify({ schemaVersion: 1, entries: f.entries });
+  await writeFile(manifest, " ".repeat(1024 * 1024) + original);
+  await expect(f.controller.list()).rejects.toThrow("INTERNAL_ERROR");
+  await rm(manifest);
+  await writeFile(join(f.root, "other-index"), original);
+  await symlink(join(f.root, "other-index"), manifest);
+  await expect(f.controller.list()).rejects.toThrow("INTERNAL_ERROR");
+  await rm(manifest);
+  await writeFile(manifest, original);
+  expect(await f.controller.list()).toHaveLength(2);
+});

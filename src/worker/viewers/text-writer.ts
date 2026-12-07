@@ -8,6 +8,7 @@ import {
 } from "../../shared/mutations";
 import {
   encodeEditedText,
+  textBaselineSchema,
   type TextBaseline,
 } from "../../shared/viewers/editor";
 import {
@@ -22,7 +23,9 @@ import {
 } from "../remote-files/sftp-control";
 import type { PathLocks } from "../../shared/file-policies/path-locks";
 import type { WorkerReceiptWriter } from "../receipt-writer";
+import type { TextAccessCheck } from "../remote-files/posix-access";
 type Prepared = {
+  sourceId: string;
   serverId: string;
   generation: number;
   baseline: TextBaseline;
@@ -45,6 +48,11 @@ export class TextWriter {
     ) => ControlAccess,
     private readonly locks: PathLocks,
     private readonly writer: WorkerReceiptWriter,
+    private readonly inspectAccess: (
+      serverId: string,
+      generation: number,
+      check: TextAccessCheck,
+    ) => Promise<string>,
     private readonly withMetadata: <T>(
       serverId: string,
       generation: number,
@@ -132,6 +140,8 @@ export class TextWriter {
     baseline: TextBaseline,
     tempPath: string,
   ) {
+    if (!textBaselineSchema.shape.identity.safeParse(baseline.identity).success)
+      throw new Error("TEXT_IDENTITY_UNAVAILABLE");
     if (
       this.tasks.has(taskId) ||
       this.preparations.has(taskId) ||
@@ -162,11 +172,19 @@ export class TextWriter {
         this.unchanged(original, baseline);
         if (preparation.cancelled) throw new Error("REQUEST_CANCELLED");
         if (original.stat.mode & 0o7000) throw new Error("PATH_UNSUPPORTED");
+        const sourceId = await this.inspectAccess(serverId, generation, {
+          action: "source",
+          path: baseline.path,
+        });
+        if (!sourceId.endsWith(":" + baseline.identity))
+          throw new Error("SOURCE_CHANGED");
+        if (preparation.cancelled) throw new Error("REQUEST_CANCELLED");
         const format = decodeText(original.bytes);
         if (format.lineEnding === "mixed")
           throw new Error("TEXT_EDIT_UNSUPPORTED");
         // Keep format metadata only; original file contents are not an edit cache.
         this.tasks.set(taskId, {
+          sourceId,
           serverId,
           generation,
           baseline,
@@ -252,12 +270,32 @@ export class TextWriter {
         await this.read(control, task.baseline.path),
         task.baseline,
       );
+      const access = (action: TextAccessCheck["action"], tempId?: string) =>
+        this.inspectAccess(serverId, generation, {
+          action,
+          path: task.baseline.path,
+          sourceId: task.sourceId,
+          ...(action === "source" ? {} : { tempPath: task.tempPath }),
+          ...(action === "permissions"
+            ? {
+                permissions: {
+                  uid: task.baseline.uid,
+                  gid: task.baseline.gid,
+                  mode: task.baseline.mode & 0o777,
+                },
+              }
+            : {}),
+          ...(tempId === undefined ? {} : { tempId }),
+        });
+      await access("source");
       await persist({ phase: "dispatched", stage: "text_temp_intent" });
       const handle = await controlCall<Buffer>(control, (done) =>
         sftp.open(task.tempPath, "wx", 0o600, done),
       );
       created = true;
+      let tempId: string;
       try {
+        tempId = await access("stage");
         for (let offset = 0; offset < bytes.length; offset += 32768)
           await controlCall<void>(control, (done) =>
             sftp.write(
@@ -269,25 +307,13 @@ export class TextWriter {
               (error) => done(error, undefined),
             ),
           );
-        const temp = await controlCall<Stats>(control, (done) =>
-          sftp.fstat(handle, done),
-        );
-        if (temp.uid !== task.baseline.uid || temp.gid !== task.baseline.gid)
-          await controlCall<void>(control, (done) =>
-            sftp.fchown(handle, task.baseline.uid, task.baseline.gid, (error) =>
-              done(error, undefined),
-            ),
-          );
-        await controlCall<void>(control, (done) =>
-          sftp.fchmod(handle, task.baseline.mode & 0o777, (error) =>
-            done(error, undefined),
-          ),
-        );
       } finally {
         await controlCall<void>(control, (done) =>
           sftp.close(handle, (error) => done(error, undefined)),
         );
       }
+      // Apply permissions to the descriptor whose identity and ACL the helper verified.
+      await access("permissions", tempId);
       const staged = await this.read(control, task.tempPath);
       if (
         hash(staged.bytes) !== expected ||
@@ -319,6 +345,7 @@ export class TextWriter {
         (ready.stat.mode & 0o777) !== (task.baseline.mode & 0o777)
       )
         throw new Error("VERIFY_MISMATCH");
+      await access("publish", tempId);
       await controlCall<void>(control, (done) => {
         try {
           publishSent = true;
@@ -335,6 +362,11 @@ export class TextWriter {
           }
           throw error;
         }
+      });
+      await this.inspectAccess(serverId, generation, {
+        action: "source",
+        path: task.baseline.path,
+        sourceId: tempId,
       });
       const final = await this.read(control, task.baseline.path);
       if (

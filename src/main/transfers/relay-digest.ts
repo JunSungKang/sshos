@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { openRegularFile } from "../../platform/local-files/regular-file";
 import { fileStat } from "../../platform/local-files/selection";
 import type { TransferStat } from "../../shared/transfers";
 
@@ -10,10 +9,7 @@ export async function verifyRelayDigest(
   expected: TransferStat,
   digest: string,
 ): Promise<void> {
-  const handle = await open(
-    path,
-    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-  );
+  const { handle } = await openRegularFile(path);
   try {
     const check = async () => {
       const actual = fileStat(await handle.stat({ bigint: true }));
