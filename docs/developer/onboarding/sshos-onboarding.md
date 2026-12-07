@@ -6,7 +6,7 @@ sshOS is a client-only desktop workspace over existing SSH. Electron renders a R
 
 ## Stack and Directories
 
-The current manifest pins Node 24.22.3 for development, Electron 45.6.1, React 19.3.1, TypeScript 7.0.2, Vite 8.3.8, ssh2 1.17.0, xterm 6.0.0 and addon-fit 0.11.0. Electron 45.6.1 embeds Node 24.23.0 and Chromium 156.0.8078.129. See `package.json` and `package-lock.json` for exact dependency versions.
+The current manifest pins Node 24.23.0 for development, Electron 45.6.1, React 19.3.1, TypeScript 7.0.2, Vite 8.3.8, ssh2 1.17.0, xterm 6.0.0 and addon-fit 0.11.0. Electron 45.6.1 embeds Node 24.23.0 and Chromium 156.0.8078.129. See `package.json` and `package-lock.json` for exact dependency versions.
 
 - `src/main/index.ts`: pre-ready policy, paths, process composition and lifecycle.
 - `src/preload/index.ts`: named renderer bridge.
@@ -22,7 +22,7 @@ The current manifest pins Node 24.22.3 for development, Electron 45.6.1, React 1
 
 ## First Run
 
-Install Node 24.22.3 using your normal development setup. From the repository root:
+Use Node 24.23.0 for installation, builds and packaging to match the Node runtime in Electron 45.6.1. From the repository root:
 
 ```sh
 node scripts/install.mjs
