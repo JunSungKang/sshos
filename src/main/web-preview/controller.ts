@@ -245,6 +245,7 @@ export class WebPreviewController {
       .catch(() => {});
   }
   closeWindow(id: string) {
+    if (this.presentation?.id === id) this.presentation = null;
     for (const [token, row] of this.resources)
       if (row.windowId === id) {
         row.abort.abort();
@@ -253,14 +254,29 @@ export class WebPreviewController {
       }
   }
   restore() {
-    const p = this.presentation;
-    if (!p) return;
+    const requested = this.presentation;
+    if (!requested) return;
     try {
-      const row = this.row(p.id);
-      row.view?.setBounds({ x: p.x, y: p.y, width: p.width, height: p.height });
+      const row = this.row(requested.id);
+      const host = this.host();
+      if (!host || !host.isVisible() || host.isMinimized() || !host.isFocused()) {
+        this.hideAll();
+        return;
+      }
+      const [width, height] = host.getContentSize();
+      const { x, y, width: viewWidth, height: viewHeight } = requested;
+      if (x + viewWidth > (width ?? 0) || y + viewHeight > (height ?? 0)) {
+        this.hideAll();
+        return;
+      }
+      for (const other of this.resources.values()) {
+        if (other !== row) other.view?.setVisible(false);
+      }
+      row.view?.setBounds({ x, y, width: viewWidth, height: viewHeight });
       row.view?.setVisible(true);
     } catch {
       this.presentation = null;
+      this.hideAll();
     }
   }
   hideAll() {
@@ -337,36 +353,13 @@ export class WebPreviewController {
     if (action === "web:present") {
       const input = webPresentationSchema.parse(payload);
       const row = this.row(input.id);
-      const host = this.host();
-      if (!host) throw new Error("TOKEN_EXPIRED");
-      const dimensions = host.getContentSize();
-      const w = dimensions[0] ?? 0,
-        h = dimensions[1] ?? 0;
-      const show =
-        input.visible &&
-        input.width >= 1 &&
-        input.height >= 1 &&
-        input.x + input.width <= w + 1 &&
-        input.y + input.height <= h + 1 &&
-        host.isVisible() &&
-        !host.isMinimized();
-      if (show) {
-        this.presentation = {
-          id: input.id,
-          x: input.x,
-          y: input.y,
-          width: input.width,
-          height: input.height,
-        };
-        this.hideAll();
-        row.view?.setBounds({
-          x: input.x,
-          y: input.y,
-          width: input.width,
-          height: input.height,
-        });
-      } else if (this.presentation?.id === input.id) this.presentation = null;
-      row.view?.setVisible(show);
+      if (input.visible && input.width > 0 && input.height > 0) {
+        this.presentation = input;
+        this.restore();
+      } else {
+        if (this.presentation?.id === input.id) this.presentation = null;
+        row.view?.setVisible(false);
+      }
       return;
     }
     if (action === "web:get")

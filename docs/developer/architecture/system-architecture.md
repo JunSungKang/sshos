@@ -75,6 +75,8 @@ Each HTML preview initially grants only its containing directory. An explicit ro
 
 The preview has no preload or sshOS bridge. Permission requests, downloads, popups, external origins, local file URLs, nested frames, plugins and workers are denied. JavaScript is disabled by default and can be explicitly enabled for that preview. This renders static files; it does not run PHP, start a server or reproduce server routing.
 
+The main process stores the bounds last requested for the active HTML preview. Before showing the guest after a layout message, resize or return to the foreground, it checks current host focus, visibility, minimization, available bounds and the session capability. Closing the preview or hiding it for an overlay clears the request.
+
 The per-revision web budget is reserved atomically from prepared SFTP size metadata before any content read. Failed/cancelled reservations remain charged. `viewer:peek` exposes bounded metadata only; the web reader limits content to that size plus at most one EOF/growth-verification byte, rejecting growth. Exhaustion blocks new opens and oversized resources never start content reads.
 
 WebRTC constructors and legacy aliases are removed immutably in each main-world Window realm through a main-owned `Page.addScriptToEvaluateOnNewDocument` policy before loading any untrusted page. An inert owned about:blank initializes the renderer first. The internal debugger transport stays attached; detach, renderer failure or failed policy setup closes that preview. It exposes no debugger or Node API to the page and starts no debugging listener. URL/CSP filtering remains in place; WebRTC IP handling is secondary defense only. Pinned Chromium does not enforce the draft CSP webrtc directive.

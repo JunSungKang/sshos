@@ -327,6 +327,13 @@ try {
   await expectGuest(true, true);
   await host.evaluate((win) => win.blur());
   await expectGuest(false, false);
+  // A late layout message can arrive after the native blur event.
+  await page.evaluate(async (bounds) => {
+    const windows = await window.sshOS.desktop.getWindowSnapshot();
+    const id = windows.find((entry) => entry.kind === "web").windowId;
+    await window.sshOS.web.present({ id, ...bounds, visible: true });
+  }, bounds);
+  await expectGuest(false, false);
   await foreground();
   await expectGuest(true, true);
   await page.mouse.click(bounds.x + 20, bounds.y + 20);

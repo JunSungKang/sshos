@@ -1564,6 +1564,9 @@ async function main(): Promise<void> {
     pasteGesture.bind(win);
     win.on("blur", () => webPreviews?.hideAll());
     win.on("focus", () => webPreviews?.restore());
+    win.on("resize", () => webPreviews?.restore());
+    win.on("restore", () => webPreviews?.restore());
+    win.on("hide", () => webPreviews?.hideAll());
     win.on("minimize", () => webPreviews?.hideAll());
     win.webContents.on("render-process-gone", () => webPreviews?.destroy());
     win.on("focus", () => responseProbe?.invalidate());
