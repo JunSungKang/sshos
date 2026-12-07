@@ -1564,6 +1564,8 @@ async function main(): Promise<void> {
     pasteGesture.bind(win);
     win.on("blur", () => webPreviews?.hideAll());
     win.on("focus", () => webPreviews?.restore());
+    // macOS can deliver a hide/show pair after the window already regained focus.
+    win.on("show", () => webPreviews?.restore());
     win.on("resize", () => webPreviews?.restore());
     win.on("restore", () => webPreviews?.restore());
     win.on("hide", () => webPreviews?.hideAll());

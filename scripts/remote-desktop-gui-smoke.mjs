@@ -290,6 +290,7 @@ try {
   const nativePresentation = () =>
     host.evaluate((win) => ({
       focused: win.isFocused(),
+      visible: win.isVisible(),
       minimized: win.isMinimized(),
       size: win.getContentSize(),
       views: win.contentView.children
@@ -308,8 +309,21 @@ try {
   const expectGuest = (focused, shown) =>
     expect.poll(nativePresentation).toMatchObject({
       focused,
+      visible: true,
       minimized: false,
       views: [{ visible: shown }],
+    });
+  // Replay the observed macOS notification order deterministically while the
+  // real host is frontmost. A show may restore only the currently requested view.
+  const notifyHideThenShow = () =>
+    host.evaluate((win) => {
+      const guest = win.contentView.children.find(
+        (view) => view.constructor.name === "WebContentsView",
+      );
+      win.emit("hide");
+      const afterHide = guest.getVisible();
+      win.emit("show");
+      return [afterHide, guest.getVisible()];
     });
   await foreground();
   await expectGuest(true, true);
@@ -320,6 +334,8 @@ try {
   });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await foreground();
+  await expectGuest(true, false);
+  assert.deepEqual(await notifyHideThenShow(), [false, false]);
   await expectGuest(true, false);
   await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
   await expect(page.locator(".navigation-window:visible")).toHaveCount(0);
@@ -335,6 +351,8 @@ try {
   }, bounds);
   await expectGuest(false, false);
   await foreground();
+  await expectGuest(true, true);
+  assert.deepEqual(await notifyHideThenShow(), [false, true]);
   await expectGuest(true, true);
   await page.mouse.click(bounds.x + 20, bounds.y + 20);
   await page.waitForTimeout(150);

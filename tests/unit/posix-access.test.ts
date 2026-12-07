@@ -95,7 +95,20 @@ if policy=="search-only":
             raise PermissionError(errno.EACCES,"directory listing denied")
         return actual_open(path,flags if native_path else flags & ~os.O_PATH,*args,**kwargs)
     os.open=guarded_open
-if policy=="cross-device":
+# macOS sandbox profiles can silently clear setgid on chmod. Model only
+# the unavailable Linux metadata bit when the native readback lacks it.
+class Metadata:
+    def __init__(self, underlying, **values): self.underlying=underlying; self.__dict__.update(values)
+    def __getattr__(self,name): return getattr(self.underlying,name)
+if policy=="setgid-root":
+    native_stat=os.stat
+    def root_stat(path,*args,**kwargs):
+        props=native_stat(path,*args,**kwargs)
+        if path==os.path.basename(req["source"]) and "dir_fd" in kwargs:
+            return Metadata(props,st_mode=props.st_mode | 0o2000)
+        return props
+    os.stat=root_stat
+if policy in ("cross-device","setgid-child"):
     scan=os.scandir
     class Scan:
         def __init__(self,fd): self.items=scan(fd)
@@ -103,7 +116,9 @@ if policy=="cross-device":
             result=[]
             for entry in self.items:
                 props=entry.stat(follow_symlinks=False)
-                result.append(types.SimpleNamespace(name=entry.name, stat=lambda **kw: types.SimpleNamespace(st_dev=props.st_dev+1)))
+                if policy=="cross-device": props=Metadata(props,st_dev=props.st_dev+1)
+                elif entry.name=="nested": props=Metadata(props,st_mode=props.st_mode | 0o2000)
+                result.append(types.SimpleNamespace(name=entry.name,stat=lambda p=props,**kw:p))
             return result
         def __exit__(self,*args): self.items.close()
     os.scandir=Scan
@@ -216,7 +231,7 @@ describe.skipIf(process.platform === "win32")("embedded ACL checks", () => {
     await mkdir(nested, { recursive: true });
     await chmod(source, 0o1777);
     await chmod(nested, 0o1770);
-    const copy = async (name: string) => {
+    const copy = async (name: string, policy = "plain") => {
       const s = await lstat(source, { bigint: true });
       const spec = {
         operation: "copy" as const,
@@ -231,9 +246,11 @@ describe.skipIf(process.platform === "win32")("embedded ACL checks", () => {
           identity: s.dev + ":" + s.ino,
           size: Number(s.size),
           mtime: Number(s.mtimeNs / 1000000000n),
-          mode: Number(s.mode & 0o7777n),
+          mode:
+            Number(s.mode & 0o7777n) | (policy === "setgid-root" ? 0o2000 : 0),
         }),
         source,
+        policy,
       );
     };
     expect(await copy("out")).toBe("OK");
@@ -242,12 +259,16 @@ describe.skipIf(process.platform === "win32")("embedded ACL checks", () => {
       0o1770,
     );
     await chmod(nested, 0o2770);
-    expect(await copy("partial")).toBe("PARTIAL");
+    const nestedPolicy =
+      (await lstat(nested)).mode & 0o2000 ? "plain" : "setgid-child";
+    expect(await copy("partial", nestedPolicy)).toBe("PARTIAL");
     expect(
       await lstat(join(root, "partial", "nested")).catch(() => null),
     ).toBeNull();
     await chmod(source, 0o2770);
-    expect(await copy("refused")).toBe("ACCESS_POLICY_UNSUPPORTED");
+    const rootPolicy =
+      (await lstat(source)).mode & 0o2000 ? "plain" : "setgid-root";
+    expect(await copy("refused", rootPolicy)).toBe("ACCESS_POLICY_UNSUPPORTED");
     expect(await lstat(join(root, "refused")).catch(() => null)).toBeNull();
   });
   it("copies ordinary bytes and refuses ACL-bearing or cross-filesystem objects", async () => {
