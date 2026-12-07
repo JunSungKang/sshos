@@ -3,7 +3,11 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { root,localPath } from './environment.mjs';
 // These optional build accelerators are deliberately excluded from every package.
-export const excludedRuntimePackages=new Set(['buildcheck','cpu-features','nan']);
+const excludedPackageLocations = new Set([
+  'node_modules/buildcheck',
+  'node_modules/cpu-features',
+  'node_modules/nan',
+]);
 // These browser-side modules are built into Vite assets, not shipped as Node modules.
 const bundledPreviewModules=new Set(['node_modules/xlsx','node_modules/pdfjs-dist']);
 export async function prepareLicenses(){
@@ -13,7 +17,8 @@ export async function prepareLicenses(){
  await add('project',`sshOS ${app.version}`,'AGPL-3.0-only',join(root,'LICENSE'));
  for(const [location,row]of Object.entries(lock.packages).sort(([a],[b])=>a.localeCompare(b))){
   if(!location || ((row.dev || row.devOptional) && !bundledPreviewModules.has(location)))continue;
-  const metadata=JSON.parse(await readFile(join(root,location,'package.json'),'utf8'));if(excludedRuntimePackages.has(metadata.name))continue;
+  if (excludedPackageLocations.has(location)) continue;
+  const metadata=JSON.parse(await readFile(join(root,location,'package.json'),'utf8'));
   const license=metadata.license ?? metadata.licenses?.[0]?.type;
   const permitted=bundledPreviewModules.has(location)?license==='Apache-2.0':['MIT','BSD-3-Clause','Unlicense'].includes(license);
   if(!permitted)throw new Error(`Unreviewed runtime license: ${metadata.name}`);

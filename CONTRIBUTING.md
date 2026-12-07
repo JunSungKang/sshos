@@ -4,7 +4,7 @@ Thank you for helping improve a client-only SSH desktop. Start with the [documen
 
 ## Development
 
-Use Node 24.22.3. From the repository root:
+Use Node 24.23.0. From the repository root:
 
 ```sh
 node scripts/install.mjs

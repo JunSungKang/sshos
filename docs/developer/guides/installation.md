@@ -16,6 +16,6 @@ Verified upload finalization and same-directory file rename require hardlink sup
 
 ## Source Checkout
 
-Use Node 24.22.3, then run `node scripts/install.mjs`, `npm run build` and `npm start` from the repository root. Detailed checks and entry points are in [Onboarding](../onboarding/sshos-onboarding.md).
+Use Node 24.23.0, then run `node scripts/install.mjs`, `npm run build` and `npm start` from the repository root. Detailed checks and entry points are in [Onboarding](../onboarding/sshos-onboarding.md).
 
 Developer scripts use `.local/` for caches and runtime data. Packaged apps use Electron's OS-default userData for app name `sshOS`; functional JSON is under `data/`, session data under `runtime/`, and crashes/logs are also child paths. Do not relocate an existing production profile by copying secrets between OS accounts; native encryption continuity needs separate testing.

@@ -5,7 +5,7 @@ Use the fixed error code, last confirmed phase and affected server/resource. A g
 | Symptom | Inspect | Expected next action |
 | --- | --- | --- |
 | App cannot launch | Artifact CPU/OS, SHA256, publisher-signature status and exact OS message | Record blocked native test; current development artifacts are unsigned/ad-hoc, not publisher-approved |
-| Source launch fails | Node 24.22.3, install completion and built dist | Run documented install/build/start from checkout; do not substitute raw Electron home profile |
+| Source launch fails | Node 24.23.0, install completion and built dist | Run documented install/build/start from checkout; do not substitute raw Electron home profile |
 | HOST_TRUST_REQUIRED | Independently obtained fingerprint | Approve only after comparison, or cancel |
 | HOST_KEY_CHANGED | Saved versus observed key and legitimate server replacement | Stop; review out-of-band identity before explicitly removing old trust in Settings |
 | SOURCE_CHANGED during text Save | Completed-read content/stat versus current source | Preserve the draft, cancel editing and explicitly reread/reconcile; no automatic overwrite/retry |

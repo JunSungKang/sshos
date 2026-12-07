@@ -36,7 +36,7 @@ Development package handoff (private local material) identifies the existing art
 
 ## Develop from source
 
-Use **Node.js 24.22.3** and run these commands from the repository root:
+Use **Node.js 24.23.0** and run these commands from the repository root:
 
 ```sh
 node scripts/install.mjs
