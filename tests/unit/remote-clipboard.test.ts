@@ -202,6 +202,7 @@ it("reports subprocess acknowledgements and distinguishes a partial copy from a 
     ["OK", 0, "completed"],
     ["PARTIAL", 0, "partial"],
     ["PATH_UNSUPPORTED", 0, "failed"],
+    ["ACCESS_POLICY_UNSUPPORTED", 0, "failed"],
     ["", null, "result_unknown"],
   ] as const) {
     spy.mockResolvedValueOnce({
@@ -250,7 +251,16 @@ it.skipIf(process.platform === "win32")(
         encoding: "utf8",
       }).trim();
     expect(run({ ...stat, identity: "1:0" })).toBe("SOURCE_CHANGED");
-    expect(run(stat)).toBe("OK");
+    const outcome = run(stat);
+    if (
+      process.platform !== "linux" ||
+      outcome === "ACCESS_POLICY_UNSUPPORTED"
+    ) {
+      expect(outcome).toBe("ACCESS_POLICY_UNSUPPORTED");
+      expect(await lstat(destination).catch(() => null)).toBeNull();
+      return;
+    }
+    expect(outcome).toBe("OK");
     expect(await readFile(join(destination, "inside.txt"), "utf8")).toBe(
       "내용",
     );

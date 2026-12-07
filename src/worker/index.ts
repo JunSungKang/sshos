@@ -21,6 +21,7 @@ import { TerminalSessions } from "./terminal/sessions";
 import { GUIExecutions } from "./execution/gui";
 import { WorkerStorageRecovery } from "./storage-recovery";
 import { TransferInspector } from "./transfers/inspect";
+import { inspectTextAccess } from "./remote-files/posix-access";
 import { TextWriter } from "./viewers/text-writer";
 
 const epoch = z.uuid().parse(process.argv[2]);
@@ -99,6 +100,7 @@ const textWriter = new TextWriter(
   (serverId, generation) => sessions.control(serverId, generation, true),
   locks,
   receiptWriter,
+  (serverId, generation, check) => inspectTextAccess(sessions.commandAccess(serverId, generation), check),
   (serverId, generation, action) =>
     sessions.withMetadata(serverId, generation, action),
 );

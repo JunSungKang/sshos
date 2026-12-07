@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import * as fs from "node:fs/promises";
 const require = createRequire(import.meta.url);
 const {
@@ -48,6 +48,54 @@ const exists = async (path) => {
   }
 };
 export function metadataCommand(command, resolveRemote, options, metrics) {
+  if (
+    command.startsWith("/usr/bin/python3 -I -B - ") &&
+    command.endsWith("\nSSHOS_TEXT_ACCESS")
+  ) {
+    // Model an ordinary, ACL-free Linux fixture. Execute no received shell or Python.
+    const {
+      textAccessCommand,
+    } = require("../../dist/worker/remote-files/posix-access.js");
+    const [action, path, sourceId, tempPath, tempId, permissions] = words(
+      command.split("\n", 1)[0],
+    ).slice(4);
+    if (!["source", "stage", "permissions", "publish"].includes(action))
+      return null;
+    const [uid, gid, mode] = permissions.split(":").map(Number);
+    const check = {
+      action,
+      path,
+      ...(sourceId === "-" ? {} : { sourceId }),
+      ...(tempPath === "-" ? {} : { tempPath }),
+      ...(tempId === "-" ? {} : { tempId }),
+      ...(permissions === "-" ? {} : { permissions: { uid, gid, mode } }),
+    };
+    if (textAccessCommand(check) !== command) return null;
+    return async () => {
+      const src = resolveRemote(path),
+        parent = await fs.stat(dirname(src), { bigint: true });
+      const source = await fs.lstat(src, { bigint: true });
+      const id = (entry) =>
+        [parent.dev, parent.ino, entry.dev, entry.ino].join(":");
+      if (!source.isFile() || (check.sourceId && check.sourceId !== id(source)))
+        return Buffer.from("SOURCE_CHANGED\n");
+      if (action === "source") return Buffer.from(id(source) + "\n");
+      const dst = resolveRemote(tempPath),
+        temp = await fs.lstat(dst, { bigint: true });
+      if (!temp.isFile() || (check.tempId && check.tempId !== id(temp)))
+        return Buffer.from("SOURCE_CHANGED\n");
+      if (action === "permissions") {
+        if (
+          uid !== Number(source.uid) ||
+          gid !== Number(source.gid) ||
+          mode !== Number(source.mode & 0o7777n)
+        )
+          return Buffer.from("SOURCE_CHANGED\n");
+        await fs.chmod(dst, mode);
+      }
+      return Buffer.from(id(temp) + "\n");
+    };
+  }
   if (
     command.startsWith("/usr/bin/python3 -I -B - ") &&
     command.endsWith("\nSSHOS_COPY_MOVE")

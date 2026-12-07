@@ -492,6 +492,7 @@ export class ViewerReader {
       path: entry.path,
       parent: entry.parent,
       sha256: entry.sha256,
+      ...(entry.expectedFile ? { identity: entry.expectedFile.identity } : {}),
       size: entry.stat.size,
       mtime: entry.stat.mtime,
       mode: entry.stat.mode,
