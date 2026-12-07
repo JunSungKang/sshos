@@ -1,8 +1,5 @@
 export class DocumentParser {
-  private worker = new Worker(
-    new URL("./document-parser.worker.ts", import.meta.url),
-    { type: "module" },
-  );
+  private readonly worker: Worker;
   private serial = 0;
   private pending = new Map<
     number,
@@ -13,7 +10,8 @@ export class DocumentParser {
     }
   >();
   private closed = false;
-  constructor() {
+  constructor(worker = new Worker(new URL("./document-parser.worker.ts", import.meta.url), { type: "module" })) {
+    this.worker = worker;
     this.worker.onmessage = (e) => {
       const call = this.pending.get(e.data.id);
       if (!call) return;

@@ -122,6 +122,29 @@ describe("SSH metadata framing and command isolation", () => {
     });
     expect(parseListing(many, "/home").rows).toHaveLength(10000);
   });
+  it("keeps only terminated records and validates framing after the display limit", () => {
+    const row = listing([["한글", "f"]]);
+    expect(parseListing(row.subarray(0, -1), "/home", true)).toEqual({ rows: [], partial: true });
+    expect(() => parseListing(Buffer.from("/home"), "/home", true)).toThrow("PATH_CHANGED");
+    const full = listing(Array.from({ length: 10000 }, (_, i) => [String(i), "f"]));
+    expect(parseListing(full, "/home").partial).toBe(false);
+    for (const extra of ["extra", "extra\0"]) {
+      expect(() => parseListing(Buffer.concat([full, Buffer.from(extra)]), "/home")).toThrow("COMMAND_OUTPUT_INVALID");
+    }
+    const wide = listing([["😀".repeat(300), "f"]]);
+    expect(parseListing(wide, "/home").rows[0]).toMatchObject({ rawName: "", name: "😀".repeat(256) + "…", operable: false });
+  });
+  it("coalesces fragmented SSH data before returning the exact retained bytes", async () => {
+    const f = commandFixture(() => ({ hang: true }));
+    const result = runCommand(f.access, "fixed", 16384);
+    const stream = f.channels[0]!;
+    const payload = Buffer.from("가나다라마바사".repeat(500));
+    for (let p = 0; p < payload.length; p += 91) stream.emit("data", payload.subarray(p, p + 91));
+    stream.emit("exit", 0);
+    stream.emit("end");
+    stream.emit("close");
+    expect(await result).toMatchObject({ bytes: payload, truncated: false });
+  });
   it("parses exact properties including inode identity, rejects malformed fields", () => {
     const data = Buffer.from(
       ["81a4", "3", "2", "1000", "1000", "12", "1", "1", ""].join("\0"),

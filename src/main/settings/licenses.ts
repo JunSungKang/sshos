@@ -1,5 +1,5 @@
-import { readFile, open, lstat, realpath } from "node:fs/promises";
-import { constants } from "node:fs";
+import { realpath } from "node:fs/promises";
+import { readBoundedRegularFile } from "../../platform/local-files/regular-file";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -28,14 +28,9 @@ export class LicensesController {
   private async index() {
     this.manifest ??= (async () => {
       const path = resolve(this.directory, "index.json");
-      if (
-        !(await lstat(path)).isFile() ||
-        (await lstat(path)).size > 1024 * 1024
-      )
-        throw new Error("INTERNAL_ERROR");
-      const parsed = manifestSchema.parse(
-        JSON.parse(await readFile(path, "utf8")),
-      );
+      if ((await realpath(path)) !== path) throw new Error("INTERNAL_ERROR");
+      const bytes = await readBoundedRegularFile(path, 1024 * 1024);
+      const parsed = manifestSchema.parse(JSON.parse(bytes.toString("utf8")));
       if (
         new Set(parsed.entries.map((row) => row.id)).size !==
         parsed.entries.length
@@ -71,29 +66,24 @@ export class LicensesController {
     if (!entry || input.offset >= entry.bytes) throw new Error("INPUT_INVALID");
     const path = resolve(this.directory, entry.file);
     if ((await realpath(path)) !== path) throw new Error("INTERNAL_ERROR");
-    const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-    try {
-      const info = await handle.stat();
-      if (!info.isFile() || info.size !== entry.bytes)
-        throw new Error("INTERNAL_ERROR");
-      const bytes = await handle.readFile();
-      if (createHash("sha256").update(bytes).digest("hex") !== entry.sha256)
-        throw new Error("INTERNAL_ERROR");
-      let end = Math.min(input.offset + 32768, bytes.length);
-      if (end < bytes.length)
-        while (end > input.offset && (bytes[end]! & 0xc0) === 0x80) end--;
-      if (input.offset > 0 && (bytes[input.offset]! & 0xc0) === 0x80)
-        throw new Error("INPUT_INVALID");
-      return {
-        id: entry.id,
-        offset: input.offset,
-        nextOffset: end < bytes.length ? end : null,
-        text: new TextDecoder("utf-8", { fatal: true }).decode(
-          bytes.subarray(input.offset, end),
-        ),
-      };
-    } finally {
-      await handle.close();
-    }
+    const bytes = await readBoundedRegularFile(path, entry.bytes).catch(() => {
+      throw new Error("INTERNAL_ERROR");
+    });
+    if (bytes.length !== entry.bytes) throw new Error("INTERNAL_ERROR");
+    if (createHash("sha256").update(bytes).digest("hex") !== entry.sha256)
+      throw new Error("INTERNAL_ERROR");
+    let end = Math.min(input.offset + 32768, bytes.length);
+    if (end < bytes.length)
+      while (end > input.offset && (bytes[end]! & 0xc0) === 0x80) end--;
+    if (input.offset > 0 && (bytes[input.offset]! & 0xc0) === 0x80)
+      throw new Error("INPUT_INVALID");
+    return {
+      id: entry.id,
+      offset: input.offset,
+      nextOffset: end < bytes.length ? end : null,
+      text: new TextDecoder("utf-8", { fatal: true }).decode(
+        bytes.subarray(input.offset, end),
+      ),
+    };
   }
 }

@@ -13,6 +13,7 @@ import {
   type TransferStat,
 } from "../../shared/transfers";
 import { TransferIOFailure, type TransferSource } from "./runner";
+import { openRegularFile } from "../../platform/local-files/regular-file";
 import { TransferScope } from "./scope";
 import type { WritePort } from "./io";
 
@@ -109,19 +110,22 @@ export class LocalTransferFiles {
   }
   async openSource(): Promise<TransferSource> {
     await this.verifyParent();
-    const before = await this.scope.native(() =>
-      lstat(this.row.source, { bigint: true }),
-    );
-    fileStat(before);
-    const handle = await this.acquire(
-      this.row.source,
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-    );
-    const stat = await this.scope.native(() => handle.stat({ bigint: true }));
-    if (identity(before) !== identity(stat))
-      throw new TransferIOFailure("SOURCE_CHANGED");
-    fileStat(stat);
-    return this.source(handle);
+    return this.openForRead(this.row.source);
+  }
+  private openForRead(path: string, expectedIdentity?: string | null) {
+    return this.scope.native(async () => {
+      const { handle, stat } = await openRegularFile(path);
+      try {
+        fileStat(stat);
+        if (expectedIdentity !== undefined && identity(stat) !== expectedIdentity)
+          throw new TransferIOFailure("PATH_UNSUPPORTED");
+        this.handles.add(handle);
+        return this.source(handle);
+      } catch (error) {
+        await handle.close();
+        throw error;
+      }
+    });
   }
   async createTemp(): Promise<WritePort> {
     await this.verifyParent();
@@ -172,15 +176,7 @@ export class LocalTransferFiles {
   async openVerification(): Promise<TransferSource> {
     await this.tempStat();
     try {
-      const handle = await this.acquire(
-        this.row.tempPath,
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-      );
-      const stat = await this.scope.native(() => handle.stat({ bigint: true }));
-      if (identity(stat) !== this.tempIdentity)
-        throw new TransferIOFailure("PATH_UNSUPPORTED");
-      fileStat(stat);
-      return this.source(handle);
+      return await this.openForRead(this.row.tempPath, this.tempIdentity);
     } catch (error) {
       if (
         error instanceof TransferIOFailure &&

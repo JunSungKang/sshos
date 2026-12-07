@@ -122,6 +122,30 @@ describe("streaming archive listing", () => {
       (await scanArchivePreview(buf, "folder/file.txt")).member?.length,
     ).toBe(0);
   });
+  it("uses GNU and PAX definitive paths when the fixed-width name ends inside a Korean character", async () => {
+    const name = "한".repeat(40) + ".txt";
+    const data = member("placeholder", txt("원문"));
+    txt(name).copy(data, 0, 0, 100);
+    data.fill(32, 148, 156);
+    const sum = data.subarray(0, 512).reduce((v, byte) => v + byte, 0);
+    data.write(sum.toString(8).padStart(6, "0") + "\0 ", 148);
+    for (const descriptor of [
+      member("LongLink", txt(name + "\0"), "L"),
+      member("PaxHeaders", pax("path", name), "x"),
+    ]) {
+      const archive = gzip(descriptor, data);
+      expect((await scanArchivePreview(archive)).entries).toEqual([
+        { path: name, kind: "file", size: 6 },
+      ]);
+      expect((await scanArchivePreview(archive, name)).member).toEqual(new Uint8Array(txt("원문")));
+    }
+  });
+  it("uses the desktop name policy in folder breadcrumbs and selected member paths", async () => {
+    for (const name of ["notes/\u202ereadme.txt", "\u2066folder/file", "data/\ufffd", "/"]) {
+      await expect(scanArchivePreview(gzip(member(name, txt("data"))))).rejects.toThrow("ARCHIVE_INVALID");
+      expect(() => new ArchivePreviewStream(name)).toThrow("ARCHIVE_INVALID");
+    }
+  });
   it("provides partial listings at the entry and transport budget", async () => {
     const buf = gzip(
       ...Array.from({ length: 1001 }, (_, n) =>
