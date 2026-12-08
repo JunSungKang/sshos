@@ -37,10 +37,10 @@ export function ExplorerBatchDialog({
     action.kind === "paste" ? action.preview.directory : action.path;
   const title =
     action.kind === "paste"
-      ? "붙여넣기"
+      ? "Paste"
       : action.kind === "delete"
-        ? "여러 항목 영구 삭제"
-        : "선택 항목 속성";
+        ? "Permanently delete multiple items"
+        : "Selected item properties";
   useEffect(() => {
     alive.current = true;
     dialog.current?.showModal();
@@ -99,7 +99,7 @@ export function ExplorerBatchDialog({
       if (result.errorCode) throw new Error(result.errorCode);
       if (alive.current) {
         close();
-        refresh(`${completed}개 작업 완료`);
+        refresh(`Completed ${completed} operations`);
       }
     } catch (failure) {
       if (alive.current) {
@@ -113,7 +113,7 @@ export function ExplorerBatchDialog({
   const exit = () => {
     close();
     if (error)
-      refresh(`${progress}개 완료 · 현재 폴더의 항목을 다시 조회했습니다.`);
+      refresh(`Completed ${progress} items and refreshed the current folder.`);
   };
   return (
     <dialog
@@ -128,39 +128,37 @@ export function ExplorerBatchDialog({
       <h2>{title}</h2>
       <p>{server}</p>
       <code>{directory}</code>
-      <p>{rows.length}개 항목</p>
+      <p>{rows.length} items</p>
       <ul>
         {rows.map((name) => (
           <li key={name}>{name}</li>
         ))}
       </ul>
       {action.kind === "delete" && (
-        <p>선택한 항목과 하위 파일을 영구 삭제합니다.</p>
+        <p>Permanently delete the selected items and their contents.</p>
       )}
       {action.kind === "paste" && (
         <p>
-          {action.preview.mode === "cut" ? "이동" : "복사"} 대상 폴더와 항목을
-          확인하세요.
+          {action.preview.mode === "cut" ? "Move" : "Copy"} Check the destination folder and selected items.
         </p>
       )}
       {action.kind === "properties" && (
         <p>
-          폴더 {action.rows.filter((r) => r.type === "directory").length}개 ·
-          선택한 파일 용량 합계{" "}
+          Folder {action.rows.filter((r) => r.type === "directory").length} · Total selected file size{" "}
           {action.rows
             .reduce((n, r) => n + (r.type === "file" ? (r.size ?? 0) : 0), 0)
-            .toLocaleString()}{" "}
+            .toLocaleString("en-US")}{" "}
           B
         </p>
       )}
-      {busy && <p role="status">서버에서 작업 중…</p>}
+      {busy && <p role="status">Working on server…</p>}
       {action.kind === "delete" && !deletion && !error && (
-        <p role="status">서버에서 삭제 대상 확인 중…</p>
+        <p role="status">Checking items to delete on server…</p>
       )}
       {error && (
         <>
           <p>
-            {progress} / {rows.length}개 완료
+            {progress} / {rows.length} completed
           </p>
           <ErrorPanel error={error} phase={null} target={null} />
         </>
@@ -171,11 +169,11 @@ export function ExplorerBatchDialog({
           disabled={busy || (action.kind === "delete" && !deletion)}
           onClick={() => void confirm()}
         >
-          확인하고 작업 시작
+          Confirm and start
         </button>
       )}
       <button type="button" disabled={busy} onClick={exit}>
-        {action.kind === "properties" || error ? "닫기" : "취소"}
+        {action.kind === "properties" || error ? "Close" : "Cancel"}
       </button>
     </dialog>
   );

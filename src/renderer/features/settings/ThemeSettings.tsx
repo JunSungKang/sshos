@@ -21,18 +21,17 @@ export function ThemeSettings({
       aria-labelledby="appearance-heading"
     >
       <div className="settings-section-heading">
-        <h3 id="appearance-heading">테마와 색상</h3>
+        <h3 id="appearance-heading">Themes and colors</h3>
         <p>
-          배경 무늬와 색을 함께 선택하세요. 선택한 테마는 바로 적용되고 다음
-          실행에도 유지됩니다.
+          Choose a background pattern and palette. The theme applies immediately and persists after restart.
         </p>
       </div>
       <div className="appearance-layout">
         <div className="appearance-choice">
-          <label htmlFor="theme-choice">앱 테마</label>
+          <label htmlFor="theme-choice">App theme</label>
           <select
             id="theme-choice"
-            aria-label="테마"
+            aria-label="Theme"
             value={value}
             disabled={disabled}
             onChange={(event) => {
@@ -44,16 +43,16 @@ export function ThemeSettings({
           >
             {themes.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.label} 테마
+                {item.label} Theme
               </option>
             ))}
           </select>
           <p>{theme.description}</p>
-          <small>Desktop · Console · 탐색기 · 설정에 함께 적용됩니다.</small>
+          <small>Applies to Desktop, Console, file explorers, and Settings.</small>
         </div>
         <div
           className="theme-preview"
-          aria-label="선택한 테마 미리보기"
+          aria-label="Preview selected theme"
           style={{
             background: theme.colors.background,
             color: theme.colors.text,
@@ -65,7 +64,7 @@ export function ThemeSettings({
             style={{ background: theme.colors.raised }}
           >
             <strong>sshOS</strong>
-            <span>{theme.scheme === "dark" ? "다크" : "라이트"}</span>
+            <span>{theme.scheme === "dark" ? "Dark" : "Light"}</span>
           </div>
           <div className="theme-preview-scene" aria-hidden="true">
             <i className="preview-folder" />
@@ -105,7 +104,7 @@ export function ThemeSettings({
                 color: theme.colors.onAccent,
               }}
             >
-              선택한 테마
+              Selected theme
             </span>
           </div>
         </div>

@@ -21,30 +21,29 @@ export function WindowList({
     <dialog
       ref={dialog}
       className="window-list-dialog"
-      aria-label="열린 창 목록"
+      aria-label="Open windows"
       onCancel={(event) => {
         event.preventDefault();
         dismiss();
       }}
     >
-      <h2>창 한도에 도달했습니다</h2>
+      <h2>Window limit reached</h2>
       <p>
-        전체12개 · 파일6개 · 뷰어4개 한도입니다. 열린 창을 선택하거나 사용하지
-        않는 창을 닫은 뒤 새 작업을 다시 요청하세요.
+        You can open 12 windows in total, including up to 6 file windows and 4 viewers. Select an open window or close one and try again.
       </p>
       <ul>
         {rows.map((row) => (
           <li key={row.windowId}>
             <span>
               {title(row)}
-              {row.mode === "minimized" ? " · 최소화됨" : ""}
+              {row.mode === "minimized" ? " · Minimized" : ""}
             </span>
-            <button onClick={() => select(row.windowId)}>창으로 이동</button>
-            <button onClick={() => closeWindow(row)}>이 창 닫기</button>
+            <button onClick={() => select(row.windowId)}>Go to window</button>
+            <button onClick={() => closeWindow(row)}>Close this window</button>
           </li>
         ))}
       </ul>
-      <button onClick={dismiss}>목록 닫기</button>
+      <button onClick={dismiss}>Close list</button>
     </dialog>
   );
 }

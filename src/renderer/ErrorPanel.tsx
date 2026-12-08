@@ -19,13 +19,13 @@ export function ErrorPanel({
     ...(outcome ? { outcome } : {}),
   });
   return (
-    <section role="alert" className="error-panel" aria-label="요청 오류">
+    <section role="alert" className="error-panel" aria-label="Request failed">
       <strong>{value.userMessage}</strong>
       <dl>
-        <dt>마지막 확인 단계</dt>
-        <dd>{value.confirmedPhase ?? "확인된 단계 없음"}</dd>
-        <dt>영향 대상</dt>
-        <dd>{value.affectedTarget ?? "대상 정보 없음"}</dd>
+        <dt>Last confirmed step</dt>
+        <dd>{value.confirmedPhase ?? "No confirmed steps"}</dd>
+        <dt>Affected item</dt>
+        <dd>{value.affectedTarget ?? "No target details"}</dd>
       </dl>
       <ul>
         {value.actions.map((action) => (
@@ -33,9 +33,9 @@ export function ErrorPanel({
         ))}
       </ul>
       <details>
-        <summary tabIndex={0}>기술 상세</summary>
+        <summary tabIndex={0}>Technical details</summary>
         <code>{value.technicalDetails.code}</code>
-        <p>원문 stack·SSH debug·인증정보를 포함하지 않습니다.</p>
+        <p>Raw stack traces, SSH debug output, and credentials are excluded.</p>
       </details>
     </section>
   );

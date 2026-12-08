@@ -35,7 +35,7 @@ export class TerminalInputQueue {
     if (!bytes.length) return true;
     if (this.bytes + bytes.length > 65536) {
       this.fault(
-        `입력 전송 대기 한도에 도달했습니다. 새 ${bytes.length}byte는 전송하지 않았습니다.`,
+        `Input queue full. The new ${bytes.length} bytes were not sent.`,
       );
       return false;
     }
@@ -101,7 +101,7 @@ export class TerminalInputQueue {
         this.failed = true;
         this.enabled = false;
         this.fault(
-          "입력 전송 결과를 확인하지 못했습니다. 대기 입력을 자동 재전송하지 않습니다. 표시 복구 또는 세션 닫기를 선택하세요.",
+          "Could not confirm input delivery. Queued input will not be resent automatically. Restore the display or close the session.",
         );
         for (const waiter of this.waiters.splice(0)) waiter();
       }

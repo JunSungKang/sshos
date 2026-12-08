@@ -654,15 +654,15 @@ export class MutationController {
     return {
       ...row,
       source:
-        row.direction === "upload" ? `로컬 · ${name(row.source)}` : row.source,
+        row.direction === "upload" ? `Local · ${name(row.source)}` : row.source,
       destination:
         row.direction === "download"
-          ? `로컬 · ${name(row.destination)}`
+          ? `Local · ${name(row.destination)}`
           : row.destination,
-      localParent: "로컬 선택 폴더",
+      localParent: "Selected local folder",
       tempPath:
         row.direction === "download"
-          ? `로컬 · ${name(row.tempPath)}`
+          ? `Local · ${name(row.tempPath)}`
           : row.tempPath,
     };
   }

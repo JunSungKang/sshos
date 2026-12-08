@@ -25,7 +25,7 @@ export async function checkPackagedSSH(path) {
     const { default: executablePath } = await import('electron');
     application = await electron.launch({ executablePath, args: [`--user-data-dir=${env.SSHOS_RUNTIME_ROOT}`, root], cwd: root, env, timeout: 20000 });
     const page = await application.firstWindow();
-    await page.getByTestId('engine-state').filter({ hasText: '연결 엔진 준비됨' }).waitFor({ timeout: 20000 });
+    await page.getByTestId('engine-state').filter({ hasText: 'Connection engine ready' }).waitFor({ timeout: 20000 });
 
     const run = (commands) => application.evaluate(async ({ utilityProcess }, { archive, epoch, commands }) => {
       const worker = utilityProcess.fork(`${archive}/dist/worker/index.js`, [epoch], { stdio: 'ignore', serviceName: 'sshOS archived SSH verification' });

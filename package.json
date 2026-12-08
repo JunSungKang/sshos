@@ -3,7 +3,7 @@
   "productName": "sshOS",
   "version": "0.1.0",
   "private": true,
-  "description": "sshOS(\uc2dc\uc624\uc2a4): client-only SSH desktop workspace",
+  "description": "sshOS: client-only SSH desktop workspace",
   "license": "AGPL-3.0-only",
   "author": "JunSungKang",
   "main": "dist/main/index.js",

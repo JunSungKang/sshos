@@ -92,7 +92,7 @@ export class SettingsController {
       }
       if (action === "settings:update") {
         const settings = z
-          .object({ language: z.literal("ko"), saveSecrets: z.boolean() })
+          .object({ language: z.literal("en"), saveSecrets: z.boolean() })
           .strict()
           .parse(payload);
         await repo.store.update((state) => {

@@ -21,15 +21,15 @@ export function ServerWorkspaces({
   return (
     <section
       className="server-workspaces"
-      aria-label="서버 작업 공간"
+      aria-label="Server workspaces"
       data-selected-server={selectedId ?? ""}
     >
       <div className="server-workspaces-heading">
-        <h2>연결된 서버</h2>
+        <h2>Connected servers</h2>
         <button
           className="workspace-clear"
-          aria-label="서버 선택 해제"
-          title="서버 선택 해제 · 연결은 유지됩니다"
+          aria-label="Deselect server"
+          title="Deselect server and stay connected"
           disabled={!selectedId}
           onClick={() => select(null)}
         >
@@ -38,7 +38,7 @@ export function ServerWorkspaces({
       </div>
       {sessions.length === 0 ? (
         <p className="workspace-list-empty">
-          서버에 연결하면 여기에 표시됩니다.
+          Connected servers appear here.
         </p>
       ) : (
         <div className="server-workspaces-list">
@@ -78,7 +78,7 @@ function WorkspaceButton({
       data-server-id={row.serverId}
       data-state={row.status}
       aria-pressed={selected}
-      aria-label={`${row.serverName} · ${endpoint} 작업 공간`}
+      aria-label={`${row.serverName} · ${endpoint} workspace`}
       title={`${row.serverName}\n${endpoint}\n${connectionStatusLabel(row.status)}`}
       onClick={() => select(row.serverId)}
     >
@@ -91,7 +91,7 @@ function WorkspaceButton({
         <small>
           <i className="connection-dot" />
           {target["data-relay-ready"]
-            ? "여기에 복사"
+            ? "Copy here"
             : connectionStatusLabel(row.status)}
         </small>
       </span>

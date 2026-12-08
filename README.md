@@ -1,6 +1,6 @@
 <img src="src/renderer/public/sshos-icon.png" width="72" height="72" alt="">
 
-# sshOS(시오스)
+# sshOS
 
 sshOS gives your SSH account a desktop. Connect to a Linux server from Windows or macOS and your home directory opens as a file explorer. Double-click a file to read it, or switch to **Console** to run a command on the same server. The windows run on your computer. The server needs an existing SSH service and account. There is no sshOS agent or database to install.
 
@@ -30,12 +30,10 @@ npm start
 
 ### Connect to your first server
 
-The interface currently uses Korean labels.
-
-1. Open **Connect** in the left sidebar and choose **서버 추가** (Add server).
-2. Enter a display name, host, SSH port (usually `22`) and username. Choose **비밀번호** (Password) or **SSH 개인키** (SSH private key). For a key, use **개인키 선택** (Choose private key) to select the file on your computer. Select **서버 등록** (Save server).
-3. Select **연결** (Connect) on the server card. In the dialog, enter the account password or the key's passphrase. Leave the field empty for an unencrypted key. Select **연결** again.
-4. On first connection, compare the displayed SHA-256 host fingerprint with one you obtained from the server administrator through a trusted channel. If they match, choose **지문을 확인하고 연결** (Confirm fingerprint and connect).
+1. Open **Connect** in the left sidebar and choose **Add server**.
+2. Enter a display name, host, SSH port (usually `22`) and username. Choose **Password** or **SSH private key**. For a key, use **Choose private key** to select the file on your computer. Select **Save server**.
+3. Select **Connect** on the server card. In the dialog, enter the account password or the key's passphrase. Leave the field empty for an unencrypted key. Select **Connect** again.
+4. On first connection, compare the displayed SHA-256 host fingerprint with one you obtained from the server administrator through a trusted channel. If they match, choose **Confirm fingerprint and connect**.
 5. **Desktop** opens at the remote account's home directory (`~/`). Double-click a folder to enter it. Use the terminal icon at the bottom right to switch to **Console**.
 
 ## Working with remote files
@@ -43,7 +41,7 @@ The interface currently uses Korean labels.
 | Task | How it works |
 | --- | --- |
 | Browse and organize | Navigate by tree or address bar. Copy, move, rename or delete files and folders. Use Refresh to pick up changes made by another session. |
-| Read and edit | Double-click UTF-8 text to read it. Choose **편집** (Edit), then **저장** (Save) to write changes to the server. |
+| Read and edit | Double-click UTF-8 text to read it. Choose **Edit**, then **Save** to write changes to the server. |
 | Preview a file | Open images, PDFs, Excel workbooks (`.xls` and `.xlsx`) and static HTML in the app. Inspect a `.tar.gz` or `.tgz` archive before extracting it. |
 | Transfer a file | Upload or download in the background and follow transfer and SHA-256 verification progress. To copy one file between two connected servers, sshOS stages it on your computer. The servers only need to be reachable from your computer. |
 | Use the shell | Open terminal tabs in **Console** for interactive programs such as `vi`. Switch back to **Desktop** to continue browsing. |

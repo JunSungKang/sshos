@@ -20,7 +20,7 @@ describe("built-in appearance catalogue", () => {
     expect(themes.map((theme) => theme.id)).toEqual([...themeIds]);
     expect(contrastRatio("#000000", "#FFFFFF")).toBe(21);
     expect(themes.find((theme) => theme.id === "fantasy")?.label).toBe(
-      "판타지",
+      "Fantasy",
     );
     for (const value of [
       "dragonball",

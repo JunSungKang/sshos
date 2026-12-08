@@ -307,16 +307,16 @@
   font-style: normal;
   font-weight: 650;
 }
-#root .office-item .entry-file[data-kind="Excel 문서"] {
+#root .office-item .entry-file[data-kind="Excel workbook"] {
   color: color-mix(in srgb, var(--text) 55%, #2b9471);
 }
-#root .office-item .entry-file[data-kind="PDF 문서"] {
+#root .office-item .entry-file[data-kind="PDF document"] {
   color: color-mix(in srgb, var(--text) 55%, #c25050);
 }
-#root .office-item .entry-file[data-kind="웹페이지"] {
+#root .office-item .entry-file[data-kind="Web page"] {
   color: color-mix(in srgb, var(--text) 55%, #578fc3);
 }
-#root .office-item .entry-file[data-kind$="이미지"] {
+#root .office-item .entry-file[data-kind$="image"] {
   color: color-mix(in srgb, var(--text) 55%, #996ac0);
 }
 #root .office-list .office-item .office-name i {

@@ -75,9 +75,9 @@ export class TransferSelections {
       generation = this.generation;
     return this.gate.run(win.webContents.id, async () => {
       const result = await this.picker(win, {
-        title: "업로드할 일반 파일 선택",
+        title: "Choose a file to upload",
         message:
-          "로컬 일반 파일만 지원합니다. 링크·네트워크 공유·특수 파일은 지원하지 않습니다.",
+          "Select a regular local file. Links, network shares, and special files are unsupported.",
         properties: ["openFile", "multiSelections"],
       });
       this.current(win, generation);
@@ -132,9 +132,9 @@ export class TransferSelections {
       generation = this.generation;
     return this.gate.run(win.webContents.id, async () => {
       const result = await this.picker(win, {
-        title: "다운로드할 로컬 폴더 선택",
+        title: "Choose a download folder",
         message:
-          "로컬 일반 폴더만 지원합니다. 링크·네트워크 공유·cloud placeholder는 지원하지 않습니다.",
+          "Select a local folder. Links, network shares, and cloud placeholders are unsupported.",
         properties: ["openDirectory"],
       });
       this.current(win, generation);

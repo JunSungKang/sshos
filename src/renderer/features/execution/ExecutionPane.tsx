@@ -9,15 +9,15 @@ import { GUILogBuffer, type LogLine } from "./gui-log-buffer";
 import { ExecutionActionDialog } from "../../ExecutionActionDialog";
 import { scheduleViewerFrame } from "../viewers/viewer-stream-scheduler";
 const labels: Record<string, string> = {
-  prepared: "실행 준비 중",
-  dispatching: "실행 요청 중",
-  running: "실행 요청 수락",
-  stop_requested: "중지 요청 전송",
-  stop_unconfirmed: "중지 결과 확인 못함",
-  exited: "종료 정보 및 채널 종료 확인",
-  result_unknown: "실행 결과 확인 불가",
-  cancelled_not_sent: "실행 요청 전 취소",
-  rejected: "서버가 실행 요청 거절",
+  prepared: "Preparing to run",
+  dispatching: "Requesting execution",
+  running: "Execution request accepted",
+  stop_requested: "Stop request sent",
+  stop_unconfirmed: "Stop outcome unconfirmed",
+  exited: "Exit information and channel closure confirmed",
+  result_unknown: "Execution outcome unknown",
+  cancelled_not_sent: "Canceled before execution",
+  rejected: "Server rejected execution",
 };
 export function ExecutionPane({
   windowId,
@@ -181,9 +181,9 @@ export function ExecutionPane({
   const first = Math.max(0, Math.floor(scroll / 20) - 10),
     row = descriptor?.runtime.receipt;
   return (
-    <section className="execution-pane" aria-label="실행 출력">
+    <section className="execution-pane" aria-label="Program output">
       <div className="execution-toolbar">
-        <strong>{row ? labels[row.phase] : "실행 상태 확인 중"}</strong>
+        <strong>{row ? labels[row.phase] : "Checking program status"}</strong>
         <button
           disabled={
             !descriptor?.runtime.active ||
@@ -192,13 +192,13 @@ export function ExecutionPane({
           }
           onClick={() => preview("stop")}
         >
-          중지 요청
+          Request stop
         </button>
         <button
           disabled={!descriptor?.runtime.active}
           onClick={() => preview("close_channel")}
         >
-          채널 닫기
+          Close channel
         </button>
       </div>
       {row && (
@@ -212,27 +212,25 @@ export function ExecutionPane({
       {row?.exitObserved && (
         <p className="execution-status">
           {row.exitCode !== null
-            ? `종료 코드 ${row.exitCode}`
-            : `종료 신호 ${row.exitSignal}`}{" "}
-          · {row.channelClosed ? "채널 종료 확인" : "채널 종료 미확인"} · 업무
-          성공을 판정하지 않습니다.
+            ? `Exit code ${row.exitCode}`
+            : `Exit signal ${row.exitSignal}`}{" "}
+          · {row.channelClosed ? "Channel closure confirmed" : "Channel closure unconfirmed"} · Check the output to confirm the result.
         </p>
       )}
       {descriptor?.runtime.recordPending && (
-        <p className="execution-status">관측 기록 저장 중</p>
+        <p className="execution-status">Saving observed status</p>
       )}
       {descriptor?.runtime.recordError && (
         <p className="file-warning">
-          기록 저장 실패 · 화면의 관측 정보와 디스크 기록이 다를 수 있습니다.
+          Could not save the record. The displayed status may differ from the saved record.
         </p>
       )}
       {descriptor?.runtime.cleanupPending && (
-        <p className="file-warning">채널 정리 확인 대기 · 슬롯을 유지합니다.</p>
+        <p className="file-warning">Waiting for channel cleanup. The slot is still reserved.</p>
       )}
       {descriptor && !descriptor.outputAvailable && (
         <p className="file-warning">
-          이 세션의 메모리 출력이 없습니다. 저장된 관측 정보만 표시하며 실행을
-          재요청하지 않습니다.
+          No output remains in memory for this session. Showing the saved status without running the program again.
         </p>
       )}
       {(error || row?.errorCode) && (
@@ -247,13 +245,13 @@ export function ExecutionPane({
       )}
       {omitted && (
         <p className="execution-status">
-          이전 출력 생략 · 메모리 또는 표시 한도에 도달했습니다.
+          Earlier output omitted because the memory or display limit was reached.
         </p>
       )}
       <div
         ref={viewport}
         className="execution-lines"
-        aria-label="프로그램 출력 로그"
+        aria-label="Program output log"
         onScroll={(event) => {
           setScroll(event.currentTarget.scrollTop);
           tail.current =
@@ -284,7 +282,7 @@ export function ExecutionPane({
       </div>
       {lines.length === 0 && descriptor?.runtime.active && (
         <p className="execution-status">
-          출력 없음 · stdin을 기다리는 프로그램도 계속 대기할 수 있습니다.
+          No output. A program waiting for input may remain active.
         </p>
       )}
       {action && (

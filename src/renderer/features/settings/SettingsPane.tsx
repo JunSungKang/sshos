@@ -44,10 +44,10 @@ function DesktopScaleControl({ value, disabled, save }: {
   const shown = draft ?? value;
   return (
     <label className="desktop-scale-setting">
-      <span>Desktop 표시 배율 <output>{shown}%</output></span>
+      <span>Desktop display scale <output>{shown}%</output></span>
       <span className="desktop-scale-range">
         <small aria-hidden="true">70%</small>
-        <input ref={input} aria-label="Desktop 표시 배율" aria-valuetext={`${shown}%`}
+        <input ref={input} aria-label="Desktop display scale" aria-valuetext={`${shown}%`}
           type="range" min={70} max={150} step={5} disabled={disabled} value={shown}
           onChange={(event) => setDraft(event.currentTarget.valueAsNumber)} />
         <small aria-hidden="true">150%</small>
@@ -128,13 +128,13 @@ export function SettingsPane({
     <section className="app-content settings-pane">
       <div className="settings-intro">
         <div>
-          <h2>sshOS(시오스)</h2>
-          <p>버전 {version} · 프로젝트 라이선스 AGPL-3.0-only</p>
+          <h2>sshOS</h2>
+          <p>Version {version} · Project license AGPL-3.0-only</p>
         </div>
-        <button onClick={() => setLicensesOpen(true)}>오픈소스 라이선스</button>
+        <button onClick={() => setLicensesOpen(true)}>Open source licenses</button>
       </div>
       {licensesOpen && <LicenseDialog close={() => setLicensesOpen(false)} />}
-      {error && <ErrorPanel error={error} phase={null} target={"로컬 설정"} />}
+      {error && <ErrorPanel error={error} phase={null} target={"Local settings"} />}
       <ThemeSettings
         value={preferences?.theme ?? "chocolate"}
         disabled={busy || !preferences}
@@ -142,8 +142,8 @@ export function SettingsPane({
       />
       <section className="settings-section">
         <div className="settings-section-heading">
-          <h3>화면과 파일</h3>
-          <p>파일 목록의 표시 방식을 정합니다.</p>
+          <h3>Display and files</h3>
+          <p>Choose how files appear in the explorer.</p>
         </div>
         <DesktopScaleControl
           value={preferences?.desktopScale ?? 90}
@@ -168,29 +168,28 @@ export function SettingsPane({
             }}
           />
           <span>
-            <strong>숨김파일 보기</strong>
+            <strong>Show hidden files</strong>
             <small>
-              Desktop과 모든 탐색기에 적용하며 다음 실행에도 유지합니다.
+              Applies to Desktop and all explorer windows and persists after restart.
             </small>
           </span>
         </label>
       </section>
       <section className="settings-section">
         <div className="settings-section-heading">
-          <h3>저장 호스트 지문</h3>
+          <h3>Saved host fingerprints</h3>
           <p>
-            삭제를 승인하면 해당 endpoint의 모든 연결과 대기 작업을 종료합니다.
-            다음 연결에는 지문을 다시 승인해야 합니다.
+            Removing a fingerprint closes all connections and queued tasks for that endpoint. Verify the fingerprint again on the next connection.
           </p>
         </div>
-        {data?.hostTrust.length === 0 && <p>저장한 지문 없음</p>}
+        {data?.hostTrust.length === 0 && <p>No saved fingerprints</p>}
         {data?.hostTrust.map((row) => (
           <article key={row.endpoint} className="settings-record">
             <div>
               <strong>{row.endpoint}</strong>
               <code>{row.fingerprint}</code>
               <p>
-                {row.trusted ? "사용자 승인됨" : "복구본 · 재승인 필요"} ·{" "}
+                {row.trusted ? "Approved by user" : "Recovered copy · Approval required"} ·{" "}
                 {row.approvedAt}
               </p>
             </div>
@@ -202,20 +201,19 @@ export function SettingsPane({
                 );
               }}
             >
-              연결 해제 후 지문 삭제
+              Disconnect and remove fingerprint
             </button>
           </article>
         ))}
       </section>
       <section className="settings-section">
         <div className="settings-section-heading">
-          <h3>저장 인증정보</h3>
+          <h3>Saved credentials</h3>
           <p>
-            비밀번호와 키 passphrase 원문은 표시하지 않습니다. 삭제는 해당
-            프로필의 작업과 연결을 종료한 뒤 로컬 암호문을 지웁니다.
+            Passwords and key passphrases are hidden. Removal closes this profile's tasks and connections before deleting the encrypted local credentials.
           </p>
         </div>
-        {data?.savedSecrets.length === 0 && <p>저장한 인증정보 없음</p>}
+        {data?.savedSecrets.length === 0 && <p>No saved credentials</p>}
         {data?.savedSecrets.map((row) => (
           <article key={row.profileId} className="settings-record">
             <div>
@@ -223,8 +221,8 @@ export function SettingsPane({
               <p>
                 {row.username}@{row.endpoint} ·{" "}
                 {row.authentication === "password"
-                  ? "비밀번호"
-                  : "키 passphrase"}
+                  ? "Password"
+                  : "Key passphrase"}
               </p>
             </div>
             <button
@@ -235,18 +233,16 @@ export function SettingsPane({
                 );
               }}
             >
-              연결 해제 후 저장 인증정보 삭제
+              Disconnect and remove saved credentials
             </button>
           </article>
         ))}
       </section>
       <section className="settings-section">
         <div className="settings-section-heading">
-          <h3>진단과 개인정보</h3>
+          <h3>Diagnostics and privacy</h3>
           <p>
-            기본 로그는 고정 오류 코드·작업 ID·상태·시간·버전만 기록합니다.
-            서버·경로가 남는 작업 기록은 별도로 로컬에 저장됩니다. 진단에는 서버
-            주소·사용자명·경로·인증정보·파일·명령·터미널 본문을 넣지 않습니다.
+            Default logs contain error codes, task IDs, states, times, and versions. Task records containing server and path details are stored separately on this device. Diagnostics exclude server addresses, usernames, paths, credentials, file contents, commands, and terminal text.
           </p>
         </div>
         <button
@@ -258,7 +254,7 @@ export function SettingsPane({
             });
           }}
         >
-          진단 미리보기
+          Preview diagnostics
         </button>
         {diagnosticNotice && <p role="status">{diagnosticNotice}</p>}
         {preview && (
@@ -270,10 +266,9 @@ export function SettingsPane({
               closePreview();
             }}
           >
-            <h3>내보낼 진단 내용</h3>
+            <h3>Diagnostics to export</h3>
             <p>
-              아래 JSON만 저장합니다. 기존 파일은 덮어쓰지 않습니다.
-              미리보기는60초 후 만료합니다.
+              Only the JSON below will be saved. Existing files are preserved. The preview expires after 60 seconds.
             </p>
             <pre tabIndex={0}>{preview.json}</pre>
             <div className="dialog-actions">
@@ -288,16 +283,16 @@ export function SettingsPane({
                     setPreview(null);
                     setDiagnosticNotice(
                       result.saved
-                        ? "진단 파일을 저장했습니다."
-                        : "저장을 취소했습니다.",
+                        ? "Diagnostics saved."
+                        : "Save canceled.",
                     );
                   });
                 }}
               >
-                저장 위치 선택
+                Choose save location
               </button>
               <button disabled={busy} onClick={closePreview}>
-                닫기
+                Close
               </button>
             </div>
           </dialog>
@@ -305,10 +300,9 @@ export function SettingsPane({
       </section>
       <section className="settings-section">
         <div className="settings-section-heading">
-          <h3>인증정보 저장</h3>
+          <h3>Credential storage</h3>
           <p>
-            연결할 때마다 저장 여부를 직접 선택합니다. 초기 기본값은 저장 안
-            함입니다.
+            Choose whether to save credentials each time you connect. Saving is off by default.
           </p>
         </div>
       </section>

@@ -69,7 +69,7 @@ try {
   page.setDefaultTimeout(20000);
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   const profileId = await page.evaluate(async (port) => {
     const profile = await window.sshOS.profile.create({
@@ -85,7 +85,7 @@ try {
     });
     return profile.id;
   }, fixture.port);
-  await page.getByRole("button", { name: "지문을 확인하고 연결" }).click();
+  await page.getByRole("button", { name: "Confirm fingerprint and connect" }).click();
   await expect
     .poll(() =>
       page.evaluate(async () =>
@@ -98,10 +98,10 @@ try {
   let launcher = page.getByRole("button", { name: "Console", exact: true });
   await launcher.click();
   let first = page.getByRole("region", {
-    name: "터미널 1 · 수명 검사",
+    name: "Terminal 1 · 수명 검사",
     exact: true,
   });
-  await first.getByText("입력 가능", { exact: true }).waitFor();
+  await first.getByText("Input enabled", { exact: true }).waitFor();
   const before = await page.evaluate(async () => ({
     runtime: await window.sshOS.lifecycle.getSnapshot(),
     session: (await window.sshOS.session.list()).sessions[0],
@@ -120,7 +120,7 @@ try {
   const metric = page.getByTestId("ssh-response");
   // A pre-focus sample may have just closed. Allow the full five-second
   // cooldown, scheduling tick and SSH round trip before expecting a new sample.
-  await expect(metric).toContainText(/SSH 응답 \d+ ms/u, { timeout: 12000 });
+  await expect(metric).toContainText(/SSH response \d+ ms/u, { timeout: 12000 });
   let snapshot = await page.evaluate(() =>
     window.sshOS.lifecycle.getSnapshot(),
   );
@@ -128,7 +128,7 @@ try {
   assert.ok(snapshot.probe.sample.elapsedMs >= 60);
   assert.ok(
     (await metric.getAttribute("title")).includes(
-      "네트워크와 서버 처리 시간이 포함됩니다.",
+      "network and server processing time",
     ),
   );
   await page.screenshot({
@@ -140,7 +140,7 @@ try {
     app.__probeFocused = false;
     BrowserWindow.getAllWindows()[0].emit("blur");
   });
-  await expect(metric).toContainText("측정 일시 중지");
+  await expect(metric).toContainText("Measurement paused");
   assert.equal(
     (await page.evaluate(() => window.sshOS.lifecycle.getSnapshot())).probe
       .sample,
@@ -155,10 +155,10 @@ try {
   await expect
     .poll(() => attempts.length, { timeout: 15000 })
     .toBe(firstCount + 1);
-  await expect(metric).toContainText(/SSH 응답 \d+ ms/u);
+  await expect(metric).toContainText(/SSH response \d+ ms/u);
   assert.ok(attempts.at(-1).at - lastAt >= 5000);
   await page
-    .getByRole("button", { name: "서버 선택 해제", exact: true })
+    .getByRole("button", { name: "Deselect server", exact: true })
     .click();
   await expect
     .poll(() =>
@@ -190,7 +190,7 @@ try {
       ),
     )
     .toBe(secondId);
-  await expect(metric).toContainText(/SSH 응답 \d+ ms/u);
+  await expect(metric).toContainText(/SSH response \d+ ms/u);
   assert.equal(fixture.metrics.shells, 1);
   assert.equal(
     (await page.evaluate(() => window.sshOS.desktop.getWindowSnapshot())).find(
@@ -206,7 +206,7 @@ try {
     app.__probeFocused = true;
     window.emit("focus");
   });
-  await expect(metric).toContainText("SSH 응답 지연", { timeout: 18000 });
+  await expect(metric).toContainText("Slow SSH response", { timeout: 18000 });
   assert.equal(
     (await page.evaluate(() => window.sshOS.lifecycle.getSnapshot())).probe
       .sample,
@@ -223,7 +223,7 @@ try {
     app.__probeFocused = true;
     window.emit("focus");
   });
-  await expect(metric).toContainText("응답시간 측정 불가", { timeout: 15000 });
+  await expect(metric).toContainText("Response time unavailable", { timeout: 15000 });
   const rejected = attempts.length;
   await page.waitForTimeout(5500);
   assert.equal(attempts.length, rejected);

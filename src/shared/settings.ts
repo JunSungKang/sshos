@@ -3,7 +3,7 @@ import { themeIdSchema } from "./themes";
 export const desktopScaleSchema = z.int().min(70).max(150).multipleOf(5);
 export const settingsViewSchema = z
   .object({
-    language: z.literal("ko"),
+    language: z.literal("en"),
     saveSecrets: z.boolean(),
     showHiddenFiles: z.boolean().default(false),
     theme: themeIdSchema.default("chocolate"),

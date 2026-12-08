@@ -40,9 +40,9 @@ describe("fixed structured error presentation", () => {
   });
   it("uses download-specific messages while retaining the operation's error code", () => {
     const cases = [
-      ["SOURCE_CHANGED", "원격 원본"],
-      ["VERIFY_MISMATCH", "로컬 임시 파일"],
-      ["NAME_CONFLICT", "같은 이름"],
+      ["SOURCE_CHANGED", "remote source"],
+      ["VERIFY_MISMATCH", "local temporary file"],
+      ["NAME_CONFLICT", "already exists at the local destination"],
     ] as const;
     for (const [code, text] of cases) {
       const result = presentError(code, { download: true });

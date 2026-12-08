@@ -97,7 +97,7 @@ describe("Explorer ordering and metadata", () => {
     expect(fileSize(entries[4]!)).toBe("—");
     expect(fileSize(entry("zero", "file", 0, 0))).toBe("0 B");
     expect(fileSize(entry("large", "file", 1500000, 0))).toBe("1.5 MB");
-    expect(fileKind(entry("backup.TAR.GZ", "file", 1, 0))).toBe("압축 파일");
+    expect(fileKind(entry("backup.TAR.GZ", "file", 1, 0))).toBe("Archive");
     expect(modifiedDate(entries[4]!)).toBe("—");
   });
 });
@@ -131,7 +131,7 @@ describe("Explorer address and navigation", () => {
   });
   it("matches the home boundary by directory and retains clickable canonical paths", () => {
     expect(breadcrumbs(dir, home)).toEqual([
-      { label: "내 홈", path: home },
+      { label: "My home", path: home },
       { label: "docs", path: dir },
     ]);
     expect(breadcrumbs(home + "2", home).map((c) => c.path)).toEqual([
@@ -140,7 +140,7 @@ describe("Explorer address and navigation", () => {
       home + "2",
     ]);
     expect(breadcrumbs("/etc", "/")).toEqual([
-      { label: "내 홈", path: "/" },
+      { label: "My home", path: "/" },
       { label: "etc", path: "/etc" },
     ]);
   });

@@ -25,42 +25,38 @@ export function TerminalPasteDialog({
     <dialog
       ref={dialog}
       className="connection-dialog terminal-paste-dialog"
-      aria-label="터미널 붙여넣기 확인"
+      aria-label="Confirm terminal paste"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) cancel();
       }}
     >
       <h2>
-        {preview.terminalName} {file ? "텍스트 파일 입력" : "붙여넣기"}
+        {file ? "Insert text file into" : "Paste into"} {preview.terminalName}
       </h2>
       <p>
         {preview.serverName} · {preview.endpoint}
       </p>
       <p>
-        {preview.byteLength.toLocaleString()} UTF-8 byte · ␍=CR, ␊=LF, ␉=TAB.
-        내용을 그대로 전송하며 줄바꿈을 추가하지 않습니다.
+        {preview.byteLength.toLocaleString("en-US")} UTF-8 bytes · ␍=CR, ␊=LF, ␉=TAB. Text is sent as shown without adding a newline.
       </p>
       {file && (
         <p>
           {preview.text.split("\n").length -
             Number(preview.text.endsWith("\n"))}
-          줄 · 마지막 줄바꿈 {preview.text.endsWith("\n") ? "있음" : "없음"} ·
-          브래킷 붙여넣기 {preview.fileBracketed ? "켜짐" : "꺼짐"} · ␠=공백
+          lines · Final newline {preview.text.endsWith("\n") ? "Present" : "None"} · Bracketed paste {preview.fileBracketed ? "On" : "Off"} · ␠=space
         </p>
       )}
       {file && (
         <p>
-          파일에 적힌 표시 기호와 다른 공백은 유니코드 번호로, 역슬래시는 두
-          개로 표시합니다.
+          Literal marker characters and other whitespace are shown as Unicode code points. Backslashes are doubled.
         </p>
       )}
       <pre>
         {file ? visibleFilePaste(preview.text) : visiblePaste(preview.text)}
       </pre>
       <p>
-        붙여넣기는 이 서버와 터미널에 고정됩니다. 원격 셸에서 명령이 실행될 수
-        있습니다.
+        This paste is tied to this server and terminal. Pasting into a remote shell may run commands.
       </p>
       {error && (
         <ErrorPanel error={error} phase={null} target={preview.terminalName} />
@@ -77,13 +73,13 @@ export function TerminalPasteDialog({
         }}
       >
         {busy
-          ? "입력 전송 대기…"
+          ? "Waiting to send input…"
           : file
-            ? "이 터미널에 보내기"
-            : "확인하고 붙여넣기"}
+            ? "Send to this terminal"
+            : "Confirm and paste"}
       </button>
       <button ref={cancelButton} disabled={busy} onClick={cancel}>
-        취소
+        Cancel
       </button>
     </dialog>
   );

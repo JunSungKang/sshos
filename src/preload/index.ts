@@ -36,7 +36,7 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("settings:releaseDiagnostics", token),
       retryStorage: () => ipcRenderer.invoke("settings:retryStorage"),
       get: () => ipcRenderer.invoke("settings:get"),
-      update: (value: { language: "ko"; saveSecrets: boolean }) =>
+      update: (value: { language: "en"; saveSecrets: boolean }) =>
         ipcRenderer.invoke("settings:update", value),
       removeTrust: (endpoint: string) =>
         ipcRenderer.invoke("settings:removeTrust", endpoint),

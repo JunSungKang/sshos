@@ -20,10 +20,10 @@ function Member({
     const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     if (content.includes("\0")) throw Error();
     return (
-      <pre className="archive-member-text">{content || "빈 파일입니다."}</pre>
+      <pre className="archive-member-text">{content || "This file is empty."}</pre>
     );
   } catch {
-    return <p>이 항목은 텍스트나 지원 이미지로 표시할 수 없습니다.</p>;
+    return <p>This item cannot be previewed as text or a supported image.</p>;
   }
 }
 export function ArchiveView({
@@ -46,7 +46,7 @@ export function ArchiveView({
     .sort(
       (a, b) =>
         Number(b.kind === "folder") - Number(a.kind === "folder") ||
-        a.path.localeCompare(b.path, "ko", { numeric: true }),
+        a.path.localeCompare(b.path, "en-US", { numeric: true }),
     );
   function open(item: ArchiveEntry) {
     setSelected(item.path);
@@ -66,9 +66,9 @@ export function ArchiveView({
               setSelected("");
             }}
           >
-            상위 폴더
+            Parent folder
           </button>
-          <strong>{folder || "압축 내부"}</strong>
+          <strong>{folder || "Archive contents"}</strong>
         </nav>
         {rows.map((item) => (
           <button
@@ -99,18 +99,18 @@ export function ArchiveView({
             </span>
             <small>
               {item.kind === "folder"
-                ? "폴더"
-                : item.size.toLocaleString() + " B"}
+                ? "Folder"
+                : item.size.toLocaleString("en-US") + " B"}
             </small>
           </button>
         ))}
-        {!rows.length && <p>표시할 항목이 없습니다.</p>}
+        {!rows.length && <p>No items to display.</p>}
         {archive.partial && (
-          <p role="status">탐색 한도에 도달하여 목록 일부만 표시합니다.</p>
+          <p role="status">Showing a partial list because the scan limit was reached.</p>
         )}
       </div>
       <section className="archive-member">
-        <h3>{selected || "내용 미리보기"}</h3>
+        <h3>{selected || "Preview contents"}</h3>
         {selected &&
         archive.entries.find((x) => x.path === selected)?.kind === "folder" ? (
           <button
@@ -119,7 +119,7 @@ export function ArchiveView({
               setSelected("");
             }}
           >
-            폴더 열기
+            Open folder
           </button>
         ) : member && member.path === selected ? (
           <Member bytes={member.bytes} path={member.path} />
@@ -127,9 +127,9 @@ export function ArchiveView({
           <p>
             {selected
               ? reading
-                ? "내용을 읽는 중…"
-                : "내용을 불러올 수 없습니다."
-              : "내용을 볼 파일을 선택하세요."}
+                ? "Reading contents…"
+                : "Could not load the contents."
+              : "Select a file to preview."}
           </p>
         )}
       </section>

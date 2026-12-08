@@ -68,7 +68,7 @@ try {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   const firstProfile = await page.evaluate(async (port) => {
     const profile = await window.sshOS.profile.create({
@@ -84,7 +84,7 @@ try {
     });
     return profile.id;
   }, fixture.port);
-  await page.getByRole("button", { name: "지문을 확인하고 연결" }).click();
+  await page.getByRole("button", { name: "Confirm fingerprint and connect" }).click();
   await expect
     .poll(() =>
       page
@@ -93,7 +93,7 @@ try {
     )
     .toBe(true);
   const home = page.locator(".desktop-home:visible");
-  await home.getByRole("button",{name:"▦ 아이콘",exact:true}).click();
+  await home.getByRole("button",{name:"▦ Icons",exact:true}).click();
   await expect(home.locator(".desktop-entry")).toHaveCount(2);
   await expect(home.locator('.desktop-entry[title="projects"]')).toBeVisible();
   await expect(home.getByText(".secret", { exact: true })).toHaveCount(0);
@@ -102,9 +102,9 @@ try {
     .filter({ hasText: "projects" })
     .dblclick();
   await expect(home.locator('.desktop-entry[title="nested.txt"]')).toBeVisible();
-  await home.getByRole("button", { name: "뒤로", exact: true }).click();
+  await home.getByRole("button", { name: "Back", exact: true }).click();
   await home.locator('.desktop-entry[title="projects"]').click({button:"right"});
-  await page.getByRole("menuitem", { name:"새 창에서 열기" }).click();
+  await page.getByRole("menuitem", { name:"Open in new window" }).click();
   await page.screenshot({
     path: join(localPath("evidence"), "v7-desktop.png"),
   });
@@ -119,27 +119,27 @@ try {
     color: "rgb(232, 223, 210)",
   });
   const fileWindow = page.getByRole("region", {
-    name: "파일 · v7 fixture",
+    name: "Files · v7 fixture",
     exact: true,
   });
   await expect(
     fileWindow.getByRole("button", {
-      name: "파일 · v7 fixture 최소화",
+      name: "Minimize Files · v7 fixture",
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     fileWindow.getByRole("button", {
-      name: "파일 · v7 fixture 최대화 또는 복원",
+      name: "Maximize or restore Files · v7 fixture",
       exact: true,
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const settingsWindow = page.getByRole("region", {
-    name: "설정",
+    name: "Settings",
     exact: true,
   });
-  for (const name of ["설정 최소화", "설정 최대화 또는 복원"]) {
+  for (const name of ["Minimize Settings", "Maximize or restore Settings"]) {
     const control = settingsWindow.getByRole("button", {
       name,
       exact: true,
@@ -149,9 +149,9 @@ try {
     await expect(control).toBeHidden();
   }
   await expect(
-    settingsWindow.getByRole("button", { name: "설정 닫기", exact: true }),
+    settingsWindow.getByRole("button", { name: "Close Settings", exact: true }),
   ).toBeVisible();
-  const checkbox = page.getByRole("checkbox", { name: "숨김파일 보기" });
+  const checkbox = page.getByRole("checkbox", { name: "Show hidden files" });
   await checkbox.click();
   await expect(checkbox).toBeChecked();
   await expect
@@ -161,13 +161,13 @@ try {
       ),
     )
     .toBe(true);
-  await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+  await page.getByRole("button", { name: "Close Settings", exact: true }).click();
   await expect(home.locator(".desktop-entry")).toHaveCount(3);
   await page.getByRole("button", { name: "Console", exact: true }).click();
   await expect(
     page
       .locator(".console-workspace:visible")
-      .getByText("입력 가능", { exact: true }),
+      .getByText("Input enabled", { exact: true }),
   ).toBeVisible();
   await expect.poll(() => fixture.metrics.shells).toBe(1);
   const terminal = page.locator(
@@ -187,11 +187,11 @@ try {
   assert.equal(fixture.metrics.shells, 1);
   assert.equal(Buffer.concat(inputs).toString(), sent);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("checkbox", { name: "숨김파일 보기" }).click();
+  await page.getByRole("checkbox", { name: "Show hidden files" }).click();
   await expect(
-    page.getByRole("checkbox", { name: "숨김파일 보기" }),
+    page.getByRole("checkbox", { name: "Show hidden files" }),
   ).not.toBeChecked();
-  await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+  await page.getByRole("button", { name: "Close Settings", exact: true }).click();
   assert.equal(fixture.metrics.shells, 1);
   await page.screenshot({
     path: join(localPath("evidence"), "v7-console.png"),
@@ -199,7 +199,7 @@ try {
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
   await expect(home.locator(".desktop-entry")).toHaveCount(2);
   const status = page.locator(".sidebar-status");
-  await expect(status).toContainText("연결됨");
+  await expect(status).toContainText("Connected");
   await expect(page.locator('.sidebar .server-workspace[aria-pressed="true"]')).toContainText("v7 fixture");
   const bounds = await status.boundingBox();
   assert.ok(bounds.x < 184 && bounds.y > 700);
@@ -221,14 +221,14 @@ try {
   await requestCursor();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await requestCursor();
-  await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+  await page.getByRole("button", { name: "Close Settings", exact: true }).click();
   await page.getByRole("button", { name: "Console", exact: true }).click();
-  await page.getByRole("button", { name: "새 터미널", exact: true }).click();
+  await page.getByRole("button", { name: "New terminal", exact: true }).click();
   await expect.poll(() => streams.length).toBe(2);
   await expect(
     page
       .locator(".console-workspace:visible")
-      .getByText("입력 가능", { exact: true }),
+      .getByText("Input enabled", { exact: true }),
   ).toBeVisible();
   await requestCursor();
   await expect(
@@ -239,32 +239,32 @@ try {
     await page.evaluate(() =>
       window.dispatchEvent(new Event("sshos-open-window-list")),
     );
-    return page.getByRole("dialog", { name: "열린 창 목록" });
+    return page.getByRole("dialog", { name: "Open windows" });
   }
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
   let list = await showWindows();
   await list
     .locator("li")
-    .filter({ hasText: "터미널 1" })
-    .getByRole("button", { name: "창으로 이동" })
+    .filter({ hasText: "Terminal 1" })
+    .getByRole("button", { name: "Go to window" })
     .click();
   await expect(
     page.getByRole("button", { name: "Console", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".console-workspace:visible")).toHaveAttribute(
     "aria-label",
-    "터미널 1 · v7 fixture",
+    "Terminal 1 · v7 fixture",
   );
   list = await showWindows();
   await list
     .locator("li")
-    .filter({ hasText: "설정" })
-    .getByRole("button", { name: "창으로 이동" })
+    .filter({ hasText: "Settings" })
+    .getByRole("button", { name: "Go to window" })
     .click();
   await expect(
-    page.getByRole("checkbox", { name: "숨김파일 보기" }),
+    page.getByRole("checkbox", { name: "Show hidden files" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+  await page.getByRole("button", { name: "Close Settings", exact: true }).click();
   const secondProfile = await page.evaluate(async (port) => {
     const p = await window.sshOS.profile.create({
       name: "other fixture",
@@ -280,16 +280,16 @@ try {
     return p.id;
   }, fixture.port);
   await expect(
-    page.getByRole("region", { name: "서버 작업 공간", exact: true }),
+    page.getByRole("region", { name: "Server workspaces", exact: true }),
   ).toHaveAttribute("data-selected-server", secondProfile);
   list = await showWindows();
   await list
     .locator("li")
-    .filter({ hasText: "파일 · v7 fixture" })
-    .getByRole("button", { name: "창으로 이동" })
+    .filter({ hasText: "Files · v7 fixture" })
+    .getByRole("button", { name: "Go to window" })
     .click();
   await expect(
-    page.getByRole("region", { name: "서버 작업 공간", exact: true }),
+    page.getByRole("region", { name: "Server workspaces", exact: true }),
   ).toHaveAttribute("data-selected-server", firstProfile);
   await expect(
     page.getByRole("button", { name: "Desktop", exact: true }),
@@ -303,12 +303,12 @@ try {
   await page.getByRole("button", { name: "sFTP", exact: true }).click();
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
   const explorer = page.getByRole("region", {
-    name: "파일 · v7 fixture",
+    name: "Files · v7 fixture",
     exact: true,
   });
   const explorerId = await explorer.getAttribute("data-window-id");
   await explorer
-    .getByRole("button", { name: "파일 · v7 fixture 닫기", exact: true })
+    .getByRole("button", { name: "Close Files · v7 fixture", exact: true })
     .click();
   await expect
     .poll(() =>

@@ -148,7 +148,7 @@ try {
   XLSX.utils.book_append_sheet(
     book,
     XLSX.utils.aoa_to_sheet([["분기 실적"]]),
-    "상세",
+    "Details",
   );
   for (const [filename, bookType] of [
     ["office.xlsx", "xlsx"],
@@ -191,7 +191,7 @@ try {
     join(remote, "bundle.tar.gz"),
     gzipSync(
       Buffer.concat([
-        tarFile("docs/note.txt", Buffer.from("압축 내부의 실제 텍스트")),
+        tarFile("docs/note.txt", Buffer.from("Archive contents의 실제 Text")),
         tarFile("docs/pixel.gif", gif),
         Buffer.alloc(1024),
       ]),
@@ -216,7 +216,7 @@ try {
     join(remote, "events.log"),
     Buffer.concat([
       Buffer.from(("A".repeat(1023) + "\n").repeat(255) + "A".repeat(1023)),
-      Buffer.from("끝.다음 페이지"),
+      Buffer.from("끝.Next page"),
     ]),
   );
   const { ARCHIVE_PROBE_COMMAND } = createRequire(import.meta.url)(
@@ -247,7 +247,7 @@ try {
   );
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   await page.evaluate(async (port) => {
     const profile = await window.sshOS.profile.create({
@@ -262,12 +262,12 @@ try {
       saveSecret: false,
     });
   }, fixture.port);
-  await page.getByRole("button", { name: "지문을 확인하고 연결" }).click();
+  await page.getByRole("button", { name: "Confirm fingerprint and connect" }).click();
   const home = page.locator(".desktop-home:visible");
   const open = async (name) => {
     await home.getByRole("listitem").filter({ hasText: name }).dblclick();
   };
-  const pane = page.getByRole("region", { name: "파일 미리보기", exact: true });
+  const pane = page.getByRole("region", { name: "File preview", exact: true });
   const relist = () =>
     page.evaluate(async () => {
       const home = (await window.sshOS.desktop.getWindowSnapshot()).find(
@@ -276,7 +276,7 @@ try {
       await window.sshOS.file.atPath(home.windowId, "/home/fixture");
     });
   const close = async () => {
-    await pane.getByRole("button", { name: "폴더로", exact: true }).click();
+    await pane.getByRole("button", { name: "Go to folder", exact: true }).click();
     await expect(pane).toHaveCount(0);
   };
   for (const name of ["office.xlsx", "legacy.xls"]) {
@@ -296,8 +296,8 @@ try {
         path: join(localPath("evidence"), "desktop-office-workbook.png"),
       });
     }
-    await pane.getByRole("button", { name: "상세", exact: true }).click();
-    await expect(pane.getByRole("table", { name: "상세" })).toContainText(
+    await pane.getByRole("button", { name: "Details", exact: true }).click();
+    await expect(pane.getByRole("table", { name: "Details" })).toContainText(
       "분기 실적",
     );
     await close();
@@ -316,7 +316,7 @@ try {
     );
   }
   await expect.poll(pixelColor, { timeout: 15000 }).toEqual([0, 255, 0, 255]);
-  await pdf.getByRole("button", { name: "다음 페이지" }).click();
+  await pdf.getByRole("button", { name: "Next page" }).click();
   await expect.poll(pixelColor).toEqual([0, 0, 255, 255]);
   await relist();
   const downloads = join(env.SSHOS_RUNTIME_ROOT, "selected-downloads");
@@ -324,14 +324,14 @@ try {
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, downloads);
-  await pane.getByRole("button", { name: "내 PC로 받기" }).click();
-  const download = page.getByRole("dialog", { name: "파일 전송 확인" });
+  await pane.getByRole("button", { name: "Download to this computer" }).click();
+  const download = page.getByRole("dialog", { name: "Confirm file transfer" });
   await expect(
-    download.getByRole("button", { name: /유효한 1개만 전송/ }),
+    download.getByRole("button", { name: /Transfer 1 valid item/ }),
   ).toBeEnabled();
-  await download.getByRole("button", { name: "전체 취소" }).click();
+  await download.getByRole("button", { name: "Cancel all" }).click();
   await close();
-  await home.getByRole("button", { name: "새로고침", exact: true }).click();
+  await home.getByRole("button", { name: "Refresh", exact: true }).click();
   await open("replacement.pdf");
   await expect.poll(pixelColor).toEqual([0, 255, 0, 255]);
   const beforeSwap = await fs.stat(swappedPDF);
@@ -347,9 +347,9 @@ try {
   assert.equal(replacement.size, beforeSwap.size);
   assert.equal(replacement.mtimeMs, beforeSwap.mtimeMs);
   assert.notEqual(replacement.ino, beforeSwap.ino);
-  await pane.getByRole("button", { name: "내 PC로 받기" }).click();
+  await pane.getByRole("button", { name: "Download to this computer" }).click();
   await expect(
-    pane.getByRole("alert", { name: "요청 오류" }).locator("code"),
+    pane.getByRole("alert", { name: "Request failed" }).locator("code"),
   ).toHaveText("SOURCE_CHANGED");
   await expect(download).toHaveCount(0);
   assert.deepEqual(await fs.readdir(downloads), []);
@@ -372,7 +372,7 @@ try {
     };
   });
   await open("korean.pdf");
-  await expect(pane.locator(".pdf-view output")).toHaveText("읽기 전용");
+  await expect(pane.locator(".pdf-view output")).toHaveText("Read-only");
   assert.ok(
     await page.evaluate(() =>
       window.__koreanPDFGlyphs.join("").includes("가각"),
@@ -402,17 +402,17 @@ try {
   await index.getByRole("button", { name: /docs/ }).dblclick();
   await index.getByRole("button", { name: /note\.txt/ }).click();
   await expect(pane.locator(".archive-member-text")).toHaveText(
-    "압축 내부의 실제 텍스트",
+    "Archive contents의 실제 Text",
   );
   await page.screenshot({
     path: join(localPath("evidence"), "desktop-office-archive.png"),
   });
   const bytesAfterMember = fixture.metrics.readBytes;
-  await index.getByRole("button", { name: "상위 폴더" }).click();
+  await index.getByRole("button", { name: "Parent folder" }).click();
   await index.getByRole("button", { name: /docs/ }).dblclick();
   await index.getByRole("button", { name: /note\.txt/ }).click();
   await expect(pane.locator(".archive-member-text")).toHaveText(
-    "압축 내부의 실제 텍스트",
+    "Archive contents의 실제 Text",
   );
   assert.equal(fixture.metrics.readBytes, bytesAfterMember);
   await index.getByRole("button", { name: /pixel\.gif/ }).click();
@@ -420,18 +420,18 @@ try {
     .poll(async () => pane.locator("img").evaluate((img) => img.naturalWidth))
     .toBe(1);
   await relist();
-  await pane.getByRole("button", { name: "전체 압축 풀기…" }).click();
-  const extraction = page.getByRole("dialog", { name: "압축 해제 확인" });
+  await pane.getByRole("button", { name: "Extract entire archive…" }).click();
+  const extraction = page.getByRole("dialog", { name: "Confirm archive extraction" });
   await extraction
-    .getByRole("button", { name: "서버와 경로 미리 보기" })
+    .getByRole("button", { name: "Preview server and paths" })
     .click();
   await expect(
-    extraction.getByRole("button", { name: "확인하고 작업 시작" }),
+    extraction.getByRole("button", { name: "Confirm and start" }),
   ).toBeEnabled();
-  await extraction.getByRole("button", { name: "취소", exact: true }).click();
+  await extraction.getByRole("button", { name: "Cancel", exact: true }).click();
   await close();
   // relist() above deliberately invalidated the original home entry tokens.
-  await home.getByRole("button", { name: "새로고침", exact: true }).click();
+  await home.getByRole("button", { name: "Refresh", exact: true }).click();
   await open("changing.tar.gz");
   const changedMember = pane
     .locator(".archive-index")
@@ -448,14 +448,14 @@ try {
   await changedMember.click();
   await expect(pane.getByRole("alert")).toContainText("SOURCE_CHANGED");
   await expect(pane.locator(".archive-member-text")).toHaveCount(0);
-  await pane.getByRole("button", { name: "전체 압축 풀기…" }).click();
+  await pane.getByRole("button", { name: "Extract entire archive…" }).click();
   await expect(pane.getByRole("alert")).toContainText("TOKEN_EXPIRED");
   await expect(extraction).toHaveCount(0);
-  await pane.getByRole("button", { name: "압축 목록 새로고침" }).click();
+  await pane.getByRole("button", { name: "Refresh archive list" }).click();
   await changedMember.click();
   await expect(pane.locator(".archive-member-text")).toHaveText("replaced");
   await close();
-  await home.getByRole("button", { name: "새로고침", exact: true }).click();
+  await home.getByRole("button", { name: "Refresh", exact: true }).click();
   for (const [name, width] of [
     ["pixel.gif", 1],
     ["bitmap.bmp", 2],
@@ -477,7 +477,7 @@ try {
   await page.getByRole("button", { name: "Console", exact: true }).click();
   await expect(pane).toHaveCount(0);
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
-  await expect(pane.getByRole("button", { name: "다시 읽기" })).toBeEnabled();
+  await expect(pane.getByRole("button", { name: "Reload" })).toBeEnabled();
   await expect(pane.locator("canvas,progress")).toHaveCount(0);
   const reads = fixture.metrics.openedPaths.filter(
     (p) => p === "/home/fixture/lengthy.pdf",
@@ -488,10 +488,10 @@ try {
       .length,
     reads,
   );
-  await pane.getByRole("button", { name: "다시 읽기" }).click();
+  await pane.getByRole("button", { name: "Reload" }).click();
   await expect(progress).toBeVisible();
-  await pane.getByRole("button", { name: "취소", exact: true }).click();
-  await expect(pane.getByRole("status")).toContainText("취소됨");
+  await pane.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(pane.getByRole("status")).toContainText("Canceled");
   await expect(pane.locator("canvas")).toHaveCount(0);
   await close();
   // Hold only the descriptor response in this isolated test process. The actual
@@ -518,20 +518,20 @@ try {
     };
   });
   await open("lengthy.pdf");
-  await pane.getByRole("button", { name: "취소", exact: true }).click();
+  await pane.getByRole("button", { name: "Cancel", exact: true }).click();
   await app.evaluate(({ app }) => app.__releaseViewerFixture());
-  await expect(pane.getByRole("status")).toContainText("취소됨");
-  await pane.getByRole("button", { name: "다시 읽기", exact: true }).click();
+  await expect(pane.getByRole("status")).toContainText("Canceled");
+  await pane.getByRole("button", { name: "Reload", exact: true }).click();
   await expect(progress).toBeVisible();
-  await pane.getByRole("button", { name: "취소", exact: true }).click();
+  await pane.getByRole("button", { name: "Cancel", exact: true }).click();
   await close();
   await open("events.log");
-  await expect(pane.getByRole("button", { name: "더 읽기" })).toBeEnabled();
-  await pane.getByRole("button", { name: "더 읽기" }).click();
-  await expect(pane.locator(".log-page")).toHaveText("끝.다음 페이지");
-  await expect(pane.getByRole("button", { name: "더 읽기" })).toBeDisabled();
-  await pane.getByRole("button", { name: "전체 문서 열기" }).click();
-  const edit = page.getByRole("button", { name: "편집", exact: true });
+  await expect(pane.getByRole("button", { name: "Read more" })).toBeEnabled();
+  await pane.getByRole("button", { name: "Read more" }).click();
+  await expect(pane.locator(".log-page")).toHaveText("끝.Next page");
+  await expect(pane.getByRole("button", { name: "Read more" })).toBeDisabled();
+  await pane.getByRole("button", { name: "Open full document" }).click();
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
   await expect(edit).toBeEnabled();
   await edit.click();
   assert.equal(

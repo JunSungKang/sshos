@@ -4,19 +4,19 @@ import { useRelayJobs } from "./RelayWorkspace";
 import { RelayShelfCard, relayInFlight } from "./RelayTasks";
 import { TransferMeter } from "./TransferMeter";
 const transferLabels: Record<string, string> = {
-  queued: "전송 대기",
-  preparing: "전송 준비",
-  transferring: "전송 중",
-  verifying: "내용 확인 중",
-  finalize_intent_pending: "최종 파일 생성 중",
-  finalizing: "최종 파일 생성 중",
-  cancel_requested: "취소 처리 중",
-  completed: "완료",
-  failed: "실패",
-  interrupted: "중단됨",
-  cancelled: "취소됨",
-  result_unknown: "결과 확인 필요",
-  skipped: "건너뜀",
+  queued: "Transfer queued",
+  preparing: "Preparing transfer",
+  transferring: "Transferring",
+  verifying: "Verifying content",
+  finalize_intent_pending: "Creating final file",
+  finalizing: "Creating final file",
+  cancel_requested: "Canceling",
+  completed: "Complete",
+  failed: "Failed",
+  interrupted: "Stopped",
+  cancelled: "Canceled",
+  result_unknown: "Outcome needs review",
+  skipped: "Skipped",
 };
 export function TransferProgress({
   phase,
@@ -38,7 +38,7 @@ export function TransferProgress({
   const phaseName = transferLabels[phase] ?? phase;
   return (
     <TransferMeter
-      label={cleanupPending ? `${phaseName} · 연결 정리 확인 대기` : phaseName}
+      label={cleanupPending ? `${phaseName} · Waiting for connection cleanup` : phaseName}
       count={phase === "verifying" ? verified : transferred}
       total={total}
       speed={speed}
@@ -86,7 +86,7 @@ export function TransferShelf({ openTasks }: { openTasks(): void }) {
           setError("");
         }
       } catch {
-        if (alive) setError("전송 상태 확인 실패");
+        if (alive) setError("Could not check transfer status");
       } finally {
         pending = false;
       }
@@ -101,17 +101,17 @@ export function TransferShelf({ openTasks }: { openTasks(): void }) {
     };
   }, []);
   const notice =
-    cancelError || error || (listError ? "서버 간 복사 상태 확인 실패" : "");
-  const idleLabel = relayQueued ? "서버 간 복사 대기 중" : "진행 중인 전송 없음";
+    cancelError || error || (listError ? "Could not check server-to-server copy status" : "");
+  const idleLabel = relayQueued ? "Server-to-server copy queued" : "No active transfers";
   return (
-    <aside className="transfers" aria-label="전송 상태">
-      <strong>전송</strong>
+    <aside className="transfers" aria-label="Transfer status">
+      <strong>Transfer</strong>
       <div className="shelf-activity">
         {relays.slice(0, 2).map((job) => (
           <RelayShelfCard job={job} key={job.id} onError={setCancelError} />
         ))}
         {snapshot.active.length === 0 && relays.length === 0 ? (
-          <span>{error || listError ? "전송 목록 확인 필요" : idleLabel}</span>
+          <span>{error || listError ? "Check the transfer list" : idleLabel}</span>
         ) : (
           snapshot.active.map((row) => (
             <div className="shelf-task" key={row.taskId}>
@@ -133,11 +133,11 @@ export function TransferShelf({ openTasks }: { openTasks(): void }) {
                   void window.sshOS.transfer
                     .cancel(row.taskId)
                     .catch(() =>
-                      setCancelError("취소 수락 여부를 전체 작업에서 확인하세요."),
+                      setCancelError("Check Tasks to see whether cancellation was accepted."),
                     );
                 }}
               >
-                취소
+                Cancel
               </button>
             </div>
           ))
@@ -148,10 +148,10 @@ export function TransferShelf({ openTasks }: { openTasks(): void }) {
           <span role="status" title={notice}>{notice}</span>
         )}
         <span>
-          대기 {snapshot.queued + relayQueued} · 등록 {snapshot.registering}
+          Queued {snapshot.queued + relayQueued} · Registered {snapshot.registering}
         </span>
         <span>
-          실패/중단 {snapshot.failed + relayFailed} · 확인 필요{" "}
+          Failed/stopped {snapshot.failed + relayFailed} · Needs review{" "}
           {snapshot.unresolved + relayUnresolved}
         </span>
       </div>
@@ -161,7 +161,7 @@ export function TransferShelf({ openTasks }: { openTasks(): void }) {
           openTasks();
         }}
       >
-        전체 작업
+        All tasks
       </button>
     </aside>
   );

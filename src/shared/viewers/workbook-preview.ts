@@ -67,7 +67,7 @@ export async function readWorkbookPreview(
         const formula = cell.f ? "=" + cell.f : undefined;
         const text =
           formula && (cell.v === undefined || cell.v === null || cell.t === "z")
-            ? "계산 결과 없음"
+            ? "No calculated value"
             : String(cell.w ?? cell.v ?? "");
         chars += text.length + (formula?.length ?? 0);
         if (chars > 4 * 1024 * 1024) throw new Error("VIEW_LIMIT");

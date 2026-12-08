@@ -15,9 +15,9 @@ const servers = [];
 const payload = Buffer.alloc(2 * 1024 ** 2, 0x71);
 const writes = Promise.withResolvers();
 let application;
-const origin = "원본 자료 ".repeat(8) + "보고서.bin";
-const upload = "공백있는이름 ".repeat(8) + "업로드.bin";
-const viewer = "긴 제목의 문자 문서 ".repeat(7) + "기록.txt";
+const origin = "Source 자료 ".repeat(8) + "보고서.bin";
+const upload = "공백있는Name ".repeat(8) + "Upload.bin";
+const viewer = "긴 제목의 문자 Document ".repeat(7) + "기록.txt";
 const destination = "자료실 " + "프로젝트결과".repeat(7);
 const evidence = localPath("evidence/2026-12-desktop-polish");
 
@@ -53,7 +53,7 @@ try {
   const home = join(directory, "A/home/fixture");
   const uploadPath = join(directory, upload);
   await fs.writeFile(join(home, origin), payload);
-  await fs.writeFile(join(home, viewer), "전송 검사용 문서");
+  await fs.writeFile(join(home, viewer), "Transfer 검사용 Document");
   await fs.writeFile(uploadPath, payload);
   application = await electron.launch({
     executablePath, args: [`--user-data-dir=${env.SSHOS_RUNTIME_ROOT}`, root], cwd: root, env,
@@ -61,36 +61,36 @@ try {
   const page = await application.firstWindow();
   page.setDefaultTimeout(20000);
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1120, 760));
-  await page.getByTestId("engine-state").filter({ hasText: "연결 엔진 준비됨" }).waitFor();
+  await page.getByTestId("engine-state").filter({ hasText: "Connection engine ready" }).waitFor();
   const cardA = await connect(page, "개발 서버", servers[0].port);
   const cardB = await connect(page, "자료 서버", servers[1].port);
   await cardA.click();
 
   const desktop = page.locator(".desktop-home:visible");
   await desktop.getByRole("listitem").filter({ hasText: origin }).dragTo(cardB);
-  const preview = page.getByRole("dialog", { name: "다른 서버로 복사" });
-  await preview.getByLabel("도착 폴더 · 절대 경로").fill("/home/fixture/" + destination);
-  await preview.getByRole("button", { name: "복사 미리보기", exact: true }).click();
-  await preview.getByRole("button", { name: "복사 시작" }).click();
-  const shelf = page.getByRole("complementary", { name: "전송 상태" });
-  await expect(shelf.getByRole("progressbar", { name: "도착 서버로 보내는 중" })).toHaveAttribute("aria-valuetext", /50%/);
+  const preview = page.getByRole("dialog", { name: "Copy to another server" });
+  await preview.getByLabel("Destination folder · Absolute path").fill("/home/fixture/" + destination);
+  await preview.getByRole("button", { name: "Preview copy", exact: true }).click();
+  await preview.getByRole("button", { name: "Start copy" }).click();
+  const shelf = page.getByRole("complementary", { name: "Transfer status" });
+  await expect(shelf.getByRole("progressbar", { name: "Uploading to destination" })).toHaveAttribute("aria-valuetext", /50%/);
   await desktop.getByRole("listitem").filter({ hasText: viewer }).dblclick();
   const taskbar = page.locator(".taskbar");
   const viewerButton = taskbar.getByTitle(viewer, { exact: true });
   await expect(viewerButton).toBeVisible();
 
   await page.getByRole("button", { name: "sFTP", exact: true }).click();
-  const explorer = page.getByRole("region", { name: "파일 · 개발 서버", exact: true });
+  const explorer = page.getByRole("region", { name: "Files · 개발 서버", exact: true });
   await explorer.getByRole("listitem").filter({ hasText: viewer }).waitFor();
   await application.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
   }, uploadPath);
-  await explorer.getByRole("button", { name: "업로드", exact: true }).click();
-  await page.getByRole("dialog", { name: "파일 전송 확인" })
-    .getByRole("button", { name: "유효한 1개만 전송 · 나머지 0개 제외" }).click();
-  await expect(shelf.getByRole("progressbar", { name: "전송 중", exact: true })).toHaveAttribute("aria-valuetext", /50%/);
+  await explorer.getByRole("button", { name: "Upload", exact: true }).click();
+  await page.getByRole("dialog", { name: "Confirm file transfer" })
+    .getByRole("button", { name: "Transfer 1 valid item · Skip 0" }).click();
+  await expect(shelf.getByRole("progressbar", { name: "Transferring", exact: true })).toHaveAttribute("aria-valuetext", /50%/);
   await expect(shelf.locator(".transfer-percent")).toHaveText(["50%", "50%"]);
-  await expect(shelf.locator(".transfer-progress").first()).toHaveAttribute("title", /1,048,576 \/ 2,097,152 byte/);
+  await expect(shelf.locator(".transfer-progress").first()).toHaveAttribute("title", /1,048,576 \/ 2,097,152 B/);
   await expect(shelf.locator(".shelf-task > strong").first()).toHaveAttribute("title", new RegExp(destination));
   assert.ok(await viewerButton.evaluate(button => {
     const rect = button.getBoundingClientRect();
@@ -114,12 +114,12 @@ try {
   assert.equal(await shelf.locator(".shelf-task > strong").evaluateAll(nodes =>
     nodes.every(node => node.scrollWidth > node.clientWidth && getComputedStyle(node).textOverflow === "ellipsis")), true);
   await page.screenshot({ path: join(evidence, "after-sftp.png") });
-  await shelf.getByRole("button", { name: "전체 작업" }).click();
-  const tasks = page.getByRole("region", { name: "작업", exact: true });
+  await shelf.getByRole("button", { name: "All tasks" }).click();
+  const tasks = page.getByRole("region", { name: "Tasks", exact: true });
   await expect(tasks.getByText("/home/fixture/" + destination + "/" + origin, { exact: true })).toBeVisible();
-  await expect(tasks.locator("article").filter({ hasText: upload })).toContainText("1,048,576 / 2,097,152 byte");
+  await expect(tasks.locator("article").filter({ hasText: upload })).toContainText("1,048,576 / 2,097,152 B");
   writes.resolve();
-  await expect(shelf.getByText("진행 중인 전송 없음")).toBeVisible({ timeout: 30000 });
+  await expect(shelf.getByText("No active transfers")).toBeVisible({ timeout: 30000 });
   assert.deepEqual(await fs.readFile(join(directory, "B/home/fixture", destination, origin)), payload);
   assert.deepEqual(await fs.readFile(join(home, upload)), payload);
   console.log("Transfer shelf passed at 1120×760 with concurrent SFTP upload and server copy, a long open filename, visible progress controls and full task details.");

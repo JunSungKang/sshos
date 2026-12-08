@@ -39,10 +39,10 @@ export function ExecutionActionDialog({
       className="connection-dialog"
       aria-label={
         preview.action === "close_window"
-          ? "실행 출력 창 닫기"
+          ? "Close output window"
           : preview.action === "stop"
-            ? "실행 중지 확인"
-            : "실행 채널 닫기 확인"
+            ? "Confirm stop request"
+            : "Confirm closing execution channel"
       }
       onCancel={(event) => {
         event.preventDefault();
@@ -51,10 +51,10 @@ export function ExecutionActionDialog({
     >
       <h2>
         {preview.action === "close_window"
-          ? "실행 출력 창 닫기"
+          ? "Close output window"
           : preview.action === "stop"
-            ? "중지 요청"
-            : "채널 닫기"}
+            ? "Request stop"
+            : "Close channel"}
       </h2>
       <p>
         {preview.serverName} · {preview.endpoint}
@@ -62,10 +62,10 @@ export function ExecutionActionDialog({
       <code>{preview.path}</code>
       <p>
         {preview.action === "close_window"
-          ? "창만 닫아도 실행과 출력 수집은 계속됩니다. 전체 작업에서 출력 창을 다시 열 수 있습니다."
+          ? "Closing this window keeps the program running and capturing output. Reopen its output from Tasks."
           : preview.action === "stop"
-            ? "이 실행 채널에 TERM 신호를 한 번 보냅니다. 서버 프로그램이 무시할 수 있으며 자동 KILL은 보내지 않습니다."
-            : "로컬 실행 채널을 닫습니다. 원격 프로그램과 자식 프로세스의 종료는 보장하지 않으며 종료 정보가 없으면 결과 불명으로 남습니다."}
+            ? "Send one TERM signal. The remote program may ignore it. No KILL signal will be sent automatically."
+            : "Close the local channel. The remote program and its children may keep running. Without exit information, the outcome stays unknown."}
       </p>
       {error && (
         <ErrorPanel error={error} phase={preview.phase} target={preview.path} />
@@ -78,7 +78,7 @@ export function ExecutionActionDialog({
               void apply("hide");
             }}
           >
-            창만 닫고 계속 실행
+            Close window and keep running
           </button>
           <button
             disabled={busy || !preview.canStop}
@@ -86,10 +86,10 @@ export function ExecutionActionDialog({
               void apply("stop");
             }}
           >
-            중지 요청
+            Request stop
           </button>
           <button disabled={busy} onClick={close}>
-            창 유지
+            Keep window open
           </button>
         </>
       ) : (
@@ -100,10 +100,10 @@ export function ExecutionActionDialog({
               void apply();
             }}
           >
-            {preview.action === "stop" ? "TERM 중지 요청" : "채널 닫기"}
+            {preview.action === "stop" ? "Send TERM" : "Close channel"}
           </button>
           <button disabled={busy} onClick={close}>
-            취소
+            Cancel
           </button>
         </>
       )}

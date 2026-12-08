@@ -349,7 +349,7 @@ export class TerminalController {
       updatedAt: now,
     });
     const resource: Resource = {
-      name: `터미널 ${[...this.resources.values()].filter((value) => value.runtime.execution.receipt.serverId === cap.serverId && value.runtime.execution.receipt.generation === cap.generation).length + 1}`,
+      name: `Terminal ${[...this.resources.values()].filter((value) => value.runtime.execution.receipt.serverId === cap.serverId && value.runtime.execution.receipt.generation === cap.generation).length + 1}`,
       id,
       windowId: null,
       windowToken: randomUUID(),

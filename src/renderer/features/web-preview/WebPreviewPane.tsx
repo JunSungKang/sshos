@@ -131,14 +131,14 @@ export function WebPreviewPane({
   return (
     <section className="web-preview-pane">
       <div className="web-preview-controls">
-        <strong>{value?.name ?? "HTML 미리보기"}</strong>
+        <strong>{value?.name ?? "HTML preview"}</strong>
         <button disabled={!value || busy} onClick={() => void reload()}>
-          새로고침
+          Refresh
         </button>
         <label>
-          리소스 루트{" "}
+          Resource root{" "}
           <input
-            aria-label="웹 리소스 루트"
+            aria-label="Web resource root"
             value={root}
             onChange={(e) => setRoot(e.target.value)}
           />
@@ -147,7 +147,7 @@ export function WebPreviewPane({
           disabled={!value || busy}
           onClick={() => void change(value!.javascript)}
         >
-          루트 적용
+          Apply root
         </button>
         <label>
           <input
@@ -156,17 +156,16 @@ export function WebPreviewPane({
             disabled={!value || busy}
             onChange={(e) => void change(e.target.checked)}
           />
-          이 창에서 JavaScript 허용
+          Allow JavaScript in this window
         </label>
       </div>
       <p className="web-preview-note">
-        SSH 파일 미리보기 · 외부 네트워크 차단 · 서버에서 실행되는 코드는
-        처리하지 않습니다.
+        SSH file preview · External network blocked · Server-side code is not executed.
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="web-preview-content" ref={area}>
         <p className="web-preview-placeholder">
-          표시되지 않으면 새로고침하여 미리보기를 다시 여세요.
+          If the preview is blank, select Refresh to reopen it.
         </p>
       </div>
     </section>

@@ -108,7 +108,7 @@ export interface DesktopBridge {
     releaseDiagnostics(token: string): Promise<void>;
     retryStorage(): Promise<void>;
     get(): Promise<SettingsView>;
-    update(value: { language: "ko"; saveSecrets: boolean }): Promise<void>;
+    update(value: { language: "en"; saveSecrets: boolean }): Promise<void>;
     removeTrust(endpoint: string): Promise<void>;
     removeSecret(profileId: string): Promise<void>;
   };

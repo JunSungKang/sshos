@@ -83,13 +83,13 @@ export function relayQuitInventory(
   const parts: string[] = [];
   if (verified)
     parts.push(
-      `PC에 보관된 검증 사본 ${verified}개 · 파일 크기 합계 ${verifiedBytes.toLocaleString("ko-KR")} B`,
+      `Verified copies on this computer: ${verified} · Total size: ${verifiedBytes.toLocaleString("en-US")} B`,
     );
   if (partial)
     parts.push(
-      `부분 파일 또는 상태 미확인 ${partial}건 · 실제 크기 미확인` +
+      `Partial files or unknown outcomes: ${partial} · Actual size unknown` +
         (recordedTransfers
-          ? ` (그중 ${recordedTransfers}건의 전송 기록 ${recordedBytes.toLocaleString("ko-KR")} B)`
+          ? ` (including ${recordedTransfers} transfer records totaling ${recordedBytes.toLocaleString("en-US")} B)`
           : ""),
     );
   return { count: verified + partial, candidates, detail: parts.join("\n") };
@@ -167,11 +167,11 @@ export function shutdownSummary(
     .slice(0, 110)
     .map(
       (row) =>
-        `${row.kind === "server_relay" ? `서버 간 복사 → ${bounded(row.target.name)}` : row.kind === "file_transfer" ? row.direction : row.kind === "file_mutation" ? row.operation : row.kind === "pty" ? "PTY" : "실행"} · ${bounded(row.endpointSnapshot.name)} · ${bounded(row.source ?? row.destination ?? "대화형 셸")}`,
+        `${row.kind === "server_relay" ? `Copy between servers → ${bounded(row.target.name)}` : row.kind === "file_transfer" ? row.direction : row.kind === "file_mutation" ? row.operation : row.kind === "pty" ? "PTY" : "Run"} · ${bounded(row.endpointSnapshot.name)} · ${bounded(row.source ?? row.destination ?? "Interactive shell")}`,
     )
     .map((line) => Array.from(line).slice(0, 120).join(""));
   if (live.length > 110)
-    lines.push(`나머지 ${live.length - 110}개는 전체 작업에서 확인하세요.`);
+    lines.push(`See Tasks for the remaining ${live.length - 110} items.`);
   const stages =
     stageDetail ??
     relayQuitInventory(
@@ -179,7 +179,7 @@ export function shutdownSummary(
       () => false,
     ).detail;
   if (stages) lines.push(stages);
-  return `전송 ${counts.transfer} · 대기 ${counts.queued} · 파일 변경 ${counts.mutation} · GUI 실행 ${counts.exec} · PTY ${counts.pty} · 미확인 ${selected.filter(receiptUnresolved).length}\n${lines.join("\n")}\n원격 프로세스 전체 종료는 보장하지 않습니다. 확인하지 못한 결과는 불명으로 보존합니다.`;
+  return `Transfers: ${counts.transfer} · Queued: ${counts.queued} · File changes: ${counts.mutation} · Programs: ${counts.exec} · Terminals: ${counts.pty} · Unknown: ${selected.filter(receiptUnresolved).length}\n${lines.join("\n")}\nRemote processes may continue to run. Unconfirmed outcomes will be recorded as unknown.`;
 }
 export type ShutdownPorts = {
   interrupt(): Promise<void>;

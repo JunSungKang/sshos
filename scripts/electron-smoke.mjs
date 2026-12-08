@@ -24,7 +24,7 @@ try {
   page.setDefaultTimeout(15000);
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   const snapshot = await page.evaluate(() =>
     window.sshOS.lifecycle.getSnapshot(),
@@ -126,7 +126,7 @@ try {
     );
   const savedId = await page.evaluate(async () => {
     const created = await window.sshOS.profile.create({
-      name: "로컬 저장 검사",
+      name: "로컬 Save 검사",
       host: "example.invalid",
       port: 22,
       username: "fixture",
@@ -149,7 +149,7 @@ try {
   await page.evaluate((id) => window.sshOS.profile.delete(id), savedId);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const settingsWindow = page.getByRole("region", {
-    name: "설정",
+    name: "Settings",
     exact: true,
   });
   await settingsWindow.waitFor();
@@ -168,7 +168,7 @@ try {
   await expect(
     page.getByRole("button", { name: "Console", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+  await page.getByRole("button", { name: "Close Settings", exact: true }).click();
   await expect(settingsWindow).toBeHidden();
   const settings = await application.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences(),

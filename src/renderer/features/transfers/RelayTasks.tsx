@@ -6,40 +6,40 @@ import { useRelayActions, useRelayJobs } from "./RelayWorkspace";
 import { TransferMeter } from "./TransferMeter";
 
 const phaseLabel: Record<RelayView["phase"], string> = {
-  queued: "전송 대기",
-  receiving: "출발 서버에서 받는 중",
-  verifying_local: "PC 임시 파일 검증 중",
-  waiting_to_send: "도착 서버 전송 대기",
-  sending: "도착 서버로 보내는 중",
-  verifying_remote: "도착 서버에서 다시 읽어 검증 중",
-  publishing: "도착 서버에 최종 파일 생성 중",
-  completed: "복사 완료",
-  failed: "실패",
-  interrupted: "중단됨",
-  result_unknown: "결과 확인 필요",
-  cancelled: "취소됨",
-  waiting_for_space: "PC 임시 공간 재확인 필요",
+  queued: "Transfer queued",
+  receiving: "Downloading from source",
+  verifying_local: "Verifying local staging file",
+  waiting_to_send: "Waiting to upload",
+  sending: "Uploading to destination",
+  verifying_remote: "Reading back and verifying at destination",
+  publishing: "Creating final file at destination",
+  completed: "Copy complete",
+  failed: "Failed",
+  interrupted: "Stopped",
+  result_unknown: "Outcome needs review",
+  cancelled: "Canceled",
+  waiting_for_space: "Recheck local staging space",
 };
 const cleanupLabel: Record<RelayView["localCleanup"], string> = {
-  none: "정리 대상 확인 없음",
-  needed: "정리 필요",
-  unknown: "정리 결과 확인 필요",
-  confirmed: "정리 완료",
+  none: "No confirmed cleanup target",
+  needed: "Cleanup required",
+  unknown: "Cleanup needs verification",
+  confirmed: "Cleanup complete",
 };
 const confirmedLabels: Record<string, string> = {
   ...phaseLabel,
-  accepted: "복사 요청 접수",
-  temp_created: "임시 파일 생성 확인",
-  bytes_and_handles_closed: "바이트 전송과 파일 닫힘 확인",
-  content_verified: "파일 내용 검증",
-  local_stage_verified: "PC 임시 파일 검증",
-  destination_confirmed: "대상 파일 생성 확인",
-  temp_removed: "임시 파일 제거 확인",
+  accepted: "Copy request accepted",
+  temp_created: "Temporary file creation confirmed",
+  bytes_and_handles_closed: "Byte transfer and file closure confirmed",
+  content_verified: "File contents verified",
+  local_stage_verified: "Local staging file verified",
+  destination_confirmed: "Destination creation confirmed",
+  temp_removed: "Temporary file removal confirmed",
 };
 const locationLabels = {
-  source: "출발 서버",
-  pc: "이 PC",
-  destination: "도착 서버",
+  source: "Source server",
+  pc: "This computer",
+  destination: "Destination server",
 };
 export function relayInFlight(job: RelayView) {
   return ![
@@ -83,7 +83,7 @@ export function RelayShelfCard({
   onError(message: string): void;
 }) {
   return (
-    <div className="shelf-task" aria-label="서버 간 복사">
+    <div className="shelf-task" aria-label="Server-to-server copy">
       <strong
         title={`${job.source.name} · ${job.source.path} → ${job.destination.name} · ${job.destination.path}`}
       >
@@ -99,7 +99,7 @@ export function RelayShelfCard({
               .catch((failure) => onError(userMessage(failure)))
           }
         >
-          취소
+          Cancel
         </button>
       )}
     </div>
@@ -110,7 +110,7 @@ export function RelayTaskList() {
   const { jobs, listError } = useRelayJobs();
   return (
     <>
-      {listError && <p role="alert">서버 간 복사 기록을 읽을 수 없습니다.</p>}
+      {listError && <p role="alert">Could not read server-to-server copy records.</p>}
       {jobs.map((job) => (
         <RelayTaskCard key={job.id} job={job} />
       ))}
@@ -171,46 +171,46 @@ function RelayTaskCard({ job }: { job: RelayView }) {
     (value) => value === "needed" || value === "unknown",
   );
   return (
-    <article className="relay-task" aria-label="서버 간 복사">
+    <article className="relay-task" aria-label="Server-to-server copy">
       <strong>
-        서버 간 복사 · {job.source.name} → {job.destination.name}
+        Server-to-server copy · {job.source.name} → {job.destination.name}
       </strong>
       <span className="task-phase">
         {phaseLabel[job.phase]}
         {job.publication === "confirmed" && cleanupPending
-          ? " · 임시 파일 정리 필요"
+          ? " · Temporary file cleanup needed"
           : ""}
       </span>
       <div className="relay-route">
-        <RelayEndpointLabel label="출발 서버" endpoint={job.source} />
-        <RelayEndpointLabel label="도착 서버" endpoint={job.destination} />
+        <RelayEndpointLabel label="Source server" endpoint={job.source} />
+        <RelayEndpointLabel label="Destination server" endpoint={job.destination} />
       </div>
       {relayInFlight(job) && <RelayProgress job={job} />}
       <p>
-        파일 크기 {job.size.toLocaleString()} byte · 마지막 확인 단계{" "}
+        File size {job.size.toLocaleString("en-US")} bytes · Last confirmed step{" "}
         {confirmedLabels[job.lastConfirmedPhase] ?? job.lastConfirmedPhase}
       </p>
       <p>
-        도착 서버 최종 파일 ·{" "}
+        Final destination file ·{" "}
         {
           {
-            none: "생성 확인 없음",
-            unknown: "생성 결과 확인 필요",
-            confirmed: "생성 확인",
+            none: "Creation unconfirmed",
+            unknown: "Creation needs verification",
+            confirmed: "Creation confirmed",
           }[job.publication]
         }
       </p>
       <p>
-        PC 임시 파일 · {cleanupLabel[job.localCleanup]}
+        Local staging file · {cleanupLabel[job.localCleanup]}
         <br />
-        도착 서버 임시 파일 · {cleanupLabel[job.remoteCleanup]}
+        Destination temporary file · {cleanupLabel[job.remoteCleanup]}
       </p>
       {job.localStagePath && (
         <div className="relay-endpoint">
           <small>
-            PC 작업 위치
+            Local working path
             {job.localStageBytes !== null && (
-              <> · 확인된 크기 {job.localStageBytes.toLocaleString()} byte</>
+              <> · Confirmed size {job.localStageBytes.toLocaleString("en-US")} B</>
             )}
           </small>
           <code>{job.localStagePath}</code>
@@ -218,7 +218,7 @@ function RelayTaskCard({ job }: { job: RelayView }) {
       )}
       {job.remoteTempPath && (
         <div className="relay-endpoint">
-          <small>도착 서버 임시 파일 경로</small>
+          <small>Destination temporary file path</small>
           <code>{job.remoteTempPath}</code>
         </div>
       )}
@@ -232,29 +232,28 @@ function RelayTaskCard({ job }: { job: RelayView }) {
       )}
       {job.publication === "unknown" && (
         <p>
-          도착 경로의 현재 상태를 확인하세요. 현재 파일만으로 이전 복사의 성공
-          여부를 확정할 수 없습니다.
+          Inspect the destination path. Its current contents alone cannot confirm the outcome of an earlier copy.
         </p>
       )}
       <div className="relay-actions">
         {job.cancelable && (
           <button disabled={busy} onClick={() => void action("cancel")}>
-            복사 취소
+            Cancel copy
           </button>
         )}
         <button disabled={busy} onClick={() => void action("inspect")}>
-          도착 경로 확인
+          Inspect destination
         </button>
         {job.retryable && (
           <button disabled={busy} onClick={() => actions?.retry(job)}>
             {job.phase === "waiting_for_space"
-              ? "공간 다시 확인"
-              : "다시 보내기 미리보기"}
+              ? "Recheck space"
+              : "Preview resend"}
           </button>
         )}
         {job.discardable && (
           <button disabled={busy} onClick={() => setConfirmation("discard")}>
-            PC 임시 파일 정리
+            Clean up local staging file
           </button>
         )}
         {job.acknowledgeable && (
@@ -262,7 +261,7 @@ function RelayTaskCard({ job }: { job: RelayView }) {
             disabled={busy}
             onClick={() => setConfirmation("acknowledge")}
           >
-            확인 후 기록 닫기
+            Acknowledge and close record
           </button>
         )}
       </div>
@@ -270,15 +269,15 @@ function RelayTaskCard({ job }: { job: RelayView }) {
         inspected.path === job.destination.path &&
         inspected.phase === job.phase && (
           <p role="status">
-            확인 시점의 도착 경로 ·{" "}
-            {new Date(inspected.at).toLocaleTimeString("ko-KR")} ·{" "}
+            Destination at time of inspection ·{" "}
+            {new Date(inspected.at).toLocaleTimeString("en-US")} ·{" "}
             {inspected.present === null
-              ? "상태 미확인"
+              ? "State unknown"
               : inspected.present
-                ? "파일 있음"
-                : "파일 없음"}
+                ? "File exists"
+                : "File absent"}
             {inspected.size !== null && (
-              <> · {inspected.size.toLocaleString()} byte</>
+              <> · {inspected.size.toLocaleString("en-US")} B</>
             )}
           </p>
         )}
@@ -287,7 +286,7 @@ function RelayTaskCard({ job }: { job: RelayView }) {
         <dialog
           ref={modal}
           className="connection-dialog"
-          aria-label="복사 작업 확인"
+          aria-label="Confirm copy action"
           onCancel={(event) => {
             if (running.current) event.preventDefault();
             else setConfirmation(null);
@@ -295,8 +294,8 @@ function RelayTaskCard({ job }: { job: RelayView }) {
         >
           <h2>
             {confirmation === "discard"
-              ? "PC 임시 파일 정리"
-              : "확인 후 기록 닫기"}
+              ? "Clean up local staging file"
+              : "Acknowledge and close record"}
           </h2>
           <p>
             {job.source.name} · {job.source.path} → {job.destination.name} ·{" "}
@@ -304,15 +303,15 @@ function RelayTaskCard({ job }: { job: RelayView }) {
           </p>
           <p>
             {confirmation === "discard"
-              ? "이 복사 작업의 PC 임시 파일을 삭제합니다. 검증된 임시 파일을 지운 뒤에는 출발 서버에서 새로 받아야 합니다."
-              : "도착 경로와 임시 파일을 직접 확인했나요? 작업 제한을 해제합니다. 기록에는 원래 결과가 남습니다."}
+              ? "Delete the local staging file for this copy. After deletion, a new copy must be downloaded from the source."
+              : "Have you inspected the destination and temporary files? This releases the task restrictions and preserves the original outcome."}
           </p>
           <button
             autoFocus
             disabled={busy}
             onClick={() => setConfirmation(null)}
           >
-            닫기
+            Close
           </button>
           <button
             disabled={
@@ -323,7 +322,7 @@ function RelayTaskCard({ job }: { job: RelayView }) {
             }
             onClick={() => void action(confirmation)}
           >
-            {confirmation === "discard" ? "임시 파일 삭제" : "확인했음"}
+            {confirmation === "discard" ? "Delete staging file" : "Mark as reviewed"}
           </button>
         </dialog>
       )}

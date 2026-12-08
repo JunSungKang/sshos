@@ -14,7 +14,7 @@ export type RelayIntent =
   | { kind: "retry"; job: RelayView };
 
 const bytes = (value: string | number) =>
-  BigInt(value).toLocaleString("ko-KR") + " byte";
+  BigInt(value).toLocaleString("en-US") + " B";
 const directoryOf = (path: string) =>
   path.slice(0, path.lastIndexOf("/")) || "/";
 
@@ -45,43 +45,43 @@ function SpaceEstimate({
 }) {
   const disk = preview.disk;
   return (
-    <section aria-label="저장 공간" className="relay-space">
-      <strong>저장 공간</strong>
+    <section aria-label="Storage" className="relay-space">
+      <strong>Storage</strong>
       <dl>
-        <dt>파일 크기</dt>
+        <dt>File size</dt>
         <dd>{bytes(preview.size)}</dd>
         {disk ? (
           <>
-            <dt>PC 임시 공간 · 10% 여유</dt>
+            <dt>Local staging space · 10% reserve</dt>
             <dd>{bytes(disk.marginBytes)}</dd>
-            <dt>PC 최소 필요 공간</dt>
+            <dt>Minimum local space required</dt>
             <dd>{bytes(disk.requiredBytes)}</dd>
-            <dt>PC 사용 가능 공간</dt>
+            <dt>Available local space</dt>
             <dd>{bytes(disk.effectiveBytes)}</dd>
-            <dt>PC 임시 디스크 식별자</dt>
+            <dt>Local staging volume ID</dt>
             <dd>{disk.volumeId}</dd>
           </>
         ) : (
           <>
-            <dt>PC 임시 디스크</dt>
+            <dt>Local staging volume</dt>
             <dd>
               {retained
-                ? "검증한 기존 임시 파일을 사용합니다."
-                : "사용 가능한 공간을 확인할 수 없습니다."}
+                ? "Reuse the verified staging file."
+                : "Could not determine available space."}
             </dd>
           </>
         )}
-        <dt>도착 서버 사용 가능 공간</dt>
+        <dt>Available destination space</dt>
         <dd>
           {preview.remoteAvailableBytes === null
-            ? "미확인 · 쓰기 중 공간이 부족할 수 있습니다."
+            ? "Unknown · The destination may run out of space during the write."
             : bytes(preview.remoteAvailableBytes)}
         </dd>
       </dl>
       {disk && disk.shortfallBytes > 0 && (
         <p role="alert">
-          복사를 시작할 수 없습니다. PC의 임시 저장 공간이{" "}
-          {bytes(disk.shortfallBytes)} 부족합니다.
+          Cannot start the copy. Additional local staging space required:{" "}
+          {bytes(disk.shortfallBytes)}.
         </p>
       )}
     </section>
@@ -261,7 +261,7 @@ export function RelayDialog({
       setUncertain(unknown);
       setError(
         unknown
-          ? "접수 결과를 확인하지 못했습니다. 닫은 뒤 전체 작업에서 접수 여부를 확인하세요."
+          ? "Could not confirm whether the request was accepted. Close this window and check Tasks."
           : userMessage(code),
       );
       setPreview(null);
@@ -281,7 +281,7 @@ export function RelayDialog({
     <dialog
       ref={modal}
       className="connection-dialog relay-dialog"
-      aria-label="다른 서버로 복사"
+      aria-label="Copy to another server"
       onCancel={(event) => {
         if (activeStart.current) event.preventDefault();
         else close();
@@ -290,13 +290,13 @@ export function RelayDialog({
       <h2>
         {retry
           ? retry.phase === "waiting_for_space"
-            ? "복사 공간 다시 확인"
-            : "도착 서버로 다시 보내기"
-          : "다른 서버로 복사"}
+            ? "Recheck copy space"
+            : "Resend to destination"
+          : "Copy to another server"}
       </h2>
       {!preview && (
         <div className="relay-endpoint">
-          <small>원본</small>
+          <small>Source</small>
           <strong>
             {sessions.find((row) => row.serverId === origin.serverId)
               ?.serverName ?? retry?.source.name}
@@ -306,7 +306,7 @@ export function RelayDialog({
       )}
       <fieldset disabled={starting || uncertain}>
         <label>
-          도착 서버
+          Destination server
           <select
             value={target?.sessionToken ?? ""}
             onChange={(event) => {
@@ -321,7 +321,7 @@ export function RelayDialog({
               );
             }}
           >
-            <option value="">연결된 서버 선택</option>
+            <option value="">Select a connected server</option>
             {choices.map((row) => (
               <option key={row.sessionToken} value={row.sessionToken!}>
                 {row.serverName} · {row.username}@{row.host}:{row.port}
@@ -330,15 +330,15 @@ export function RelayDialog({
           </select>
         </label>
         {!choices.length && (
-          <p>다른 서버를 연결하고 SFTP 사용 가능 상태를 확인하세요.</p>
+          <p>Connect another server and check that SFTP is available.</p>
         )}
         {!sourceLive && (
           <p role="alert">
-            원본 연결이 변경됐습니다. 다시 연결한 뒤 파일을 다시 선택하세요.
+            The source connection changed. Reconnect and select the file again.
           </p>
         )}
         <label>
-          도착 폴더 · 절대 경로
+          Destination folder · Absolute path
           <input
             value={directory}
             onChange={(event) => editFolder(event.target.value)}
@@ -353,18 +353,18 @@ export function RelayDialog({
             }
             onClick={() => void browse(directory)}
           >
-            폴더 찾아보기
+            Browse folders
           </button>
         </div>
         {folders && (
-          <section className="relay-folders" aria-label="도착 폴더 탐색">
+          <section className="relay-folders" aria-label="Browse destination folders">
             <strong>{folders.path}</strong>
             {folders.path !== "/" && (
               <button
                 disabled={busy}
                 onClick={() => void browse(directoryOf(folders.path))}
               >
-                상위 폴더
+                Parent folder
               </button>
             )}
             {folders.directories.map((folder) => (
@@ -379,12 +379,11 @@ export function RelayDialog({
               </button>
             ))}
             {!folders.directories.length && (
-              <span>이 페이지에 하위 폴더가 없습니다.</span>
+              <span>No subfolders on this page.</span>
             )}
             {folders.partial && (
               <span>
-                일부 폴더만 표시합니다. 원하는 폴더의 절대 경로를 입력할 수
-                있습니다.
+                Showing a partial list. You can enter the absolute path to another folder.
               </span>
             )}
             {folders.previousOffsets.length > 0 && (
@@ -398,7 +397,7 @@ export function RelayDialog({
                   )
                 }
               >
-                이전 폴더 목록
+                Previous folders
               </button>
             )}
             {folders.nextOffset !== null && (
@@ -411,13 +410,13 @@ export function RelayDialog({
                   ])
                 }
               >
-                다음 폴더 목록
+                Next folders
               </button>
             )}
           </section>
         )}
         <label>
-          도착 파일 이름
+          Destination filename
           <input
             value={name}
             onChange={(event) => {
@@ -429,9 +428,9 @@ export function RelayDialog({
       </fieldset>
       {preview && (
         <>
-          <RelayEndpointLabel label="출발 서버" endpoint={preview.source} />
+          <RelayEndpointLabel label="Source server" endpoint={preview.source} />
           <RelayEndpointLabel
-            label="도착 서버"
+            label="Destination server"
             endpoint={preview.destination}
           />
           <SpaceEstimate
@@ -443,7 +442,7 @@ export function RelayDialog({
           )}
           {expired && (
             <p role="alert">
-              미리보기가 만료됐습니다. 공간과 대상을 다시 확인하세요.
+              Preview expired. Recheck the available space and destination.
             </p>
           )}
         </>
@@ -451,17 +450,17 @@ export function RelayDialog({
       {error && <p role="alert">{error}</p>}
       <div className="relay-actions">
         <button disabled={starting} onClick={close}>
-          닫기
+          Close
         </button>
         <button
           disabled={!valid || busy || starting || uncertain}
           onClick={() => void check()}
         >
           {busy
-            ? "확인 중…"
+            ? "Checking…"
             : preview || error
-              ? "공간 다시 확인"
-              : "복사 미리보기"}
+              ? "Recheck space"
+              : "Preview copy"}
         </button>
         <button
           className="primary"
@@ -476,7 +475,7 @@ export function RelayDialog({
           }
           onClick={() => void start()}
         >
-          {starting ? "접수 중…" : "복사 시작"}
+          {starting ? "Submitting…" : "Start copy"}
         </button>
       </div>
     </dialog>

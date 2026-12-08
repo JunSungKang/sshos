@@ -71,7 +71,7 @@ describe("bounded workbook preview", () => {
         formula: "=SUM(B2:B3)",
       });
       expect(view.cells.find((c) => c.address === "B5")).toMatchObject({
-        text: "계산 결과 없음",
+        text: "No calculated value",
         formula: "=SUM(B2:B3)",
       });
       expect((await readWorkbookPreview(bytes, 1)).cells[0]?.text).toBe(

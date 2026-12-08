@@ -56,7 +56,7 @@ export function ProfileManager({
   };
   useEffect(() => {
     if (!disabled && visible)
-      void refresh().catch((e) => report(e, "로컬 연결 프로필 목록"));
+      void refresh().catch((e) => report(e, "Saved connection profiles"));
   }, [disabled, visible]);
   useEffect(() => {
     let alive = true;
@@ -110,7 +110,7 @@ export function ProfileManager({
       else await window.sshOS.profile.create(draft);
       // The write ACK is final. A list-read failure must not keep a successful
       // create dialog open and encourage duplicate submission.
-      await refresh().catch((e) => report(e, "로컬 연결 프로필 목록"));
+      await refresh().catch((e) => report(e, "Saved connection profiles"));
     } finally {
       setBusy(false);
     }
@@ -126,7 +126,7 @@ export function ProfileManager({
   const remove = (profile: ProfileView) => {
     if (
       !window.confirm(
-        `${profile.name}의 로컬 연결 프로필을 삭제할까요? 원격 서버의 파일은 삭제하지 않습니다.`,
+        `Delete the local profile for ${profile.name}? Remote files will be preserved.`,
       )
     )
       return;
@@ -140,28 +140,28 @@ export function ProfileManager({
   };
   const host = document.getElementById("root") ?? document.body;
   return (
-    <section className="connection-library" aria-label="연결 관리자">
+    <section className="connection-library" aria-label="Connection manager">
       <div className="connection-library-heading">
         <div>
           <span className="connection-eyebrow">CONNECT</span>
           <h2>
-            내 서버{" "}
+            My servers{" "}
             <span>
               {profiles.length}
               <small> / 10</small>
             </span>
           </h2>
-          <p>저장한 서버에 연결하거나 작업 공간을 여세요.</p>
+          <p>Connect to a saved server or open its workspace.</p>
         </div>
         <div className="connection-library-actions">
           <button
             disabled={disabled || busy}
             onClick={() => {
               setError("");
-              void refresh().catch((e) => report(e, "로컬 연결 프로필 목록"));
+              void refresh().catch((e) => report(e, "Saved connection profiles"));
             }}
           >
-            목록 새로고침
+            Refresh list
           </button>
           <button
             className="primary"
@@ -171,7 +171,7 @@ export function ProfileManager({
               setEditor({ profile: null });
             }}
           >
-            <span aria-hidden="true">＋</span> 서버 추가
+            <span aria-hidden="true">＋</span> Add server
           </button>
         </div>
       </div>
@@ -179,18 +179,18 @@ export function ProfileManager({
       {profiles.length === 0 ? (
         <div className="connection-library-empty">
           <span aria-hidden="true">＋</span>
-          <h3>첫 서버를 추가하세요</h3>
+          <h3>Add your first server</h3>
           <p>
-            접속 정보는 이 기기에 보관됩니다.
+            Connection details are stored on this device.
             <br />
-            비밀번호와 키 암호는 연결할 때 입력합니다.
+            Enter your password or key passphrase when you connect.
           </p>
           <button
             className="primary"
             disabled={disabled || busy}
             onClick={() => setEditor({ profile: null })}
           >
-            첫 서버 추가
+            Add first server
           </button>
         </div>
       ) : (

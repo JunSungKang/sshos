@@ -1,12 +1,10 @@
 # User Guide
 
-The application UI currently uses Korean labels. English descriptions below explain actions without changing those labels.
-
 ## Connect
 
-Open Connect to see saved servers as cards. Choose `서버 추가` to open the registration popup, enter a display name, host, port, username and authentication method, then save. Use a password or a supported private-key file; enter its passphrase when connecting if encrypted. Credential storage is off by default. The grid shows four compact cards per row, each about one third the previous height; scroll to reach additional rows. Name, connection state and account/endpoint stay visible. The pencil and trash icons edit/delete the profile. Choose `상세` to expand authentication, OS/SFTP information and Disconnect. When confirmation or error information needs attention, the same toggle reads `확인` or `오류`. Expanding details increases only that card's height. Up to ten profiles can be saved. `목록 새로고침` rereads local saved profiles and does not connect to a server.
+Open Connect to see saved servers as cards. Choose `Add server` to open the registration popup, enter a display name, host, port, username and authentication method, then save. Use a password or a supported private-key file; enter its passphrase when connecting if encrypted. Credential storage is off by default. The grid shows four compact cards per row, each about one third the previous height; scroll to reach additional rows. Name, connection state and account/endpoint stay visible. The pencil and trash icons edit/delete the profile. Choose `Details` to expand authentication, OS/SFTP information and Disconnect. When confirmation or error information needs attention, the same toggle reads `Confirm` or `Error`. Expanding details increases only that card's height. Up to ten profiles can be saved. `Refresh list` rereads local saved profiles and does not connect to a server.
 
-Each card identifies its endpoint, account, authentication method and observed connection state. Choose Connect on a disconnected card; a connected card offers `열기` for its workspace and a separate Disconnect action inside its details. Edit opens the same popup with saved values. Cancel or Escape discards the popup draft without changing saved information. Save errors retain the draft; an in-progress save must finish before the popup closes. While connected, only the display name can be edited. Deleting a profile requires confirmation and never deletes remote files; live connections and unresolved work continue to restrict profile changes.
+Each card identifies its endpoint, account, authentication method and observed connection state. Choose Connect on a disconnected card; a connected card offers `Open` for its workspace and a separate Disconnect action inside its details. Edit opens the same popup with saved values. Cancel or Escape discards the popup draft without changing saved information. Save errors retain the draft; an in-progress save must finish before the popup closes. While connected, only the display name can be edited. Deleting a profile requires confirmation and never deletes remote files; live connections and unresolved work continue to restrict profile changes.
 
 For a new endpoint, compare the displayed SHA-256 host fingerprint with a trusted source before approving. sshOS closes the observation socket before authentication, saves approved trust and reconnects to verify it. A changed host key blocks authentication. Review and remove old trust in Settings only after confirming why it changed; there is no ignore-key-change connection mode.
 
@@ -28,13 +26,13 @@ Double-click a regular file to open its viewer or choose how to open it. File ac
 
 Desktop lists, properties and confirmed file/folder changes use SSH commands. Opening file contents, HTML resources, saving text and transferring files require SFTP separately. Unavailable SFTP does not disable command-backed browsing.
 
-Right-click a regular `.tar.gz` or `.tgz` file in Desktop or a file window and choose **압축 해제…**. Review the suggested new folder name, preview the server and paths, then confirm. The folder is created beside the archive. If the name is taken, enter a different one. Extraction uses Python 3 on the connected server over SSH. The original archive stays in place. Supported archives contain ordinary files and directories. Links and special entries are refused. Limits are 256 MiB of compressed input, 512 MiB of file contents, 10,000 entries or output paths, and 45 seconds of server processing. Tasks reports completion or a possible partial result and identifies the destination to inspect after an interruption.
+Right-click a regular `.tar.gz` or `.tgz` file in Desktop or a file window and choose **Extract archive…**. Review the suggested new folder name, preview the server and paths, then confirm. The folder is created beside the archive. If the name is taken, enter a different one. Extraction uses Python 3 on the connected server over SSH. The original archive stays in place. Supported archives contain ordinary files and directories. Links and special entries are refused. Limits are 256 MiB of compressed input, 512 MiB of file contents, 10,000 entries or output paths, and 45 seconds of server processing. Tasks reports completion or a possible partial result and identifies the destination to inspect after an interruption.
 
 Use Refresh to see external changes. Viewers require an explicit reread; they do not watch the server. The last listing/content can remain visible read-only after disconnect, with its read time.
 
 ## Copy a file between servers
 
-Connect to both servers from this PC. In Desktop, choose **다른 서버로 복사** on a regular file, or drag it onto the bow or a connected destination server's workspace button. Choose the destination folder or enter its absolute path. Review both accounts, filenames and the space estimate, then confirm once. The app receives and verifies a temporary copy on this PC, uploads it and reads it back on the destination before publishing it under the final name. The servers do not need network access to each other.
+Connect to both servers from this PC. In Desktop, choose **Copy to another server** on a regular file, or drag it onto the bow or a connected destination server's workspace button. Choose the destination folder or enter its absolute path. Review both accounts, filenames and the space estimate, then confirm once. The app receives and verifies a temporary copy on this PC, uploads it and reads it back on the destination before publishing it under the final name. The servers do not need network access to each other.
 
 The working volume on the PC must have the file size plus 10% available after applicable reservations. A 1 GB file needs 1.10 GB. The preview shows any local shortage. Remote capacity can be unavailable even on a working SFTP connection. Destination quota, permissions or filesystem support can still prevent publication. Existing names are preserved. The source stays on the original server.
 
@@ -70,27 +68,27 @@ After a timeout/disconnect, inspect Tasks for the last confirmed phase. `result_
 
 ## Settings and Exit
 
-Open Settings and use the `테마` selector under `테마와 색상`. The default is dark chocolate. The following presets are available:
+Open Settings and use the `Theme` selector under `Themes and colors`. The default is dark chocolate. The following presets are available:
 
 | Preset | Appearance |
 | --- | --- |
-| 다크초코 · 기본 | Chocolate, warm gold and layered arches |
-| 아톰 | Graphite grid and blue atomic orbits |
-| 우분투 | Aubergine and folded orange polygons |
+| Dark chocolate · Default | Chocolate, warm gold and layered arches |
+| Atom | Graphite grid and blue atomic orbits |
+| Ubuntu | Aubergine and folded orange polygons |
 | CentOS | Purple/lime diamond mosaic |
 | Kali Linux | Navy dotted grid and blue circuit traces |
-| 윈도우11 | Soft blue folded ribbons |
-| 윈도우98 | Pixel steps, gray bevels and navy title bars |
-| 윈도우XP | Original rolling hills, blue title bars and green actions |
-| 고스트 | Lavender mist, moon and translucent arches |
-| 도시 | Teal skyline and illuminated window pattern |
-| 시골 | Linen, curved fields and a small farmhouse |
-| 판타지 | Original rune circles, floating crystal and distant citadel |
-| 스타크래프트 | Original industrial panels and a green radar schematic |
-| 자연(강) | Teal flowing contour lines |
-| 자연(하늘) | Cloud banks and soft sunlight |
-| 자연(산) | Layered mountain ridges and conifers |
-| 자연(무인도) | Sand island, shoreline rings and palm silhouettes |
+| Windows 11 | Soft blue folded ribbons |
+| Windows 98 | Pixel steps, gray bevels and navy title bars |
+| Windows XP | Original rolling hills, blue title bars and green actions |
+| Ghost | Lavender mist, moon and translucent arches |
+| City | Teal skyline and illuminated window pattern |
+| Countryside | Linen, curved fields and a small farmhouse |
+| Fantasy | Original rune circles, floating crystal and distant citadel |
+| StarCraft | Original industrial panels and a green radar schematic |
+| Nature (River) | Teal flowing contour lines |
+| Nature (Sky) | Cloud banks and soft sunlight |
+| Nature (Mountains) | Layered mountain ridges and conifers |
+| Nature (Island) | Sand island, shoreline rings and palm silhouettes |
 
 The 17 presets include original bundled artwork and a matching wallpaper scene in Settings. They require no theme downloads, external images or fonts. Desktop file labels have a quiet backing; terminal, editor and list surfaces remain opaque. A successful save applies the palette to app-owned surfaces and open terminals without closing their SSH channels, then preserves the choice for the next launch. A failed save keeps the last acknowledged theme. Remote programs can still choose their own terminal colors, and native OS dialogs retain OS appearance.
 
@@ -108,22 +106,22 @@ In Console, even a one-line dropped file opens a preview showing the fixed termi
 
 ## Editing Text and Viewing Images
 
-Double-click a UTF-8 text file in Desktop or an explorer. It opens read-only. Choose `편집`, change the text, then choose `저장` (or Ctrl/Cmd+S). Typing, changing modes or minimizing the window does not save. Successful saving returns to read-only and rereads the file. `편집 취소` discards the draft only after confirmation when changed. Window close and app exit also warn about editing. Drafts stay in memory and are lost if the app/renderer crashes.
+Double-click a UTF-8 text file in Desktop or an explorer. It opens read-only. Choose `Edit`, change the text, then choose `Save` (or Ctrl/Cmd+S). Typing, changing modes or minimizing the window does not save. Successful saving returns to read-only and rereads the file. `Cancel editing` discards the draft only after confirmation when changed. Window close and app exit also warn about editing. Drafts stay in memory and are lost if the app/renderer crashes.
 
-If the server cannot verify the device and inode during a text preview, the document opens read-only. Choose **다시 읽기** to read it again. Editing becomes available after the new read verifies the file identity and satisfies the editing requirements. Text is limited to 2 MiB, preserves an existing UTF-8 BOM and uniform LF/CRLF. Mixed or legacy CR line endings stay read-only. Saving requires a writable supported server session, permission to create a temporary file in the same directory, preservation of owner/group/mode, and OpenSSH POSIX rename support. An observed external change stops Save and retains the draft. SFTP cannot make the conflict check atomic with replacement, so avoid concurrent edits. Failed/uncertain Tasks may retain a hidden temporary path for explicit inspection; there is no automatic retry or cleanup. The editor checks access permissions on the source, its parent and the temporary file. Save requires an ACL-free source and parent on a supported ext-family, XFS, btrfs or tmpfs filesystem, an available system Python 3, and access to the Linux POSIX ACL attributes. The editor keeps files read-only when it cannot verify that policy. Replacement creates a new inode and does not preserve hardlinks or other extended attributes.
+If the server cannot verify the device and inode during a text preview, the document opens read-only. Choose **Reload** to read it again. Editing becomes available after the new read verifies the file identity and satisfies the editing requirements. Text is limited to 2 MiB, preserves an existing UTF-8 BOM and uniform LF/CRLF. Mixed or legacy CR line endings stay read-only. Saving requires a writable supported server session, permission to create a temporary file in the same directory, preservation of owner/group/mode, and OpenSSH POSIX rename support. An observed external change stops Save and retains the draft. SFTP cannot make the conflict check atomic with replacement, so avoid concurrent edits. Failed/uncertain Tasks may retain a hidden temporary path for explicit inspection; there is no automatic retry or cleanup. The editor checks access permissions on the source, its parent and the temporary file. Save requires an ACL-free source and parent on a supported ext-family, XFS, btrfs or tmpfs filesystem, an available system Python 3, and access to the Linux POSIX ACL attributes. The editor keeps files read-only when it cannot verify that policy. Replacement creates a new inode and does not preserve hardlinks or other extended attributes.
 
-The text editor shows line numbers. Large text opens in 256 KiB pages. Choose **더 읽기** to replace the displayed page with the next one. A file within 2 MiB offers **전체 문서 열기** to read and edit the complete document. A partial page cannot be saved over the original file.
+The text editor shows line numbers. Large text opens in 256 KiB pages. Choose **Read more** to replace the displayed page with the next one. A file within 2 MiB offers **Open full document** to read and edit the complete document. A partial page cannot be saved over the original file.
 
 | Double-clicked file | What opens in sshOS | Local preview limit |
 | --- | --- | --- |
 | PNG, JPEG, static WebP | Image viewer with fit and original-scale controls | 20 MiB encoded, 40 million pixels, 16,384 pixels per edge |
 | GIF, BMP, ICO, static AVIF, static SVG | Browser image surface with validated dimensions | Same image limits. SVG has a 2 MiB cap and accepts static drawing elements. GIF has additional frame and cumulative pixel limits |
 | PDF | Page viewer with previous/next, fit and zoom | 20 MiB, up to 8 million rendered pixels per page. Password-protected documents require a local PDF application |
-| XLSX or XLS | Read-only workbook with sheet tabs, cell addresses, formatted values and stored formula text | 10 MiB input, 64 MiB expanded XLSX. Per sheet, up to 1,000 rows and 50 columns. A formula without a cached value shows **계산 결과 없음** |
+| XLSX or XLS | Read-only workbook with sheet tabs, cell addresses, formatted values and stored formula text | 10 MiB input, 64 MiB expanded XLSX. Per sheet, up to 1,000 rows and 50 columns. A formula without a cached value shows **No calculated value** |
 | TAR.GZ or TGZ | Navigable archive listing. Select an ordinary text or image member to read its contents | Up to 1,000 listed paths and 128 MiB of decompressed scan data. A partial listing is labeled. Viewing does not extract the archive |
 | HTML or HTM | Isolated web preview with local project assets | 20 MiB per response, 64 MiB per page load |
 
-File bytes travel over the SSH connection. The document previews decode locally in memory. They require neither Office nor a preview service on the server. Byte progress shows measured reads, while an indeterminate indicator covers processing with no known total. A workbook or decoded image can occupy more memory than its stored file size. Switching to Console or selecting a different server stops pending file opens and document reads. On return, choose **다시 읽기** to reload a suspended preview. An open text editor keeps its unsaved draft in memory. Closing a viewer releases its resources. Use the explicit download action when a preview exceeds its limit.
+File bytes travel over the SSH connection. The document previews decode locally in memory. They require neither Office nor a preview service on the server. Byte progress shows measured reads, while an indeterminate indicator covers processing with no known total. A workbook or decoded image can occupy more memory than its stored file size. Switching to Console or selecting a different server stops pending file opens and document reads. On return, choose **Reload** to reload a suspended preview. An open text editor keeps its unsaved draft in memory. Closing a viewer releases its resources. Use the explicit download action when a preview exceeds its limit.
 
 In Console, use each tab's `×` button to close that specific terminal. An active terminal still asks for confirmation; closing its channel does not prove all remote child processes have terminated.
 

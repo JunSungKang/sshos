@@ -35,7 +35,7 @@ export default function PdfView({
     [number, setNumber] = useState(1),
     [width, setWidth] = useState(0),
     [zoom, setZoom] = useState(1),
-    [status, setStatus] = useState("PDF 미리보기 생성 중…"),
+    [status, setStatus] = useState("Preparing PDF preview…"),
     [error, setError] = useState("");
   useEffect(() => {
     const native = new PdfWorker(),
@@ -60,10 +60,10 @@ export default function PdfView({
     setError("");
     setDoc(null);
     setNumber(1);
-    setStatus("PDF 미리보기 생성 중…");
+    setStatus("Preparing PDF preview…");
     loader.onPassword = () => {
       if (live) {
-        setError("암호로 보호된 PDF입니다.");
+        setError("This PDF is password-protected.");
         void loader.destroy().catch(() => {});
       }
     };
@@ -72,7 +72,7 @@ export default function PdfView({
         if (live) setDoc(d);
       },
       () => {
-        if (live) setError((old) => old || "PDF 파일을 열 수 없습니다.");
+        if (live) setError((old) => old || "Could not open the PDF.");
       },
     );
     return () => {
@@ -99,9 +99,9 @@ export default function PdfView({
     let live = true,
       task: RenderTask | undefined;
     const c = document.createElement("canvas");
-    c.setAttribute("aria-label", number + "페이지");
+    c.setAttribute("aria-label", number + "Page");
     holder.replaceChildren(c);
-    setStatus("페이지를 표시하는 중…");
+    setStatus("Rendering page…");
     setError("");
     void (async () => {
       const page = await doc.getPage(number);
@@ -134,12 +134,12 @@ export default function PdfView({
       });
       try {
         await task.promise;
-        if (live) setStatus("읽기 전용");
+        if (live) setStatus("Read-only");
       } finally {
         page.cleanup();
       }
     })().catch(() => {
-      if (live) setError("PDF 페이지를 표시할 수 없습니다.");
+      if (live) setError("Could not display this PDF page.");
     });
     return () => {
       live = false;
@@ -156,7 +156,7 @@ export default function PdfView({
           disabled={!doc || number <= 1}
           onClick={() => setNumber((p) => p - 1)}
         >
-          이전 페이지
+          Previous page
         </button>
         <span>
           {number} / {doc?.numPages ?? "…"}
@@ -165,16 +165,16 @@ export default function PdfView({
           disabled={!doc || number >= doc.numPages}
           onClick={() => setNumber((p) => p + 1)}
         >
-          다음 페이지
+          Next page
         </button>
         <label>
-          배율{" "}
+          Zoom{" "}
           <select
-            aria-label="PDF 배율"
+            aria-label="PDF zoom"
             value={zoom}
             onChange={(e) => setZoom(Number(e.target.value))}
           >
-            <option value={1}>너비 맞춤</option>
+            <option value={1}>Fit to width</option>
             <option value={0.75}>75%</option>
             <option value={1.5}>150%</option>
           </select>
@@ -185,10 +185,10 @@ export default function PdfView({
       </div>
       <output>
         {error || status}{" "}
-        {!error && status !== "읽기 전용" && (
+        {!error && status !== "Read-only" && (
           <>
             <progress aria-label={status} />{" "}
-            <button onClick={onCancel}>표시 취소</button>
+            <button onClick={onCancel}>Cancel preview</button>
           </>
         )}
       </output>

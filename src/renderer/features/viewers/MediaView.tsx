@@ -53,15 +53,15 @@ export function MediaView({
     <div className="media-preview">
       <div>
         <button aria-pressed={fit} onClick={() => setFit((x) => !x)}>
-          {fit ? "화면 맞춤" : "원본 크기"}
+          {fit ? "Fit to window" : "Original size"}
         </button>{" "}
         {image && image.width + " × " + image.height}
       </div>
       {!error && !loaded && (
         <div role="status">
-          이미지 미리보기 생성 중…{" "}
-          <progress aria-label="이미지 미리보기 생성 중" />{" "}
-          {onCancel && <button onClick={onCancel}>표시 취소</button>}
+          Preparing image preview…{" "}
+          <progress aria-label="Preparing image preview" />{" "}
+          {onCancel && <button onClick={onCancel}>Cancel preview</button>}
         </div>
       )}
       {error && <p role="alert">{error}</p>}
@@ -75,7 +75,7 @@ export function MediaView({
               maxHeight: fit ? "100%" : "none",
             }}
             onLoad={() => setLoaded(true)}
-            onError={() => setError("이 이미지를 표시할 수 없습니다.")}
+            onError={() => setError("Could not display this image.")}
           />
         </div>
       )}

@@ -195,6 +195,7 @@
   margin: auto;
 }
 .editor-workspace {
+  min-height: 140px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   width: 100%;

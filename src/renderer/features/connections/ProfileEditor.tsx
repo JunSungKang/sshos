@@ -62,7 +62,7 @@ export function ProfileEditor({
     <dialog
       ref={dialog}
       className="connection-dialog profile-editor"
-      aria-label={profile ? "접속 설정 수정" : "서버 추가"}
+      aria-label={profile ? "Edit connection settings" : "Add server"}
       onKeyDown={(event) => event.stopPropagation()}
       onCancel={(event) => {
         event.preventDefault();
@@ -74,12 +74,12 @@ export function ProfileEditor({
           <ServerGlyph />
         </span>
         <div>
-          <h2>{profile ? "접속 설정 수정" : "새 서버 추가"}</h2>
-          <p>연결 정보를 저장하고 필요할 때 접속하세요.</p>
+          <h2>{profile ? "Edit connection settings" : "Add a server"}</h2>
+          <p>Save the connection details to connect later.</p>
         </div>
         <button
           type="button"
-          aria-label="접속 설정 닫기"
+          aria-label="Close connection settings"
           disabled={busy}
           onClick={close}
         >
@@ -100,28 +100,28 @@ export function ProfileEditor({
       >
         <fieldset disabled={disabled || busy}>
           <label>
-            서버 이름
+            Server name
             <input
               ref={nameInput}
               required
               value={draft.name}
-              placeholder="예: 개발 서버"
+              placeholder="Example: Development server"
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
           </label>
           <fieldset disabled={identityLocked}>
             <label>
-              호스트
+              Host
               <input
                 required
-                placeholder="서버 주소 또는 IP"
+                placeholder="Hostname or IP address"
                 value={draft.host}
                 onChange={(e) => setDraft({ ...draft, host: e.target.value })}
               />
             </label>
             <div className="field-row">
               <label>
-                포트
+                Port
                 <input
                   required
                   type="number"
@@ -134,7 +134,7 @@ export function ProfileEditor({
                 />
               </label>
               <label>
-                사용자명
+                Username
                 <input
                   required
                   value={draft.username}
@@ -145,9 +145,9 @@ export function ProfileEditor({
               </label>
             </div>
             <label>
-              인증 방식
+              Authentication method
               <select
-                aria-label="인증 방식"
+                aria-label="Authentication method"
                 value={draft.authentication}
                 onChange={(e) => {
                   const { keyToken: _token, ...rest } = draft;
@@ -159,8 +159,8 @@ export function ProfileEditor({
                   setKeyName("");
                 }}
               >
-                <option value="password">비밀번호</option>
-                <option value="key">SSH 개인키</option>
+                <option value="password">Password</option>
+                <option value="key">SSH private key</option>
               </select>
             </label>
             {draft.authentication === "key" && (
@@ -185,20 +185,19 @@ export function ProfileEditor({
                       });
                   }}
                 >
-                  개인키 선택
+                  Choose private key
                 </button>
-                <span>{keyName || "선택한 파일 없음"}</span>
+                <span>{keyName || "No file selected"}</span>
               </div>
             )}
           </fieldset>
           {identityLocked && (
             <p className="profile-editor-note">
-              연결 중에는 서버 이름만 변경할 수 있습니다.
+              While connected, you can only change the server name.
             </p>
           )}
           <p className="help">
-            비밀번호와 키 암호는 연결할 때 입력합니다. 기본적으로 저장하지
-            않습니다.
+            Enter your password or key passphrase when connecting. Credentials are not saved by default.
           </p>
           {error && (
             <ErrorPanel
@@ -209,10 +208,10 @@ export function ProfileEditor({
           )}
           <div className="dialog-actions">
             <button type="button" onClick={close}>
-              취소
+              Cancel
             </button>
             <button className="primary" type="submit">
-              {busy ? "저장 중…" : profile ? "설정 저장" : "서버 등록"}
+              {busy ? "Saving…" : profile ? "Save settings" : "Save server"}
             </button>
           </div>
         </fieldset>

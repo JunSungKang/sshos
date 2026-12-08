@@ -472,12 +472,12 @@ export class TransferPreviews {
           name: row.name,
           sourceLabel:
             preview.direction === "upload"
-              ? `로컬 · ${row.sourceName}`
+              ? `Local · ${row.sourceName}`
               : row.sourcePath,
           destinationLabel:
             preview.direction === "upload"
               ? this.destination(preview, row)
-              : `로컬 ${preview.folderName} · ${row.name}`,
+              : `Local ${preview.folderName} · ${row.name}`,
           size: row.stat?.size ?? null,
           status,
           selected: row.desired,

@@ -47,24 +47,24 @@ import {
 } from "../transfers/RelayWorkspace";
 
 const labels: Record<WindowKind, string> = {
-  home: "홈",
-  connections: "연결",
-  files: "파일",
-  text: "텍스트",
-  image: "이미지",
-  log: "로그",
-  media: "이미지",
-  archive: "압축 파일",
-  workbook: "스프레드시트",
+  home: "Home",
+  connections: "Connect",
+  files: "Files",
+  text: "Text",
+  image: "Image",
+  log: "Log",
+  media: "Image",
+  archive: "Archive",
+  workbook: "Spreadsheet",
   pdf: "PDF",
-  web: "웹 미리보기",
-  execution: "실행 출력",
-  terminal: "터미널",
-  tasks: "작업",
-  settings: "설정",
+  web: "Web preview",
+  execution: "Program output",
+  terminal: "Terminal",
+  tasks: "Tasks",
+  settings: "Settings",
 };
 const icons: Record<WindowKind, string> = {
-  home: "홈",
+  home: "Home",
   connections: "▤",
   files: "▱",
   text: "≡",
@@ -135,7 +135,7 @@ export function DesktopShell({
   const [notice, setNotice] = useState("");
   useEffect(() => {
     if (snapshot && snapshot.powerSequence > 0)
-      setNotice("절전 전 연결을 종료했습니다. 서버에 다시 연결하세요.");
+      setNotice("Connections were closed before sleep. Reconnect to the server.");
   }, [snapshot?.powerSequence]);
   useEffect(() => {
     let alive = true;
@@ -146,7 +146,7 @@ export function DesktopShell({
         await window.sshOS.session.selectActiveServer(null).catch(() => {});
         if (alive && activeServer)
           setNotice(
-            "활성 서버의 응답시간 측정을 시작하지 못했습니다. 서버를 다시 선택하세요.",
+            "Could not start measuring the active server's response time. Select the server again.",
           );
       });
     return () => {
@@ -263,7 +263,7 @@ export function DesktopShell({
     } catch (error) {
       reportWindowLimit(error);
       setNotice(
-        "창을 열지 못했습니다. 연결 상태 또는 열린 창 수를 확인하세요.",
+        "Could not open the window. Check the connection and number of open windows.",
       );
     } finally {
       openingWindows.current.delete(openingKey);
@@ -326,7 +326,7 @@ export function DesktopShell({
       .catch((error) => {
         reportWindowLimit(error);
         setNotice(
-          "출력 창을 열지 못했습니다. 열린 창 한도와 기록 상태를 확인하세요.",
+          "Could not open the output window. Check the window limit and task records.",
         );
       });
   };
@@ -366,7 +366,7 @@ export function DesktopShell({
         setTextClose(row);
         return;
       }
-      setNotice("창을 닫지 못했습니다. 실행 상태를 확인한 뒤 다시 시도하세요.");
+      setNotice("Could not close the window. Check the program status and try again.");
     }
   };
   useEffect(() => {
@@ -385,7 +385,7 @@ export function DesktopShell({
           void openFor("connections");
         }
       })
-      .catch(() => setNotice("작업 공간 상태를 불러오지 못했습니다."));
+      .catch(() => setNotice("Could not load the workspace."));
     const resized = () => {
       manager.current!.resizeArea(workspaceBounds(workspace.current));
       update();
@@ -543,7 +543,7 @@ export function DesktopShell({
       )
         await openFor("terminal", latest);
     } catch {
-      setNotice("터미널 연결 상태를 확인하지 못했습니다. 다시 시도하세요.");
+      setNotice("Could not verify the terminal connection. Try again.");
     }
   };
   const openPanel = async (kind: WindowKind) => {
@@ -603,7 +603,7 @@ export function DesktopShell({
       <div className="shell-plane" data-sidebar-collapsed={collapsed}>
       <aside className="sidebar" id="server-sidebar" hidden={collapsed}>
         <BowDropTarget />
-        <nav aria-label="주 메뉴">
+        <nav aria-label="Main navigation">
           {(
             [
               ["connections", "Connect"],
@@ -630,7 +630,7 @@ export function DesktopShell({
         />
         <div className="sidebar-status">
           <span>
-            {selected ? connectionStatusLabel(selected.status) : "연결 대기"}
+            {selected ? connectionStatusLabel(selected.status) : "Waiting for connection"}
           </span>
           {selected?.status === "connected" && (
             <ProbeStatus
@@ -643,7 +643,7 @@ export function DesktopShell({
       </aside>
       <button className="sidebar-divider" type="button"
         aria-expanded={!collapsed} aria-controls="server-sidebar"
-        aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         disabled={!preferences}
         aria-disabled={savingSidebar || !preferences}
         onClick={async () => {
@@ -652,7 +652,7 @@ export function DesktopShell({
           try {
             await window.sshOS.settings.setSidebarCollapsed(!collapsed);
           } catch {
-            setNotice("사이드바 표시 설정을 저장하지 못했습니다.");
+            setNotice("Could not save the sidebar preference.");
           } finally {
             setSavingSidebar(false);
           }
@@ -663,7 +663,7 @@ export function DesktopShell({
         style={{ zoom: displayMode === "desktop" && (!panel || panel === "files") ? (preferences?.desktopScale ?? 90) / 100 : 1 }}>
         {!selected && (
           <p className="workspace-empty">
-            Connect에서 작업할 서버에 연결하세요.
+            Open Connect to connect to a server.
           </p>
         )}
         {displayMode === "console" &&
@@ -675,14 +675,14 @@ export function DesktopShell({
               row.sessionGeneration === selected.generation,
           ) && (
             <div className="workspace-empty">
-              <p>터미널이 열려 있지 않습니다.</p>
+              <p>No terminals open.</p>
               <button
                 disabled={selected.status !== "connected"}
                 onClick={() => {
                   void openFor("terminal", selected);
                 }}
               >
-                터미널 열기
+                Open terminal
               </button>
             </div>
           )}
@@ -732,7 +732,7 @@ export function DesktopShell({
             <section
               key={row.windowId}
               role="region"
-              aria-label={`${titles[row.windowId]?.name ?? "터미널"} · ${sessions.find((s) => s.serverId === row.serverId)?.serverName ?? ""}`}
+              aria-label={`${titles[row.windowId]?.name ?? "Terminal"} · ${sessions.find((s) => s.serverId === row.serverId)?.serverName ?? ""}`}
               data-terminal-window-id={row.windowId}
               className="console-workspace"
               hidden={
@@ -763,15 +763,15 @@ export function DesktopShell({
                         aria-pressed={t.windowId === row.windowId}
                         onClick={() => restoreWindow(t.windowId)}
                       >
-                        {titles[t.windowId]?.name ?? "터미널"}
+                        {titles[t.windowId]?.name ?? "Terminal"}
                         {t.sessionGeneration !== selected?.generation
-                          ? " · 이전 연결"
+                          ? " · Previous connection"
                           : ""}
                       </button>
                       <button
                         className="console-tab-close"
-                        aria-label={`${titles[t.windowId]?.name ?? "터미널"} 탭 닫기`}
-                        title="탭 닫기"
+                        aria-label={`Close ${titles[t.windowId]?.name ?? "Terminal"} tab`}
+                        title="Close tab"
                         onClick={() => {
                           void closeWindow(t);
                         }}
@@ -785,7 +785,7 @@ export function DesktopShell({
                     if (selected) void openFor("terminal", selected, true);
                   }}
                 >
-                  새 터미널
+                  New terminal
                 </button>
               </div>
               <TerminalPane
@@ -819,7 +819,7 @@ export function DesktopShell({
               }
               key={row.windowId}
               model={row}
-              title={`${labels[row.kind]}${titles[row.windowId] ? ` / ${titles[row.windowId]!.name}` : ""}${row.serverId ? ` · ${sessions.find((session) => session.serverId === row.serverId)?.serverName ?? titles[row.windowId]?.serverName ?? "연결 끊김"}` : ""}`}
+              title={`${labels[row.kind]}${titles[row.windowId] ? ` / ${titles[row.windowId]!.name}` : ""}${row.serverId ? ` · ${sessions.find((session) => session.serverId === row.serverId)?.serverName ?? titles[row.windowId]?.serverName ?? "Connection lost"}` : ""}`}
               focus={() => {
                 manager.current!.focus(row.windowId);
                 update();
@@ -921,7 +921,7 @@ export function DesktopShell({
               ) : (
                 <section className="app-content">
                   <h2>{labels[row.kind]}</h2>
-                  <p>서버 연결과 기능 지원 상태를 확인하세요.</p>
+                  <p>Check the server connection and available features.</p>
                 </section>
               )}
             </WindowFrame>
@@ -935,30 +935,29 @@ export function DesktopShell({
         {snapshot?.storage.status === "unavailable" && (
           <div className="storage-error" role="alert">
             <p>
-              앱 데이터를 읽지 못했습니다. 기존 데이터를 초기화하지 않고 변경
-              기능을 잠갔습니다.
+              Could not read app data. Changes are locked to preserve existing data.
             </p>
             <p>{snapshot.storage.path}</p>
             <button
               onClick={() => {
                 void window.sshOS.settings
                   .retryStorage()
-                  .catch(() => setNotice("저장소를 다시 확인하지 못했습니다."));
+                  .catch(() => setNotice("Could not recheck local storage."));
               }}
             >
-              저장소 다시 확인
+              Recheck storage
             </button>
           </div>
         )}
         <div className="engine-state">
           <output aria-live="polite" data-testid="engine-state">
             {error
-              ? "앱 상태를 확인하지 못했습니다."
+              ? "Could not determine the app state."
               : snapshot?.engine === "ready"
-                ? "연결 엔진 준비됨"
+                ? "Connection engine ready"
                 : snapshot?.engine === "stopped"
-                  ? "연결 엔진이 종료됐습니다."
-                  : "연결 엔진 시작 중"}
+                  ? "Connection engine stopped."
+                  : "Starting connection engine"}
           </output>
           {snapshot?.engine === "stopped" && (
             <button
@@ -969,13 +968,13 @@ export function DesktopShell({
                   .restartEngine()
                   .catch(() =>
                     setNotice(
-                      "연결 엔진을 다시 시작하지 못했습니다. 다시 시도하세요.",
+                      "Could not restart the connection engine. Try again.",
                     ),
                   )
                   .finally(() => setEngineBusy(false));
               }}
             >
-              연결 엔진 다시 시작
+              Restart connection engine
             </button>
           )}
         </div>
@@ -985,7 +984,7 @@ export function DesktopShell({
         <WindowList
           rows={windows.filter((row) => row.kind !== "home")}
           title={(row) =>
-            `${titles[row.windowId]?.name ?? labels[row.kind]}${row.serverId ? " · " + (sessions.find((session) => session.serverId === row.serverId)?.serverName ?? titles[row.windowId]?.serverName ?? "연결 끊김") : ""}`
+            `${titles[row.windowId]?.name ?? labels[row.kind]}${row.serverId ? " · " + (sessions.find((session) => session.serverId === row.serverId)?.serverName ?? titles[row.windowId]?.serverName ?? "Connection lost") : ""}`
           }
           dismiss={() => setWindowList(false)}
           select={(id) => {
@@ -1010,19 +1009,19 @@ export function DesktopShell({
       )}
       {snapshot?.closing && (
         <div className="shutdown-overlay" role="status">
-          작업 정리 후 종료 중 · 승인 후 최대10초
+          Finishing tasks before exit · Up to 10 seconds after confirmation
         </div>
       )}
       {textClose && (
         <dialog
           ref={textCloseDialog}
           className="connection-dialog"
-          aria-label="텍스트 창 닫기 확인"
+          aria-label="Confirm closing text editor"
           onCancel={() => setTextClose(null)}
         >
-          <h2>편집 내용을 버리고 닫을까요?</h2>
-          <p>저장하지 않은 편집 내용은 사라집니다.</p>
-          <button onClick={() => setTextClose(null)}>계속 편집</button>
+          <h2>Discard changes and close?</h2>
+          <p>Unsaved changes will be lost.</p>
+          <button onClick={() => setTextClose(null)}>Keep editing</button>
           <button
             onClick={() => {
               const target = textClose;
@@ -1033,10 +1032,10 @@ export function DesktopShell({
                   removeWindow(target.windowId);
                   setTextClose(null);
                 })
-                .catch(() => setNotice("텍스트 창을 닫지 못했습니다."));
+                .catch(() => setNotice("Could not close the text window."));
             }}
           >
-            변경 버리고 닫기
+            Discard and close
           </button>
         </dialog>
       )}
@@ -1083,7 +1082,7 @@ export function DesktopShell({
       )}
       <div className="desktop-statusbar">
         <TransferShelf openTasks={() => void openPanel("tasks")} />
-        <nav className="mode-switch" aria-label="작업 모드">
+        <nav className="mode-switch" aria-label="Workspace mode">
           {(["desktop", "console"] as const).map((mode) => {
             const label = mode === "desktop" ? "Desktop" : "Console";
             return <button key={mode} type="button" aria-label={label}
@@ -1106,7 +1105,7 @@ function BowDropTarget() {
       <strong>
         sshOS
         <small>
-          {target["data-relay-ready"] ? "다른 서버로 복사" : "시오스"}
+          {target["data-relay-ready"] ? "Copy to another server" : "sshOS"}
         </small>
       </strong>
     </div>
@@ -1355,19 +1354,19 @@ function WindowFrame({
       >
         <button
           hidden={overlay}
-          aria-label={`${title} 창 메뉴`}
+          aria-label={`${title} window menu`}
           onClick={() => setMenu(!menu)}
         >
           ⋮
         </button>
         <strong>{title}</strong>
-        <button aria-label={`${title} 최소화`} onClick={minimize}>
+        <button aria-label={`Minimize ${title}`} onClick={minimize}>
           −
         </button>
-        <button aria-label={`${title} 최대화 또는 복원`} onClick={maximize}>
+        <button aria-label={`Maximize or restore ${title}`} onClick={maximize}>
           □
         </button>
-        <button aria-label={`${title} 닫기`} onClick={close}>
+        <button aria-label={`Close ${title}`} onClick={close}>
           ×
         </button>
       </div>
@@ -1381,7 +1380,7 @@ function WindowFrame({
                 root.current?.focus();
               }}
             >
-              이동
+              Move
             </button>
           </li>
           <li>
@@ -1392,7 +1391,7 @@ function WindowFrame({
                 root.current?.focus();
               }}
             >
-              크기 조절
+              Resize
             </button>
           </li>
         </menu>

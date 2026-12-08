@@ -54,7 +54,7 @@ export function ConnectionPrompt({
             event.preventDefault();
         }}
       >
-        <h2>{profile.name} 연결</h2>
+        <h2>Connect to {profile.name}</h2>
         <p>
           {profile.username}@{profile.host}:{profile.port}
         </p>
@@ -65,14 +65,14 @@ export function ConnectionPrompt({
               checked={saved}
               onChange={(e) => setSaved(e.target.checked)}
             />
-            저장한 인증 정보 사용
+            Use saved credentials
           </label>
         )}
         {!saved && (
           <label>
             {profile.authentication === "password"
-              ? "비밀번호"
-              : "개인키 암호 (설정한 경우)"}
+              ? "Password"
+              : "Private key passphrase (if set)"}
             <input
               autoFocus
               type="password"
@@ -88,13 +88,13 @@ export function ConnectionPrompt({
             checked={save}
             onChange={(e) => setSave(e.target.checked)}
           />
-          OS 암호화로 인증 정보 저장
+          Store credentials using OS encryption
         </label>
         <p className="help">
-          처음 보는 서버는 지문 확인 후 새 연결에서 인증합니다.
+          For a new server, sshOS verifies its fingerprint before authenticating over a new connection.
         </p>
         <button type="submit" className="primary">
-          연결
+          Connect
         </button>
         <button
           type="button"
@@ -103,7 +103,7 @@ export function ConnectionPrompt({
             close();
           }}
         >
-          취소
+          Cancel
         </button>
       </form>
     </dialog>
@@ -136,18 +136,17 @@ export function HostTrustPrompt({
         reject();
       }}
     >
-      <h2>서버 지문 확인</h2>
+      <h2>Verify server fingerprint</h2>
       <p>{challenge.endpoint}</p>
       <code>{challenge.fingerprint}</code>
       <p>
-        신뢰하는 경로에서 확인한 서버 지문과 비교하세요. 승인하기 전에는 이
-        서버에 인증 정보를 보내지 않습니다.
+        Compare this fingerprint with one from a trusted source. Your credentials are sent only after you approve it.
       </p>
       <button disabled={busy} className="primary" onClick={approve}>
-        지문을 확인하고 연결
+        Confirm fingerprint and connect
       </button>
       <button disabled={busy} onClick={reject}>
-        취소
+        Cancel
       </button>
     </dialog>
   );

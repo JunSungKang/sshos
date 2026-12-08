@@ -153,7 +153,7 @@ export function TerminalPane({
     disposeTerminal();
     const lost =
       queue.current?.reset(data.current?.nextInputSequence ?? 1) ?? 0;
-    if (lost) setNotice(`대기 입력 ${lost}byte를 재전송하지 않았습니다.`);
+    if (lost) setNotice(`Queued input (${lost} bytes) was not resent.`);
     pasteBusy.current = false;
     pasteHold.current = false;
     pasteValue.current = null;
@@ -229,7 +229,7 @@ export function TerminalPane({
       ) {
         invalidateFile();
         setNotice(
-          "터미널 대상이나 붙여넣기 모드가 변경되어 파일 입력을 취소했습니다.",
+          "File input canceled because the target terminal or paste mode changed.",
         );
         return;
       }
@@ -248,7 +248,7 @@ export function TerminalPane({
         errorCodeOf(failure) === "INPUT_RESULT_UNKNOWN"
       )
         setNotice(
-          "파일 내용 일부가 원격 프로그램에 도달했을 수 있습니다. 터미널에서 결과를 확인하세요.",
+          "Some file content may have reached the remote program. Check the terminal before retrying.",
         );
       await finishPaste();
       throw failure;
@@ -306,7 +306,7 @@ export function TerminalPane({
   };
   const previewFile = async (file: File, target: FileTarget | null) => {
     if (!target || !fileTargetIsCurrent(target) || pasteBusy.current) {
-      setNotice("입력할 터미널을 다시 선택해 주세요.");
+      setNotice("Select the target terminal again.");
       return;
     }
     fileTarget.current = target;
@@ -316,16 +316,16 @@ export function TerminalPane({
       const text = await readLocalTextFile(file, 65536);
       if (fileTarget.current !== target) return;
       if (!fileTargetIsCurrent(target))
-        throw new Error("터미널 상태가 변경되어 파일 입력을 취소했습니다.");
+        throw new Error("File input canceled because the terminal state changed.");
       if (hasTerminalFileControls(text))
-        throw new Error("터미널 제어 문자가 포함된 파일은 입력할 수 없습니다.");
+        throw new Error("Files containing terminal control characters cannot be inserted.");
       await preparePaste(target.terminal, text, true, target);
     } catch (error) {
       if (alive.current && fileTarget.current === target) {
         setNotice(
           error instanceof Error
             ? error.message
-            : "텍스트 파일을 읽을 수 없습니다.",
+            : "Could not read the text file.",
         );
         await finishPaste();
       }
@@ -399,7 +399,7 @@ export function TerminalPane({
     terminal.loadAddon(fit);
     const security = secureTerminal(terminal, () => {
       if (alive.current)
-        setNotice("반복 출력 한도 초과 · REP500 초과 요청을 무시했습니다.");
+        setNotice("Repeat limit exceeded. Requests above REP500 were ignored.");
     });
     const bindings = [
       terminal.onData((text) => {
@@ -449,7 +449,7 @@ export function TerminalPane({
       return true;
     });
     terminal.open(viewport.current!);
-    terminal.textarea?.setAttribute("aria-label", "원격 터미널 입력");
+    terminal.textarea?.setAttribute("aria-label", "Remote terminal input");
     const stopClipboard = registerTerminalClipboard(host.current!, (text) => {
       if (!show.current) return;
       const value = data.current;
@@ -485,10 +485,10 @@ export function TerminalPane({
     syncInput();
     const discarded = queue.current?.reset(frozen.nextInputSequence) ?? 0;
     if (discarded)
-      setNotice(`복구 전 대기 입력 ${discarded}byte는 재전송하지 않았습니다.`);
+      setNotice(`Queued input from before recovery (${discarded} bytes) was not resent.`);
     if (frozen.omitted)
       setNotice(
-        "이전 출력이 잘렸습니다. 화면 복구가 불완전할 수 있습니다. 새 표시 시작으로 history를 비울 수 있습니다.",
+        "Earlier output was truncated. The restored screen may be incomplete. Start a new display to clear the history.",
       );
     const current = create();
     let position = frozen.startOffset;
@@ -508,7 +508,7 @@ export function TerminalPane({
           continue;
         }
         if (frame.batch.gap || frame.batch.omitted)
-          setNotice("이전 출력 생략 · 화면 복구가 불완전할 수 있습니다.");
+          setNotice("Earlier output omitted. The restored screen may be incomplete.");
         if (frame.batch.nextOffset <= position)
           throw new Error("RESTORE_FAILED");
         for (const part of frame.batch.frames)
@@ -560,7 +560,7 @@ export function TerminalPane({
         const lost = queue.current?.reset(value.nextInputSequence) ?? 0;
         if (lost)
           setNotice(
-            `연결 해제 전 대기 입력 ${lost}byte는 전송하지 않았습니다.`,
+            `Queued input from before disconnection (${lost} bytes) was not sent.`,
           );
       }
       return;
@@ -604,12 +604,12 @@ export function TerminalPane({
       (message) => {
         if (!alive.current) return;
         setError(
-          message.includes("\uD55C\uB3C4")
+          message.includes("Limit")
             ? "INPUT_LIMIT"
             : "INPUT_RESULT_UNKNOWN",
         );
         setNotice(message);
-        if (message.includes("한도")) overflow.current = true;
+        if (message.includes("Limit")) overflow.current = true;
         else {
           paused();
           const value = data.current;
@@ -725,7 +725,7 @@ export function TerminalPane({
           if (frame.inputAllowed) applySize();
         }
         if (frame.batch.gap || frame.batch.omitted)
-          setNotice("이전 출력 생략 · 표시 history 한도에 도달했습니다.");
+          setNotice("Earlier output omitted because the display history reached its limit.");
         for (const part of frame.batch.frames)
           await write(current, part.bytes, version);
         cursor.current = frame.batch.nextOffset;
@@ -780,21 +780,21 @@ export function TerminalPane({
       descriptor?.inputAllowed &&
       !pasteBusy.current;
   return (
-    <section className="terminal-pane" aria-label="PTY 터미널">
+    <section className="terminal-pane" aria-label="PTY terminal">
       <div className="terminal-toolbar">
         <strong>
           {descriptor?.status === "disconnected"
-            ? "연결 끊김"
+            ? "Connection lost"
             : descriptor?.status === "restoring"
-              ? "화면 복구 중 · 입력 잠김"
+              ? "Restoring display · Input locked"
               : row?.channelClosed
-                ? "채널 종료"
+                ? "Channel closed"
                 : ready
-                  ? "입력 가능"
-                  : "입력 잠김"}
+                  ? "Input enabled"
+                  : "Input locked"}
         </strong>
         <button disabled={!instance.current} onClick={copy}>
-          복사
+          Copy
         </button>
         <button
           disabled={!ready}
@@ -802,7 +802,7 @@ export function TerminalPane({
             void nativePaste();
           }}
         >
-          붙여넣기
+          Paste
         </button>
         <button
           disabled={!ready}
@@ -811,7 +811,7 @@ export function TerminalPane({
             if (pickerTarget.current) filePicker.current?.click();
           }}
         >
-          텍스트 파일 입력…
+          Insert text file…
         </button>
         <input
           type="file"
@@ -839,7 +839,7 @@ export function TerminalPane({
             void reconnect(false);
           }}
         >
-          표시 다시 연결
+          Reconnect display
         </button>
         <button
           disabled={
@@ -851,7 +851,7 @@ export function TerminalPane({
             void reconnect(true);
           }}
         >
-          새 표시 시작
+          Start new display
         </button>
       </div>
       {row && (
@@ -863,9 +863,9 @@ export function TerminalPane({
       {row?.exitObserved && (
         <p className="terminal-notice">
           {row.exitCode !== null
-            ? `종료 코드 ${row.exitCode}`
-            : `종료 신호 ${row.exitSignal}`}{" "}
-          · {row.channelClosed ? "채널 종료 확인" : "채널 종료 미확인"}
+            ? `Exit code ${row.exitCode}`
+            : `Exit signal ${row.exitSignal}`}{" "}
+          · {row.channelClosed ? "Channel closure confirmed" : "Channel closure unconfirmed"}
         </p>
       )}
       {(error || row?.errorCode) && (
@@ -885,13 +885,13 @@ export function TerminalPane({
       )}
       {(pending > 0 || pasteBusy.current) && (
         <p className="terminal-notice" role="status">
-          입력 전송 대기 · {pending.toLocaleString()}byte
-          {pasteBusy.current ? " · 붙여넣기 처리 중" : ""}
+          Input queued · {pending.toLocaleString("en-US")} bytes
+          {pasteBusy.current ? " · Pasting" : ""}
         </p>
       )}
       {descriptor?.runtime.execution.recordError && (
         <p className="file-warning">
-          기록 저장 실패 · 기존 터미널 입력과 세션 닫기는 사용할 수 있습니다.
+          Could not save the record. You can still type in this terminal or close the session.
         </p>
       )}
       <div
@@ -923,7 +923,7 @@ export function TerminalPane({
             setNotice(
               error instanceof Error
                 ? error.message
-                : "텍스트 파일 하나를 선택해 주세요.",
+                : "Select one text file.",
             );
           }
         }}
@@ -933,7 +933,7 @@ export function TerminalPane({
       </div>
       {fileOver && (
         <p className="terminal-notice" role="status">
-          여기에 놓아 이 터미널에 보낼 텍스트 미리보기
+          Drop here to preview text before sending it to this terminal
         </p>
       )}
       {menu && (
@@ -945,7 +945,7 @@ export function TerminalPane({
                 copy();
               }}
             >
-              선택 복사
+              Copy selection
             </button>
           </li>
           <li>
@@ -956,11 +956,11 @@ export function TerminalPane({
                 void nativePaste();
               }}
             >
-              붙여넣기
+              Paste
             </button>
           </li>
           <li>
-            <button onClick={() => setMenu(false)}>닫기</button>
+            <button onClick={() => setMenu(false)}>Close</button>
           </li>
         </menu>
       )}

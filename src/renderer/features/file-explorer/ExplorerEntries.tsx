@@ -10,10 +10,10 @@ import {
 } from "./explorer-model";
 
 const headerNames: [SortColumn, string][] = [
-  ["name", "이름"],
-  ["kind", "종류"],
-  ["size", "용량"],
-  ["modified", "수정한 날짜"],
+  ["name", "Name"],
+  ["kind", "Kind"],
+  ["size", "Size"],
+  ["modified", "Modified"],
 ];
 type Modifiers = { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean };
 type Box = { x: number; y: number; width: number; height: number };
@@ -219,7 +219,7 @@ export function ExplorerEntries(props: Props) {
       }
     >
       {!icons && (
-        <div className="office-columns" role="group" aria-label="목록 정렬">
+        <div className="office-columns" role="group" aria-label="Sort list">
           {headerNames.map(([column, label]) => (
             <button
               key={column}
@@ -229,9 +229,9 @@ export function ExplorerEntries(props: Props) {
                 label +
                 (props.sort.column === column
                   ? props.sort.ascending
-                    ? " 오름차순"
-                    : " 내림차순"
-                  : " 정렬")
+                    ? " Ascending"
+                    : " Descending"
+                  : " Sort")
               }
               onClick={() => props.sortBy(column)}
             >
@@ -249,7 +249,7 @@ export function ExplorerEntries(props: Props) {
         className="file-rows office-viewport"
         role="list"
         tabIndex={0}
-        aria-label="파일 목록"
+        aria-label="File list"
         ref={viewport}
         onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
         onPointerDown={(e) => {
@@ -363,15 +363,15 @@ export function ExplorerEntries(props: Props) {
                       ? ""
                       : row.type !== "file"
                         ? "↗"
-                        : kind === "Excel 문서"
+                        : kind === "Excel workbook"
                           ? "▦"
-                          : kind === "웹페이지"
+                          : kind === "Web page"
                             ? "‹›"
-                            : kind === "압축 파일"
+                            : kind === "Archive"
                               ? "⁝"
-                              : kind === "PDF 문서"
+                              : kind === "PDF document"
                                 ? "P"
-                                : kind.endsWith("이미지")
+                                : kind.endsWith("Image")
                                   ? "▧"
                                   : "≡"}
                   </i>
@@ -381,7 +381,7 @@ export function ExplorerEntries(props: Props) {
                   <>
                     <span>
                       {kind}
-                      {!row.operable ? " · 조회만" : ""}
+                      {!row.operable ? " · Read-only" : ""}
                     </span>
                     <span>{fileSize(row)}</span>
                     <span>{modifiedDate(row)}</span>

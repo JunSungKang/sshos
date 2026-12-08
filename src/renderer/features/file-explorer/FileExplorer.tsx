@@ -156,7 +156,7 @@ export function FileExplorer({
       : null;
   const observeMutation = async (id: string) => {
     const origin = page;
-    setNotice("작업을 시작했습니다. 전체 작업에서 기록을 확인할 수 있습니다.");
+    setNotice("Task started. View its record in Tasks.");
     try {
       while (alive.current) {
         const result = await window.sshOS.task.inspect(id);
@@ -168,10 +168,10 @@ export function FileExplorer({
         ) {
           setNotice(
             result.phase === "completed"
-              ? "작업 완료"
+              ? "Task complete"
               : result.phase === "partial" || result.phase === "result_unknown"
-                ? "결과 확인 필요 · 전체 작업에서 확인하세요."
-                : "작업 실패 · 전체 작업에서 오류 코드를 확인하세요.",
+                ? "Outcome needs review. Check Tasks."
+                : "Task failed. Check Tasks for the error code.",
           );
           if (
             result.phase === "completed" &&
@@ -185,7 +185,7 @@ export function FileExplorer({
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
     } catch {
-      if (alive.current) setNotice("전체 작업에서 처리 상태를 확인하세요.");
+      if (alive.current) setNotice("Check progress in Tasks.");
     }
   };
   const load = async (
@@ -317,7 +317,7 @@ export function FileExplorer({
         : [...selection, token];
     else next = [token];
     if (next.length > 100) {
-      setNotice("한 번에 최대 100개를 선택할 수 있습니다.");
+      setNotice("Select up to 100 items at a time.");
       return;
     }
     setSelection(next);
@@ -362,7 +362,7 @@ export function FileExplorer({
   const observeTransfers = async (ids: string[]) => {
     const origin = page;
     setNotice(
-      `${ids.length}개 전송을 등록했습니다. 창을 닫아도 전송 선반과 전체 작업에서 확인할 수 있습니다.`,
+      `Queued ${ids.length} transfers. Track them in the transfer shelf or Tasks after closing this window.`,
     );
     try {
       while (alive.current) {
@@ -481,7 +481,7 @@ export function FileExplorer({
           path,
           server: session
             ? `${session.serverName} · ${session.username}@${session.host}:${session.port}`
-            : "연결 끊김",
+            : "Connection lost",
         });
     } catch (failure) {
       if (isCurrent()) setError(explain(failure));
@@ -499,7 +499,7 @@ export function FileExplorer({
   const home = session?.homePath;
   const server = session
     ? `${session.serverName} · ${session.username}@${session.host}:${session.port}`
-    : "연결 끊김";
+    : "Connection lost";
   const navigate = (value: string, position?: number) => {
     if (locked || !page) return;
     const destination = addressPath(value, path, home);
@@ -534,7 +534,7 @@ export function FileExplorer({
       window.dispatchEvent(new Event("sshos-file-clipboard"));
       if (alive.current)
         setNotice(
-          `${result.count}개 항목 · 대상 폴더에서 붙여넣기를 누르세요.`,
+          `${result.count} items · Choose Paste in the destination folder.`,
         );
     } catch (failure) {
       if (alive.current) setError(explain(failure));
@@ -591,10 +591,10 @@ export function FileExplorer({
   const menuActions: { label: string; disabled?: boolean; run(): void }[] = [];
   if (context) {
     if (selectedRow) {
-      menuActions.push({ label: "열기", run: () => void open(selectedRow) });
+      menuActions.push({ label: "Open", run: () => void open(selectedRow) });
       if (openFolder && selectedRow.directoryToken)
         menuActions.push({
-          label: "새 창에서 열기",
+          label: "Open in new window",
           run: () =>
             void openFolder(selectedRow.directoryToken!).catch((e) =>
               setError(explain(e)),
@@ -606,7 +606,7 @@ export function FileExplorer({
         archiveFolderName(selectedRow.name)
       )
         menuActions.push({
-          label: "압축 해제…",
+          label: "Extract archive…",
           disabled: !writable,
           run: () =>
             setMutation({
@@ -617,20 +617,20 @@ export function FileExplorer({
         });
       if (selectedRow.type === "file" && selected)
         menuActions.push({
-          label: "실행…",
+          label: "Run…",
           disabled: !writable,
           run: () => setExecutionEntry(selected),
         });
     }
     menuActions.push(
       {
-        label: "내 PC로 받기…",
+        label: "Download to this computer…",
         disabled: !writable || picking,
         run: () => void transfer("download"),
       },
-      { label: "복사", disabled: !writable, run: () => void queueCopy("copy") },
+      { label: "Copy", disabled: !writable, run: () => void queueCopy("copy") },
       {
-        label: "잘라내기",
+        label: "Cut",
         disabled: !writable,
         run: () => void queueCopy("cut"),
       },
@@ -638,31 +638,31 @@ export function FileExplorer({
     const source = selectedRow && copySource(selectedRow);
     if (source && relay)
       menuActions.push({
-        label: "다른 서버로 복사",
+        label: "Copy to another server",
         run: () => relay.copy(source),
       });
     if (selectedRow)
       menuActions.push({
-        label: "이름 바꾸기",
+        label: "Rename",
         disabled: !writable,
         run: rename,
       });
     menuActions.push(
       {
-        label: "속성 보기",
+        label: "Properties",
         run: () =>
           selected
             ? setProperties(selected)
             : setBatch({ kind: "properties", rows: selectedRows, path }),
       },
-      { label: "삭제", disabled: !writable, run: remove },
+      { label: "Delete", disabled: !writable, run: remove },
     );
   }
   return (
     <section
       ref={container}
       className={`file-explorer office-explorer ${desktop ? "home-desktop" : ""}`}
-      aria-label={desktop ? "Desktop 파일" : "파일 탐색기"}
+      aria-label={desktop ? "Desktop files" : "File explorer"}
       onClick={(e) => {
         if (
           container.current?.contains(e.target as Node) &&
@@ -722,7 +722,7 @@ export function FileExplorer({
               .slice(0, 100),
           );
           if (filtered.length > 100)
-            setNotice("한 번에 최대 100개를 선택할 수 있습니다.");
+            setNotice("Select up to 100 items at a time.");
         } else if (mod && (key === "c" || key === "x")) {
           e.preventDefault();
           void queueCopy(key === "c" ? "copy" : "cut");
@@ -764,33 +764,32 @@ export function FileExplorer({
         go={navigate}
         refresh={refresh}
       />
-      {startFallback && <small>SSH 시작 경로</small>}
+      {startFallback && <small>SSH start directory</small>}
       {!connected && (
         <p className="file-warning" role="status">
-          연결 끊김 · 마지막 조회 {page?.listedAt ?? "없음"} · 다시 연결한 뒤
-          파일 창을 다시 여세요.
+          Disconnected · Last read {page?.listedAt ? new Date(page.listedAt).toLocaleString("en-US") : "Unknown"} · Reconnect and reopen the file window.
         </p>
       )}
       {desktop && error && !page && (
         <p>
-          홈 경로를 확인하지 못했습니다.{" "}
+          Could not locate the home directory.{" "}
           <button
             onClick={() => {
               setStartFallback(true);
               void load(() => window.sshOS.file.openStart(windowId));
             }}
           >
-            SSH 시작 경로 열기
+            Open SSH start directory
           </button>
         </p>
       )}
       {!busy && page && filtered.length === 0 && (
         <p className="directory-empty">
           {filter
-            ? "일치하는 항목이 없습니다."
+            ? "No matching items."
             : rows.length
-              ? "숨김 항목만 있습니다. Settings에서 숨김파일 보기를 켜세요."
-              : "빈 폴더입니다."}
+              ? "This folder contains only hidden items. Enable Show hidden files in Settings."
+              : "This folder is empty."}
         </p>
       )}
       {error && (
@@ -812,7 +811,7 @@ export function FileExplorer({
           <header className="office-title">
             <h2>
               {path === home
-                ? "내 홈"
+                ? "My home"
                 : (path.split("/").filter(Boolean).at(-1) ?? "/")}
             </h2>
             <label>
@@ -820,11 +819,11 @@ export function FileExplorer({
                 ⌕
               </span>
               <input
-                aria-label="현재 목록 이름 필터"
+                aria-label="Filter current list by name"
                 ref={searchRef}
                 type="search"
                 value={filter}
-                placeholder="이 폴더에서 찾기"
+                placeholder="Find in this folder"
                 onChange={(e) => {
                   setFilter(e.target.value);
                   setSelection([]);
@@ -832,20 +831,20 @@ export function FileExplorer({
                 }}
               />
             </label>
-            <div role="group" aria-label="보기 방식">
+            <div role="group" aria-label="View mode">
               <button
                 type="button"
                 aria-pressed={icons}
                 onClick={() => setIcons(true)}
               >
-                ▦ 아이콘
+                ▦ Icons
               </button>
               <button
                 type="button"
                 aria-pressed={!icons}
                 onClick={() => setIcons(false)}
               >
-                ☷ 목록
+                ☷ List
               </button>
             </div>
           </header>
@@ -854,24 +853,24 @@ export function FileExplorer({
               disabled={!writable || locked || !page}
               onClick={makeFolder}
             >
-              새 폴더
+              New folder
             </button>
             <button
-              aria-label="업로드"
+              aria-label="Upload"
               disabled={!writable || locked || picking || !page}
               onClick={() => void transfer("upload")}
             >
-              올리기
+              Upload files
             </button>
             {hasClipboard && (
               <button
                 disabled={!writable || locked}
                 onClick={() => void paste()}
               >
-                붙여넣기
+                Paste
               </button>
             )}
-            {opening && <button onClick={cancelOpen}>열기 취소</button>}
+            {opening && <button onClick={cancelOpen}>Cancel open</button>}
             <button
               className="office-more"
               disabled={locked || !selectedRows.length}
@@ -882,7 +881,7 @@ export function FileExplorer({
                 showMenu(selectedRows[0]!, b.left, b.bottom);
               }}
             >
-              ⋯ 더보기
+              ⋯ More
             </button>
           </div>
           <ExplorerEntries
@@ -1019,13 +1018,12 @@ export function FileExplorer({
         )}
       <output className="file-status" aria-live="polite">
         {opening
-          ? "열기 형식 확인 중"
+          ? "Checking file type"
           : busy
-            ? `읽는 중 · ${rows.length}개`
-            : `${filtered.length}개 표시 / ${rows.length}개 조회 · ${selection.length}개 선택`}
-        {page?.partial ? " · 일부 목록: 개수 또는 용량 한도 도달" : ""} · 마지막
-        조회{" "}
-        {page?.listedAt ? new Date(page.listedAt).toLocaleTimeString() : "없음"}
+            ? `Reading · ${rows.length} items`
+            : `Showing ${filtered.length} of ${rows.length} items · ${selection.length} selected`}
+        {page?.partial ? " · Partial list: item or size limit reached" : ""} · Last read{" "}
+        {page?.listedAt ? new Date(page.listedAt).toLocaleTimeString("en-US") : "None"}
         {notice ? ` · ${notice}` : ""}
       </output>
     </section>

@@ -21,19 +21,18 @@ export function TerminalCloseDialog({
     <dialog
       ref={dialog}
       className="connection-dialog"
-      aria-label="터미널 세션 닫기"
+      aria-label="Close terminal session"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) close();
       }}
     >
-      <h2>{preview.terminalName} 세션 닫기</h2>
+      <h2>{preview.terminalName} Close session</h2>
       <p>
         {preview.serverName} · {preview.endpoint}
       </p>
       <p>
-        이 채널과 로컬 입력을 닫습니다. 원격 프로그램과 자식 프로세스 전체의
-        종료는 보장하지 않습니다. 종료 정보가 없으면 결과 불명으로 기록합니다.
+        Close this channel and stop local input. Remote programs and their children may keep running. Without exit information, the outcome is recorded as unknown.
       </p>
       {error && (
         <ErrorPanel error={error} phase={null} target={preview.terminalName} />
@@ -52,10 +51,10 @@ export function TerminalCloseDialog({
             .finally(() => setBusy(false));
         }}
       >
-        세션 닫기
+        Close session
       </button>
       <button disabled={busy} onClick={close}>
-        유지
+        Keep
       </button>
     </dialog>
   );

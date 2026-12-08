@@ -33,7 +33,7 @@ export function WorkbookView({
   const [row, col] = selection,
     selected = cells.get(row * 50 + col);
   return (
-    <section className="workbook-view" aria-label="통합 문서">
+    <section className="workbook-view" aria-label="Workbook">
       <div className="formula-bar">
         <b>
           {letters(col)}
@@ -46,7 +46,7 @@ export function WorkbookView({
         <table aria-label={book.sheetNames[book.sheetIndex]}>
           <thead>
             <tr>
-              <th scope="col">행</th>
+              <th scope="col">Row</th>
               {Array.from({ length: book.colCount }, (_, c) => (
                 <th scope="col" key={c}>
                   {letters(c)}
@@ -76,7 +76,7 @@ export function WorkbookView({
                         colSpan={m ? m.c1 - m.c0 + 1 : 1}
                       >
                         <button
-                          aria-label={addr + " " + (cell?.text ?? "빈 셀")}
+                          aria-label={addr + " " + (cell?.text ?? "Empty cell")}
                           aria-pressed={row === cr && col === cc}
                           data-cell={addr}
                           onClick={() => setSelection([cr, cc])}
@@ -134,9 +134,9 @@ export function WorkbookView({
             })}
           </tbody>
         </table>
-        {!book.rowCount && <p>빈 시트입니다.</p>}
+        {!book.rowCount && <p>This sheet is empty.</p>}
       </div>
-      <nav className="sheet-tabs" aria-label="워크시트">
+      <nav className="sheet-tabs" aria-label="Worksheet">
         {book.sheetNames.map((name, i) => (
           <button
             key={name}
@@ -154,20 +154,20 @@ export function WorkbookView({
         {book.rowCount > 50 && (
           <>
             <button disabled={!page} onClick={() => setPage((p) => p - 1)}>
-              이전 50행
+              Previous 50 rows
             </button>
             <span>
-              {start + 1}–{end}행
+              Rows {start + 1}–{end}
             </span>
             <button
               disabled={end >= book.rowCount}
               onClick={() => setPage((p) => p + 1)}
             >
-              다음 50행
+              Next 50 rows
             </button>
           </>
         )}
-        {book.truncated && <span>앞 1,000행 × 50열 범위만 표시합니다.</span>}
+        {book.truncated && <span>Showing up to the first 1,000 rows and 50 columns.</span>}
       </footer>
     </section>
   );

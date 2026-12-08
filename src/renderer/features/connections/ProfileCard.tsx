@@ -48,7 +48,7 @@ export function ProfileCard({
         <span className="connection-badge">
           <i className="connection-dot" />
           {session && target["data-relay-ready"]
-            ? "여기에 복사"
+            ? "Copy here"
             : connectionStatusLabel(session?.status)}
         </span>
       </div>
@@ -62,25 +62,25 @@ export function ProfileCard({
           onClick={connected ? open : connect}
           aria-label={
             connected
-              ? "작업 공간 열기"
+              ? "Open workspace"
               : active
                 ? connectionStatusLabel(session?.status)
-                : "연결"
+                : "Connect"
           }
           title={
             connected
-              ? "작업 공간 열기"
+              ? "Open workspace"
               : active
                 ? connectionStatusLabel(session?.status)
-                : "서버 연결"
+                : "Connect to server"
           }
         >
-          {connected ? "열기" : active ? "대기 중" : "연결"}
+          {connected ? "Open" : active ? "Waiting" : "Connect"}
         </button>
         <button
           className="profile-card-icon"
-          aria-label="수정"
-          title="접속 정보 수정"
+          aria-label="Edit"
+          title="Edit connection"
           disabled={disabled}
           onClick={edit}
         >
@@ -88,9 +88,9 @@ export function ProfileCard({
         </button>
         <button
           className="profile-card-icon profile-card-delete"
-          aria-label="삭제"
+          aria-label="Delete"
           title={
-            active ? "연결 해제 후 삭제할 수 있습니다" : "로컬 접속 정보 삭제"
+            active ? "Disconnect before deleting" : "Delete local profile"
           }
           disabled={disabled || active}
           onClick={remove}
@@ -103,23 +103,23 @@ export function ProfileCard({
           aria-controls={detailsId}
           aria-label={
             session?.errorCode
-              ? "오류 및 서버 상세 정보"
+              ? "Error and server details"
               : needsConfirmation
-                ? "OS 확인 및 서버 상세 정보"
-                : "서버 상세 정보"
+                ? "OS confirmation and server details"
+                : "Server details"
           }
           onClick={() => setExpanded(!expanded)}
         >
-          {session?.errorCode ? "오류" : needsConfirmation ? "확인" : "상세"}
+          {session?.errorCode ? "Error" : needsConfirmation ? "Confirm" : "Details"}
         </button>
       </div>
       <div className="profile-card-extra" id={detailsId} hidden={!expanded}>
         <div className="profile-card-details">
           <span>
-            {profile.authentication === "key" ? "SSH 개인키" : "비밀번호 인증"}
+            {profile.authentication === "key" ? "SSH private key" : "Password authentication"}
           </span>
           <span>
-            {profile.hasSavedSecret ? "인증 정보 저장됨" : "접속 시 인증"}
+            {profile.hasSavedSecret ? "Credentials saved" : "Authenticate on connection"}
           </span>
         </div>
         {connected && (
@@ -127,21 +127,21 @@ export function ProfileCard({
             {session.os === "supported"
               ? "Ubuntu 24.04"
               : session.os === "unsupported"
-                ? "지원하지 않는 서버 OS"
+                ? "Unsupported server OS"
                 : session.osConfirmed
-                  ? "OS 미확인 · 사용자 확인"
-                  : "OS 미확인"}{" "}
+                  ? "Unknown OS · Confirmed by user"
+                  : "Unknown OS"}{" "}
             ·{" "}
             {session.sftp === "available"
-              ? "SFTP 사용 가능"
+              ? "SFTP available"
               : session.sftp === "unavailable"
-                ? "SFTP 사용 불가"
-                : "기능 확인 중"}
+                ? "SFTP unavailable"
+                : "Checking capabilities"}
           </p>
         )}
         {needsConfirmation && (
           <button disabled={disabled} onClick={confirmOS}>
-            Ubuntu 24.04 서버임을 확인
+            Confirm this server runs Ubuntu 24.04
           </button>
         )}
         {session?.errorCode && (
@@ -150,7 +150,7 @@ export function ProfileCard({
               {userMessage(session.errorCode)}
             </p>
             <details className="profile-card-error-details">
-              <summary>오류 자세히</summary>
+              <summary>Error details</summary>
               <ErrorPanel
                 error={session.errorCode}
                 phase={session.status}
@@ -165,7 +165,7 @@ export function ProfileCard({
             disabled={disabled}
             onClick={disconnect}
           >
-            연결 해제
+            Disconnect
           </button>
         )}
       </div>
