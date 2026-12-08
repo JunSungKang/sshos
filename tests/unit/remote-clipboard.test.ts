@@ -84,7 +84,7 @@ it("names a same-folder duplicate, confirms once, and revalidates source identit
   await f.set("copy");
   f.prepare.mockRejectedValueOnce(new Error("NAME_CONFLICT"));
   const preview = await f.clipboard.preview(f.directoryToken);
-  expect(preview.names).toEqual(["일정 (복사본 2).xlsx"]);
+  expect(preview.names).toEqual(["일정 (copy 2).xlsx"]);
   expect(f.commit).not.toHaveBeenCalled();
   await expect(f.clipboard.apply(preview.id)).resolves.toEqual({
     completed: 1,
@@ -174,7 +174,7 @@ it("refuses copying directories inside themselves, foreign servers, and occupied
   f.destination.path = "/office";
   await f.set("copy");
   const p = await f.clipboard.preview(f.directoryToken);
-  expect(p.names).toEqual(["daily (복사본).TAR.GZ"]);
+  expect(p.names).toEqual(["daily (copy).TAR.GZ"]);
   vi.spyOn(performance, "now").mockReturnValue(1000000000);
   await expect(f.clipboard.apply(p.id)).rejects.toThrow("TOKEN_EXPIRED");
   f.prepare.mockRejectedValue(new Error("NAME_CONFLICT"));

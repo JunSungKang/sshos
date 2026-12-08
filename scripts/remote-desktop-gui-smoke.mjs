@@ -127,7 +127,7 @@ try {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   await page.evaluate(async (port) => {
     const profile = await window.sshOS.profile.create({
@@ -142,7 +142,7 @@ try {
       saveSecret: false,
     });
   }, fixture.port);
-  await page.getByRole("button", { name: "지문을 확인하고 연결" }).click();
+  await page.getByRole("button", { name: "Confirm fingerprint and connect" }).click();
   const home = page.locator(".desktop-home:visible");
   await expect(
     home.getByRole("listitem").filter({ hasText: "note.txt" }),
@@ -150,24 +150,24 @@ try {
   const item = (name) =>
     home.getByRole("listitem").filter({ hasText: name });
   await item("note.txt").click({ button: "right" });
-  let menu = page.getByRole("menu", { name: "파일 작업" });
-  for (const text of ["열기", "삭제", "이름 바꾸기", "속성 보기"])
+  let menu = page.getByRole("menu", { name: "File operations" });
+  for (const text of ["Open", "Delete", "Rename", "Properties"])
     await expect(
       menu.getByRole("menuitem", { name: text, exact: true }),
     ).toBeVisible();
-  await menu.getByRole("menuitem", { name: "속성 보기" }).click();
-  let dialog = page.getByRole("dialog", { name: "속성 보기" });
+  await menu.getByRole("menuitem", { name: "Properties" }).click();
+  let dialog = page.getByRole("dialog", { name: "Properties" });
   await expect(
     dialog.getByText("/home/fixture/note.txt", { exact: true }),
   ).toBeVisible();
-  await expect(dialog.getByText("소유자 UID", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(dialog.getByText("Owner UID", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await item("tree").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "이름 바꾸기" }).click();
-  dialog = page.getByRole("dialog", { name: "이름 변경 확인" });
-  await dialog.getByLabel("새 이름").fill("renamed tree");
-  await dialog.getByRole("button", { name: "서버와 경로 미리 보기" }).click();
-  await dialog.getByRole("button", { name: "확인하고 작업 시작" }).click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  dialog = page.getByRole("dialog", { name: "Confirm rename" });
+  await dialog.getByLabel("New name").fill("renamed tree");
+  await dialog.getByRole("button", { name: "Preview server and paths" }).click();
+  await dialog.getByRole("button", { name: "Confirm and start" }).click();
   await expect(item("renamed tree")).toBeVisible();
   assert.equal(
     await fs.readFile(
@@ -177,11 +177,11 @@ try {
     "nested",
   );
   await item("renamed tree").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "삭제", exact: true }).click();
-  dialog = page.getByRole("dialog", { name: "삭제 확인" });
-  await dialog.getByRole("button", { name: "서버와 경로 미리 보기" }).click();
-  await expect(dialog).toContainText("모든 파일·폴더");
-  await dialog.getByRole("button", { name: "확인하고 작업 시작" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Confirm delete" });
+  await dialog.getByRole("button", { name: "Preview server and paths" }).click();
+  await expect(dialog).toContainText("all their contents");
+  await dialog.getByRole("button", { name: "Confirm and start" }).click();
   await expect(item("renamed tree")).toHaveCount(0);
   await assert.rejects(fs.stat(join(base, "home/fixture/renamed tree")));
   assert.equal(
@@ -190,10 +190,10 @@ try {
   );
   await item("photo.html").dblclick();
   const imageWindow = page.getByRole("region", {
-    name: /^이미지.*Remote Desktop$/,
+    name: /^Image.*Remote Desktop$/,
   });
   await expect(imageWindow.locator("canvas")).toBeVisible();
-  await imageWindow.getByRole("button", { name: /^이미지.*닫기$/ }).click();
+  await imageWindow.getByRole("button", { name: /^Close Image/ }).click();
   await item("site").dblclick();
   const explorer = home;
   await explorer
@@ -265,10 +265,10 @@ try {
   };
   await checkDrop();
   await pane
-    .getByRole("checkbox", { name: "이 창에서 JavaScript 허용" })
+    .getByRole("checkbox", { name: "Allow JavaScript in this window" })
     .click();
   await expect(
-    pane.getByRole("checkbox", { name: "이 창에서 JavaScript 허용" }),
+    pane.getByRole("checkbox", { name: "Allow JavaScript in this window" }),
   ).toBeChecked();
   await expect
     .poll(() => inspect('document.querySelector("#script")?.textContent'))
@@ -281,8 +281,8 @@ try {
   await expect
     .poll(() => inspect("document.body.dataset.network"))
     .toBe("blocked");
-  await pane.getByLabel("웹 리소스 루트").fill("/home/fixture");
-  await pane.getByRole("button", { name: "루트 적용", exact: true }).click();
+  await pane.getByLabel("Web resource root").fill("/home/fixture");
+  await pane.getByRole("button", { name: "Apply root", exact: true }).click();
   await expect
     .poll(() => inspect('document.querySelector("#outside")?.naturalWidth'))
     .toBe(1);
@@ -337,7 +337,7 @@ try {
   await expectGuest(true, false);
   assert.deepEqual(await notifyHideThenShow(), [false, false]);
   await expectGuest(true, false);
-  await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+  await page.getByRole("button", { name: "Close Settings", exact: true }).click();
   await expect(page.locator(".navigation-window:visible")).toHaveCount(0);
   await foreground();
   await expectGuest(true, true);
@@ -362,7 +362,7 @@ try {
   );
   await page
     .getByRole("button", {
-      name: "웹 미리보기 · Remote Desktop 최대화 또는 복원",
+      name: "Maximize or restore Web preview · Remote Desktop",
       exact: true,
     })
     .click();
@@ -373,7 +373,7 @@ try {
     .toBeGreaterThan(bounds.width);
   await page
     .getByRole("button", {
-      name: "웹 미리보기 · Remote Desktop 최대화 또는 복원",
+      name: "Maximize or restore Web preview · Remote Desktop",
       exact: true,
     })
     .click();
@@ -384,7 +384,7 @@ try {
   await expect(
     page
       .locator(".console-workspace:visible")
-      .getByText("입력 가능", { exact: true }),
+      .getByText("Input enabled", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
   await expect
@@ -424,7 +424,7 @@ try {
   );
   await page
     .getByRole("button", {
-      name: "웹 미리보기 · Remote Desktop 닫기",
+      name: "Close Web preview · Remote Desktop",
       exact: true,
     })
     .click();

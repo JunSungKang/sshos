@@ -1,7 +1,7 @@
 import { readFile,writeFile,stat,readdir } from 'node:fs/promises';
 import { createHash,randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { join,relative } from 'node:path';
+import { join,relative,sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { getCurrentFuseWire,FuseV1Options,FuseState } from '@electron/fuses';
 import { listPackage,extractFile } from '@electron/asar';
@@ -21,13 +21,34 @@ const run=(args)=>{const child=spawnSync(process.execPath,args,{cwd:root,env,std
 if(target==='win')run([join(root,'scripts/windows-toolset.mjs')]);
 await prepareLicenses();const windowsTools=target==='win'?JSON.parse(await readFile(join(resources,'windows-tools.json'),'utf8')):null;const buildInfo={schemaVersion:1,version:packageData.version,sourceRevision:revision,sourceDirty:false,packageLockSHA256:createHash('sha256').update(lock).digest('hex'),node:process.versions.node,electron:packageData.devDependencies.electron,kind:'development',...(windowsTools?{windowsTools}:{}),publisherSigned:false,notarized:false,releaseReady:false,buildHost:{platform:process.platform,architecture:process.arch},reproductionCommands:['node scripts/install.mjs','npm run typecheck','npm run test:unit',`npm run package:${target}`],executedBuildSteps:['prepareLicenses','tsc -p tsconfig.json','vite build',`electron-builder ${target} development targets`],builtAt:new Date().toISOString()};
 await writeFile(join(resources,'build-info.json'),JSON.stringify(buildInfo,null,2)+'\n');
-run([join(root,'node_modules/typescript/bin/tsc'),'-p','tsconfig.json']);run([join(root,'node_modules/vite/bin/vite.js'),'build']);
-run([join(root,'node_modules/electron-builder/cli.js'),...(target==='win'?['--win','portable','--x64']:['--mac','zip','--arm64','--x64']),`--config.directories.output=${output}`,`--config.electronDownload.cache=${env.electron_config_cache}`,'--publish','never']);
+// An incremental development dist can contain obsolete main/preload modules.
+const compiler = spawnSync(process.execPath, [
+  join(root, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json', '--listEmittedFiles',
+], { cwd: root, env, encoding: 'utf8' });
+if (compiler.status !== 0) throw new Error(compiler.stdout || compiler.stderr || 'TypeScript build failed');
+const modules = compiler.stdout.split(/\r?\n/)
+  .filter(line => line.startsWith('TSFILE: '))
+  .map(line => relative(root, line.slice('TSFILE: '.length)).split(sep).join('/'));
+if (!modules.includes('dist/main/index.js') || modules.some(path => !/^dist\/[a-zA-Z0-9_./-]+\.js$/.test(path) || path.split('/').includes('..'))) {
+  throw new Error('Unexpected TypeScript distribution manifest');
+}
+run([join(root,'node_modules/vite/bin/vite.js'),'build']);
+const config = JSON.parse(await readFile(join(root, 'electron-builder.json'), 'utf8'));
+if (!config.files.includes('dist/**/*')) throw new Error('Expected the distribution input in the builder configuration');
+config.files = config.files.flatMap(pattern => pattern === 'dist/**/*' ? ['dist/renderer/**/*', ...modules] : [pattern]);
+const configPath = join(output, 'builder-input.json');
+await writeFile(configPath, JSON.stringify(config));
+run([join(root,'node_modules/electron-builder/cli.js'),'--config',configPath,...(target==='win'?['--win','portable','--x64']:['--mac','zip','--arm64','--x64']),`--config.directories.output=${output}`,`--config.electronDownload.cache=${env.electron_config_cache}`,'--publish','never']);
 const expected=new Map([[FuseV1Options.RunAsNode,FuseState.DISABLE],[FuseV1Options.EnableNodeOptionsEnvironmentVariable,FuseState.DISABLE],[FuseV1Options.EnableNodeCliInspectArguments,FuseState.DISABLE],[FuseV1Options.EnableEmbeddedAsarIntegrityValidation,FuseState.ENABLE],[FuseV1Options.OnlyLoadAppFromAsar,FuseState.ENABLE],[FuseV1Options.GrantFileProtocolExtraPrivileges,FuseState.DISABLE]]);
 const packageChecks=[];
 for(const [folder,arch]of target==='win'?[['win-unpacked','x64']]:[['mac-arm64','arm64'],['mac','x64']]){
  const directory=join(output,folder),application=target==='win'?join(directory,'sshOS.exe'):join(directory,'sshOS.app'),resourceRoot=target==='win'?join(directory,'resources'):join(application,'Contents/Resources'),archive=join(resourceRoot,'app.asar');const wire=await getCurrentFuseWire(application);for(const [key,value]of expected)if(wire[key]!==value)throw new Error(`Fuse mismatch: ${key}`);
  const entries=listPackage(archive);if(entries.some(name=>/\.(node|exe|dll|so|dylib)$|[/\\]tests?[/\\]|cpu-features|[/\\]nan[/\\]|buildcheck/u.test(name)))throw new Error('Production archive contains a native accelerator or test fixture');
+ const packagedModules = new Set(entries.map(entry => entry.replaceAll('\\', '/').replace(/^\//, ''))
+   .filter(entry => entry.startsWith('dist/') && !entry.startsWith('dist/renderer/') && entry.endsWith('.js')));
+ if (packagedModules.size !== modules.length || modules.some(module => !packagedModules.has(module))) {
+   throw new Error('Packaged application modules differ from this build');
+ }
  for(const path of ['node_modules/ssh2/lib/protocol/crypto.js','node_modules/ssh2/lib/protocol/crypto/poly1305.js'])if(!entries.includes('/'+path))throw new Error('Production archive is missing required SSH cryptography');
  const packaged=JSON.parse(extractFile(archive,'package.json').toString());if(packaged.version!==packageData.version)throw new Error('Packaged version mismatch');const notices=JSON.parse(await readFile(join(resourceRoot,'licenses/index.json'),'utf8'));for(const row of notices.entries){const bytes=await readFile(join(resourceRoot,'licenses',row.file));if(bytes.length!==row.bytes || createHash('sha256').update(bytes).digest('hex')!==row.sha256)throw new Error('Packaged notice mismatch');}
  if(target==='win'){const source=await readFile(join(resourceRoot,'third-party-source',windowsTools.sourceArchive));if(createHash('sha256').update(source).digest('hex')!==windowsTools.sourceArchiveSHA256)throw new Error('Packaged corresponding source hash mismatch');}

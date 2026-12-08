@@ -159,13 +159,13 @@ describe("saved trust and secret removal", () => {
     const f = await fixture();
     await expect(
       f.controller.handle("settings:update", {
-        language: "ko",
+        language: "en",
         saveSecrets: false,
         path: "/tmp/escape",
       }),
     ).rejects.toThrow();
     expect(f.repo.snapshot().settings).toEqual({
-      language: "ko",
+      language: "en",
       saveSecrets: false,
       showHiddenFiles: false,
       desktopScale: 90,
@@ -184,7 +184,7 @@ describe("saved trust and secret removal", () => {
 it("persists only validated settings, exposes readonly state during writes, and rejects unknown handlers", async () => {
   const f = await fixture();
   await f.controller.handle("settings:update", {
-    language: "ko",
+    language: "en",
     saveSecrets: true,
   });
   expect(
@@ -249,14 +249,14 @@ it("fails closed when state is absent or faulted and allows subsequent reads wit
   );
   expect(() => empty.get()).toThrow("STORAGE_FAILED");
   await expect(
-    empty.handle("settings:update", { language: "ko", saveSecrets: false }),
+    empty.handle("settings:update", { language: "en", saveSecrets: false }),
   ).rejects.toThrow("STORAGE_FAILED");
   const f = await fixture();
   f.fault();
   expect(f.controller.get().savedSecrets).toHaveLength(1);
   await expect(
     f.controller.handle("settings:update", {
-      language: "ko",
+      language: "en",
       saveSecrets: false,
     }),
   ).rejects.toThrow("STORAGE_FAILED");
@@ -270,7 +270,7 @@ it("persists the hidden-file preference only after validated writes and preserve
   ).rejects.toThrow();
   await f.controller.handle("settings:setHidden", true);
   await f.controller.handle("settings:update", {
-    language: "ko",
+    language: "en",
     saveSecrets: true,
   });
   expect(f.controller.get().showHiddenFiles).toBe(true);
@@ -289,12 +289,12 @@ it("persists a validated theme through JSON reopen without changing trust, profi
   await f.controller.handle("settings:setTheme", "windows11");
   await f.controller.handle("settings:setHidden", true);
   await f.controller.handle("settings:update", {
-    language: "ko",
+    language: "en",
     saveSecrets: true,
   });
   const reopened = await StateRepository.open(dirname(f.repo.store.backup));
   expect(reopened.snapshot().settings).toEqual({
-    language: "ko",
+    language: "en",
     saveSecrets: true,
     showHiddenFiles: true,
     desktopScale: 90,

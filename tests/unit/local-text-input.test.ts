@@ -26,7 +26,7 @@ describe("local text file input", () => {
     ).resolves.toBe("\ufeff한글\n\t🙂\n");
     await expect(readLocalTextFile(from("\ufeff"), 3)).resolves.toBe("");
     await expect(readLocalTextFile(from(""), 0)).resolves.toBe("");
-    await expect(readLocalTextFile(from("한"), 2)).rejects.toThrow("한도");
+    await expect(readLocalTextFile(from("한"), 2)).rejects.toThrow("limit");
     for (const input of [
       from(new Uint8Array([0xff])),
       from("a\0b"),
@@ -37,13 +37,13 @@ describe("local text file input", () => {
   it("rejects an inconsistent file snapshot and failed local reads", async () => {
     const file = from("1234");
     Object.defineProperty(file, "size", { value: 3 });
-    await expect(readLocalTextFile(file, 12)).rejects.toThrow("변경");
+    await expect(readLocalTextFile(file, 12)).rejects.toThrow("changed");
     Object.defineProperty(file, "slice", {
       value() {
         throw new Error("sensitive local path");
       },
     });
-    await expect(readLocalTextFile(file, 12)).rejects.toThrow("권한");
+    await expect(readLocalTextFile(file, 12)).rejects.toThrow("permissions");
   });
   it("includes the destination BOM and expanded newlines in its size limit", () => {
     const content = "x".repeat(2 * 1024 * 1024 - 4) + "\n";

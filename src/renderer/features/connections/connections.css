@@ -238,7 +238,8 @@
 }
 #root .profile-card-expand {
   flex-shrink: 0;
-  width: 34px;
+  min-width: 34px;
+  white-space: nowrap;
   min-height: 28px;
   padding: 4px 0;
   font-size: 11px;

@@ -72,7 +72,7 @@ export const stateSchema = z
     encryptedSecrets: z.array(secretSchema).max(20),
     settings: z
       .object({
-        language: z.literal("ko"),
+        language: z.enum(["en", "ko"]).transform(() => "en" as const),
         saveSecrets: z.boolean(),
         showHiddenFiles: z.boolean().default(false),
         theme: storedThemeIdSchema.default("chocolate"),
@@ -88,7 +88,7 @@ export const initialState = (): AppState => ({
   hostTrust: [],
   encryptedSecrets: [],
   settings: {
-    language: "ko",
+    language: "en",
     saveSecrets: false,
     showHiddenFiles: false,
     theme: "chocolate",

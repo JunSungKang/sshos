@@ -129,7 +129,7 @@ export class ProfileController {
       const generation = this.generation;
       return this.dialogGate.run(win.webContents.id, async () => {
         const result = await dialog.showOpenDialog(win, {
-          title: "SSH 개인키 선택",
+          title: "Choose SSH private key",
           properties: ["openFile"],
         });
         if (

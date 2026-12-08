@@ -106,7 +106,7 @@ export class RemoteClipboard<P extends Prepared> {
         const name =
           index === 0
             ? entry.rawName
-            : stem + " (복사본" + (index === 1 ? "" : " " + index) + ")" + ext;
+            : stem + " (copy" + (index === 1 ? "" : " " + index) + ")" + ext;
         if (index > 100 || !validName(name)) throw new Error("NAME_CONFLICT");
         if (occupied.has(name)) {
           if (same) continue;

@@ -400,7 +400,7 @@ export class ExecutionController {
       this.output.open(windowId, row.taskId, row.serverId, row.generation);
     return {
       executionId: row.taskId,
-      name: posix.basename(row.source ?? "실행"),
+      name: posix.basename(row.source ?? "Run"),
       outputToken: reader.token,
       readGeneration: reader.readGeneration,
       nextOffset: reader.cursor,

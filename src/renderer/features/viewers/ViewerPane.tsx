@@ -12,7 +12,7 @@ import { scheduleViewerFrame } from "./viewer-stream-scheduler";
 import { useTextFileInsertion } from "./use-text-file-insertion";
 
 const explain = errorCodeOf;
-const resumeMessage = "다시 읽기를 요청하세요";
+const resumeMessage = "Select Reload";
 function stopPending(value: ViewerDescriptor | null) {
   if (value?.readState === "pending")
     void window.sshOS.viewer.stopRead(value.viewerToken, value.readGeneration).catch(() => {});
@@ -44,7 +44,7 @@ export function ViewerPane({
     bytes: number;
     readAt: string | null;
   } | null>(null);
-  const [status, setStatus] = useState("파일 정보 확인 중");
+  const [status, setStatus] = useState("Checking file details");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState({ read: 0, total: 0 });
   const [restartPending, setRestartPending] = useState(false);
@@ -136,7 +136,7 @@ export function ViewerPane({
         if (!alive.current || job.current !== id) return;
         if (frame.status === "waiting") {
           statusChanged(
-            frame.phase === "queued" ? "읽기 대기" : "파일 확인 중",
+            frame.phase === "queued" ? "Waiting to read" : "Checking file",
           );
           await new Promise((resolve) => setTimeout(resolve, 250));
           continue;
@@ -155,7 +155,7 @@ export function ViewerPane({
           read += count;
           sequence++;
           if (!alive.current || job.current !== id) return;
-          statusChanged("내용 읽는 중");
+          statusChanged("Reading contents");
           const now = performance.now();
           if (now - lastProgress >= 250) {
             lastProgress = now;
@@ -163,7 +163,7 @@ export function ViewerPane({
           }
           continue;
         }
-        statusChanged(kind === "image" ? "이미지 해석 중" : "텍스트 확인 중");
+        statusChanged(kind === "image" ? "Decoding image" : "Checking text");
         setProgress({ read, total: frame.metadata.size });
         const result = await current.finish();
         if (!alive.current || job.current !== id) {
@@ -189,7 +189,7 @@ export function ViewerPane({
           bytes: frame.metadata.size,
           readAt: frame.metadata.readAt,
         });
-        setStatus("읽기 전용");
+        setStatus("Read-only");
         descriptorRef.current = {
           ...value,
           readState: "complete",
@@ -202,7 +202,7 @@ export function ViewerPane({
     } catch (failure) {
       if (alive.current && job.current === id) {
         setError(explain(failure));
-        setStatus("읽기 중단");
+        setStatus("Stop reading");
       }
     } finally {
       current?.dispose();
@@ -297,7 +297,7 @@ export function ViewerPane({
     } catch (failure) {
       if (alive.current && restart === job.current) {
         setError(explain(failure));
-        setStatus("읽기 중단");
+        setStatus("Stop reading");
       }
     } finally {
       if (alive.current) setRestartPending(false);
@@ -324,7 +324,7 @@ export function ViewerPane({
           setDraft(text.text);
           setEditing(true);
           setEditBusy(false);
-          setStatus("편집 중 · 저장 전에는 원격 파일이 변경되지 않습니다.");
+          setStatus("Editing · Changes are written only when you save.");
         });
         return true;
       }
@@ -351,7 +351,7 @@ export function ViewerPane({
         setEditing(false);
         setDraft("");
         setDiscard(false);
-        setStatus("읽기 전용");
+        setStatus("Read-only");
       }
     } catch (failure) {
       if (alive.current) setError(explain(failure));
@@ -365,7 +365,7 @@ export function ViewerPane({
     insertion.invalidate();
     setEditBusy(true);
     setError("");
-    setStatus("원격 파일 저장 중");
+    setStatus("Saving remote file");
     try {
       await window.sshOS.viewer.saveText(
         value.viewerToken,
@@ -384,7 +384,7 @@ export function ViewerPane({
     } catch (failure) {
       if (alive.current) {
         setError(explain(failure));
-        setStatus("저장 실패 · 편집 내용을 유지합니다.");
+        setStatus("Save failed · Your edits are preserved.");
       }
     } finally {
       if (alive.current) setEditBusy(false);
@@ -427,7 +427,7 @@ export function ViewerPane({
   return (
     <section
       className="viewer-pane"
-      aria-label={kind === "text" ? "텍스트 뷰어" : "이미지 뷰어"}
+      aria-label={kind === "text" ? "Text viewer" : "Image viewer"}
     >
       <div className="viewer-toolbar">
         <button
@@ -436,9 +436,9 @@ export function ViewerPane({
             void reread();
           }}
         >
-          다시 읽기
+          Reload
         </button>
-        <strong>{editing ? "편집 모드" : "읽기 전용"}</strong>
+        <strong>{editing ? "Edit mode" : "Read-only"}</strong>
         {kind === "text" &&
           (editing ? (
             <>
@@ -448,7 +448,7 @@ export function ViewerPane({
                   void save();
                 }}
               >
-                저장
+                Save
               </button>
               <button
                 disabled={editBusy}
@@ -457,9 +457,9 @@ export function ViewerPane({
                   else void cancelEdit();
                 }}
               >
-                편집 취소
+                Cancel editing
               </button>
-              {dirty && <span>저장하지 않은 변경</span>}
+              {dirty && <span>Unsaved changes</span>}
             </>
           ) : (
             <button
@@ -477,22 +477,22 @@ export function ViewerPane({
                 void beginEdit();
               }}
             >
-              편집
+              Edit
             </button>
           ))}
         {kind === "text" && (
           <>
             <button disabled={!canInsert} onClick={insertion.choose}>
-              {editing ? "커서에 파일 삽입…" : "문서 처음에 파일 삽입…"}
+              {editing ? "Insert file at cursor…" : "Insert file at start…"}
             </button>
             {insertion.controls}
           </>
         )}
         {kind === "image" && (
           <label>
-            배율
+            Zoom
             <select
-              aria-label="이미지 배율"
+              aria-label="Image zoom"
               value={zoom}
               onChange={(event) =>
                 setZoom(
@@ -502,7 +502,7 @@ export function ViewerPane({
                 )
               }
             >
-              <option value="fit">화면 맞춤</option>
+              <option value="fit">Fit to window</option>
               {[25, 50, 100, 200].map((value) => (
                 <option value={value} key={value}>
                   {value}%
@@ -519,8 +519,8 @@ export function ViewerPane({
       {descriptor && !connected && (
         <p className="file-warning">
           {editing
-            ? "연결 끊김 · 편집 내용은 유지하며 저장할 수 없습니다."
-            : "연결 끊김 · 마지막 표시 내용을 읽기 전용으로 유지합니다."}
+            ? "Disconnected · Your edits are preserved. Saving is unavailable."
+            : "Disconnected · Showing the last view in read-only mode."}
         </p>
       )}
       {error && (
@@ -576,7 +576,7 @@ export function ViewerPane({
                 }
                 ref={editor}
                 className="text-editor"
-                aria-label="텍스트 편집 내용"
+                aria-label="Text editor contents"
                 value={draft}
                 readOnly={editBusy || !connected}
                 spellCheck={false}
@@ -611,7 +611,7 @@ export function ViewerPane({
             <canvas
               ref={canvas}
               role="img"
-              aria-label={descriptor ? `${descriptor.name} 이미지` : "이미지"}
+              aria-label={descriptor ? `${descriptor.name} image` : "Image"}
               style={{
                 width: image ? image.width * scale : 0,
                 height: image ? image.height * scale : 0,
@@ -644,37 +644,37 @@ export function ViewerPane({
               padding: "2px 6px",
             }}
           >
-            여기에 텍스트 삽입
+            Insert text here
           </span>
         </div>
       )}
       <output
         className="viewer-status"
         aria-live="polite"
-        aria-label="뷰어 읽기 상태"
+        aria-label="Viewer read status"
       >
         {status}
-        {status === "내용 읽는 중"
-          ? ` · ${progress.read.toLocaleString()}/${progress.total.toLocaleString()} byte (${progress.total ? Math.floor((100 * progress.read) / progress.total) : 0}%)`
+        {status === "Reading contents"
+          ? ` · ${progress.read.toLocaleString("en-US")}/${progress.total.toLocaleString("en-US")} B (${progress.total ? Math.floor((100 * progress.read) / progress.total) : 0}%)`
           : ""}
         {descriptor &&
           [
-            "파일 정보 확인 중",
-            "파일 확인 중",
-            "읽기 대기",
-            "내용 읽는 중",
-            "이미지 해석 중",
-            "텍스트 확인 중",
+            "Checking file details",
+            "Checking file",
+            "Waiting to read",
+            "Reading contents",
+            "Decoding image",
+            "Checking text",
           ].includes(status) && (
             <>
-              {status === "내용 읽는 중" && progress.total > 0 ? (
+              {status === "Reading contents" && progress.total > 0 ? (
                 <progress
-                  aria-label="읽기 진행률"
+                  aria-label="Read progress"
                   value={progress.read}
                   max={progress.total}
                 />
               ) : (
-                <progress aria-label="미리보기 생성 중" />
+                <progress aria-label="Preparing preview" />
               )}
               <button
                 onClick={() => {
@@ -683,10 +683,10 @@ export function ViewerPane({
                   void window.sshOS.viewer
                     .stopRead(descriptor.viewerToken, descriptor.readGeneration)
                     .catch(() => {});
-                  setStatus("읽기 취소됨");
+                  setStatus("Read canceled");
                 }}
               >
-                읽기 취소
+                Cancel read
               </button>
             </>
           )}
@@ -694,36 +694,36 @@ export function ViewerPane({
       <div className="viewer-metadata">
         {kind === "text" && text && (
           <span className="document-caret">
-            {caret.line}행 {caret.column}열 ·{" "}
+            Line {caret.line}, column {caret.column} ·{" "}
           </span>
         )}
         {kind === "text" && text
-          ? `UTF-8${text.hasBOM ? " BOM" : ""} · ${text.lineEnding === "mixed" ? "혼합/CR 줄바꿈 · 편집 불가" : text.lineEnding.toUpperCase()}`
+          ? `UTF-8${text.hasBOM ? " BOM" : ""} · ${text.lineEnding === "mixed" ? "Mixed or CR line endings · Read-only" : text.lineEnding.toUpperCase()}`
           : image
             ? `${image.format.toUpperCase()} · ${image.width}×${image.height}`
-            : "텍스트2MiB · PNG/JPG/JPEG/WebP 20MiB/40MP 한도"}{" "}
+            : "Limits: text 2 MiB · PNG/JPEG/WebP 20 MiB and 40 MP"}{" "}
         ·{" "}
         {displayed
-          ? `${displayed.bytes.toLocaleString()} byte · 마지막 읽음 ${displayed.readAt ? new Date(displayed.readAt).toLocaleString() : "미확인"}`
-          : "표시한 내용 없음"}
+          ? `${displayed.bytes.toLocaleString("en-US")} bytes · Last read ${displayed.readAt ? new Date(displayed.readAt).toLocaleString("en-US") : "Unconfirmed"}`
+          : "No content displayed"}
       </div>
       {discard && (
         <dialog
           ref={discardDialog}
           className="connection-dialog"
-          aria-label="편집 취소 확인"
+          aria-label="Confirm canceling edits"
           onCancel={() => setDiscard(false)}
         >
-          <h2>편집 내용을 버릴까요?</h2>
-          <p>원격 파일은 변경하지 않습니다.</p>
-          <button onClick={() => setDiscard(false)}>계속 편집</button>
+          <h2>Discard your edits?</h2>
+          <p>The remote file will stay as it is.</p>
+          <button onClick={() => setDiscard(false)}>Keep editing</button>
           <button
             disabled={editBusy}
             onClick={() => {
               void cancelEdit();
             }}
           >
-            변경 버리기
+            Discard changes
           </button>
         </dialog>
       )}
@@ -770,7 +770,7 @@ function VirtualText({
       ref={root}
       className={`viewer-text ${all ? "all-selected" : ""}`}
       role="textbox"
-      aria-label="텍스트 내용"
+      aria-label="Text content"
       aria-readonly="true"
       aria-multiline="true"
       tabIndex={0}

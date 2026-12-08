@@ -200,10 +200,10 @@ try {
     const page = await application.firstWindow();
     await page
       .getByTestId("engine-state")
-      .filter({ hasText: "연결 엔진 준비됨" })
+      .filter({ hasText: "Connection engine ready" })
       .waitFor();
     await expect(
-      page.getByRole("button", { name: "서버 추가", exact: true }),
+      page.getByRole("button", { name: "Add server", exact: true }),
     ).toBeEnabled();
     launch.push({
       iteration: iteration + 1,

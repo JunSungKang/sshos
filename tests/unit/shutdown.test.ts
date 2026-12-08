@@ -94,9 +94,9 @@ describe("local relay stages at exit", () => {
       partial.row.taskId,
     ]);
     expect(inventory.count).toBe(5);
-    expect(inventory.detail).toContain("검증 사본 2개 · 파일 크기 합계 64 B");
-    expect(inventory.detail).toContain("부분 파일 또는 상태 미확인 3건");
-    expect(inventory.detail).toContain("1건의 전송 기록 7 B");
+    expect(inventory.detail).toContain("Verified copies on this computer: 2 · Total size: 64 B");
+    expect(inventory.detail).toContain("Partial files or unknown outcomes: 3");
+    expect(inventory.detail).toContain("1 transfer record");
     expect(
       shutdownSummary(rows, () => false, null, inventory.detail),
     ).toContain(inventory.detail);
@@ -105,7 +105,7 @@ describe("local relay stages at exit", () => {
         serverId: full.row.target.serverId,
         generation: 1,
       }),
-    ).toContain("검증 사본 1개");
+    ).toContain("Verified copies on this computer: 1");
     expect(
       relayQuitInventory([{ ...full.row, stageArea: null }], () => true).count,
     ).toBe(0);
@@ -256,8 +256,8 @@ describe("bounded aggregate shutdown", () => {
       (id) => id !== unknown.taskId,
       null,
     );
-    expect(summary).toContain("대기 1");
-    expect(summary).toContain("GUI 실행 1 · PTY 1 · 미확인 1");
+    expect(summary).toContain("Queued: 1");
+    expect(summary).toContain("Programs: 1 · Terminals: 1 · Unknown: 1");
     expect(summary).not.toContain("name\nforged");
   });
 });
@@ -300,7 +300,7 @@ it("scopes native counts to the exact generation, includes mutations/active tran
     () => true,
     scope,
   );
-  expect(summary).toContain("전송 1 · 대기 0 · 파일 변경 1");
+  expect(summary).toContain("Transfers: 1 · Queued: 0 · File changes: 1");
   const rows = Array.from({ length: 111 }, () => ({
     ...base,
     taskId: crypto.randomUUID(),
@@ -311,7 +311,7 @@ it("scopes native counts to the exact generation, includes mutations/active tran
     },
   }));
   const bounded = shutdownSummary(rows, () => true, null);
-  expect(bounded).toContain("나머지 1개");
+  expect(bounded).toContain("remaining 1");
   expect(bounded.split("\n").length).toBeLessThanOrEqual(113);
   expect(bounded).not.toContain("forged");
 });

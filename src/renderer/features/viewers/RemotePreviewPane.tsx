@@ -58,7 +58,7 @@ export function RemotePreviewPane({
   const [descriptor, setDescriptor] = useState<ViewerDescriptor | null>(null),
     desc = useRef<ViewerDescriptor | null>(null);
   const [content, setContent] = useState<Content | null>(null),
-    [status, setStatus] = useState("파일 정보 확인 중…"),
+    [status, setStatus] = useState("Checking file details…"),
     [progress, setProgress] = useState<{ bytes: number; total: number } | null>(
       null,
     ),
@@ -107,7 +107,7 @@ export function RemotePreviewPane({
     const signal = controller.signal;
     setBusy(true);
     setProgress(null);
-    setStatus("파일 정보 확인 중…");
+    setStatus("Checking file details…");
     setError("");
     if (mode !== "member") {
       setContent(null);
@@ -204,14 +204,14 @@ export function RemotePreviewPane({
         },
         (received, total) => {
           if (!signal.aborted) {
-            setStatus("서버에서 읽는 중");
+            setStatus("Reading from server");
             setProgress({ bytes: received, total });
           }
         },
         expected ?? undefined,
       );
       signal.throwIfAborted();
-      setStatus("미리보기 생성 중…");
+      setStatus("Preparing preview…");
       setProgress(null);
       info.current = result.metadata;
       const buffer = bytes ?? new Uint8Array(0);
@@ -252,12 +252,12 @@ export function RemotePreviewPane({
           throw new Error("VIEW_FORMAT_UNSUPPORTED");
         setContent({ type: kind, bytes: buffer });
       }
-      setStatus("읽기 전용");
+      setStatus("Read-only");
     } catch (e) {
       if (!signal.aborted) {
         const code = errorCodeOf(e);
         setError(e instanceof TypeError ? "VIEW_FORMAT_UNSUPPORTED" : code);
-        setStatus("미리보기 중단");
+        setStatus("Stop preview");
         if (mode === "member" && code === "SOURCE_CHANGED") {
           setContent(null);
           setMember(null);
@@ -293,8 +293,8 @@ export function RemotePreviewPane({
       setBusy(false);
       setStatus(
         session?.status === "connected"
-          ? "다시 읽기를 눌러 미리보기를 엽니다."
-          : "연결이 종료되었습니다.",
+          ? "Select Reload to open the preview."
+          : "Connection closed.",
       );
     }
     return () => {
@@ -308,17 +308,17 @@ export function RemotePreviewPane({
       signal = aborter.current?.signal;
     if (!proc || !signal) return;
     setBusy(true);
-    setStatus("시트 미리보기 생성 중…");
+    setStatus("Preparing sheet preview…");
     try {
       const book = await proc.call<WorkbookPreview>("sheet", { index });
       if (!signal.aborted) {
         setContent({ type: "workbook", book });
-        setStatus("읽기 전용");
+        setStatus("Read-only");
       }
     } catch (e) {
       if (!signal.aborted) {
         setError(errorCodeOf(e));
-        setStatus("시트 읽기 중단");
+        setStatus("Stop reading sheet");
       }
     } finally {
       if (!signal.aborted) setBusy(false);
@@ -330,7 +330,7 @@ export function RemotePreviewPane({
     setContent(null);
     setMember(null);
     setProgress(null);
-    setStatus("취소됨");
+    setStatus("Canceled");
   }
   async function download() {
     if (!descriptor || picking) return;
@@ -376,22 +376,22 @@ export function RemotePreviewPane({
     }
   }
   return (
-    <section className="remote-preview" aria-label="파일 미리보기">
+    <section className="remote-preview" aria-label="File preview">
       <header>
-        <button onClick={onClose}>폴더로</button>
+        <button onClick={onClose}>Go to folder</button>
         <code>{descriptor?.path}</code>
         <button
           disabled={!connected || !descriptor || picking}
           onClick={() => void download()}
         >
-          내 PC로 받기
+          Download to this computer
         </button>
         {kind === "archive" && (
           <button
             disabled={!connected || !descriptor || picking}
             onClick={() => void requestExtract()}
           >
-            전체 압축 풀기…
+            Extract entire archive…
           </button>
         )}
       </header>
@@ -414,12 +414,12 @@ export function RemotePreviewPane({
             ) : (
               <progress aria-label={status} />
             )}
-            <button onClick={cancelPreview}>취소</button>
+            <button onClick={cancelPreview}>Cancel</button>
           </>
         )}
         {!busy && connected && (!content || kind === "archive") && (
           <button onClick={() => void read("again")}>
-            {kind === "archive" ? "압축 목록 새로고침" : "다시 읽기"}
+            {kind === "archive" ? "Refresh archive list" : "Reload"}
           </button>
         )}
       </div>
@@ -443,12 +443,12 @@ export function RemotePreviewPane({
       {content?.type === "media" && (
         <MediaView
           bytes={content.bytes}
-          name={descriptor?.name ?? "이미지"}
+          name={descriptor?.name ?? "Image"}
           onCancel={cancelPreview}
         />
       )}
       {content?.type === "pdf" && (
-        <Suspense fallback={<p>PDF 미리보기 생성 중…</p>}>
+        <Suspense fallback={<p>Preparing PDF preview…</p>}>
           <PdfView bytes={content.bytes} onCancel={cancelPreview} />
         </Suspense>
       )}
@@ -462,7 +462,7 @@ export function RemotePreviewPane({
               disabled={busy || content.end >= (info.current?.size ?? 0)}
               onClick={() => void read("next")}
             >
-              더 읽기
+              Read more
             </button>
             {registerTextWindow &&
               descriptor &&
@@ -476,7 +476,7 @@ export function RemotePreviewPane({
                       .catch((e) => setError(errorCodeOf(e)));
                   }}
                 >
-                  전체 문서 열기
+                  Open full document
                 </button>
               )}
           </footer>
@@ -486,7 +486,7 @@ export function RemotePreviewPane({
         <TransferDialog
           id={transfer}
           close={() => setTransfer("")}
-          started={() => setStatus("전송 작업을 등록했습니다.")}
+          started={() => setStatus("Transfer queued.")}
         />
       )}
       {extract && descriptor && (
@@ -495,7 +495,7 @@ export function RemotePreviewPane({
           initialName={descriptor.name}
           targetToken={extract}
           close={() => setExtract("")}
-          started={() => setStatus("압축 해제 작업을 등록했습니다.")}
+          started={() => setStatus("Archive extraction queued.")}
         />
       )}
     </section>

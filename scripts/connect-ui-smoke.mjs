@@ -63,38 +63,38 @@ try {
   await page.setViewportSize({ width: 1120, height: 760 });
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   const library = page.getByRole("region", {
-    name: "연결 관리자",
+    name: "Connection manager",
     exact: true,
   });
   const popup = () => page.locator("dialog.profile-editor[open]");
   const profiles = () => page.evaluate(() => window.sshOS.profile.list());
   const add = () =>
-    page.getByRole("button", { name: "서버 추가", exact: true });
+    page.getByRole("button", { name: "Add server", exact: true });
   const card = (id) =>
     library.locator(`.profile-card[data-profile-id="${id}"]`);
   const workspaces = page.getByRole("region", {
-    name: "서버 작업 공간",
+    name: "Server workspaces",
     exact: true,
   });
   const select = (id) =>
     workspaces.locator(`button[data-server-id="${id}"]`).click();
   async function fill(name) {
-    await popup().getByLabel("서버 이름", { exact: true }).fill(name);
-    await popup().getByLabel("호스트", { exact: true }).fill("127.0.0.1");
+    await popup().getByLabel("Server name", { exact: true }).fill(name);
+    await popup().getByLabel("Host", { exact: true }).fill("127.0.0.1");
     await popup()
-      .getByLabel("포트", { exact: true })
+      .getByLabel("Port", { exact: true })
       .fill(String(fixture.port));
-    await popup().getByLabel("사용자명", { exact: true }).fill("fixture");
+    await popup().getByLabel("Username", { exact: true }).fill("fixture");
   }
   // The divider occupies its own full-height column, leaving both neighboring
   // panes usable. Exercise real hit testing at both ends of the thin control.
   const divider = page.locator(".sidebar-divider");
   const shell = page.locator(".shell-plane");
   const rail = page.locator("#server-sidebar");
-  const dock = page.getByRole("navigation", {name:"작업 모드"});
+  const dock = page.getByRole("navigation", {name:"Workspace mode"});
   await expect(divider).toBeEnabled();
   for (const [part, expanded] of [[0.02, false], [0.98, true], [0.5, false], [0.5, true]]) {
     const bar = await divider.boundingBox(), plane = await shell.boundingBox();
@@ -136,7 +136,7 @@ try {
   assert.equal(await mode("Console").locator(".mode-tooltip").isVisible(), true);
   assert.ok((await dock.boundingBox()).y > 700);
   await page.getByRole("button", {name:"Settings", exact:true}).click();
-  const slider = page.getByRole("slider", {name:"Desktop 표시 배율"});
+  const slider = page.getByRole("slider", {name:"Desktop display scale"});
   for(const [attr,value] of [["min","70"],["max","150"],["step","5"]])
     await expect(slider).toHaveAttribute(attr,value);
   await expect(slider).toHaveValue("90");
@@ -160,13 +160,13 @@ try {
       (await window.sshOS.settings.get()).desktopScale)).toBe(value);
     await expect(slider).toBeEnabled();
   }
-  await page.getByRole("button", {name:"Connect", exact:true}).click();
+  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
   assert.equal(await library.locator("form").count(), 0);
   assert.equal(await page.locator("header select").count(), 0);
   await expect(add()).toBeInViewport({ ratio: 1 });
   await add().click();
   await expect(popup()).toBeVisible();
-  await expect(popup().getByLabel("서버 이름", { exact: true })).toBeFocused();
+  await expect(popup().getByLabel("Server name", { exact: true })).toBeFocused();
   await fill("취소할 서버");
   await page.keyboard.press("Escape");
   await expect(popup()).toHaveCount(0);
@@ -192,14 +192,14 @@ try {
       return native(source, destination);
     };
   });
-  await popup().getByRole("button", { name: "서버 등록", exact: true }).click();
+  await popup().getByRole("button", { name: "Save server", exact: true }).click();
   await expect
     .poll(() =>
       application.evaluate(({ app }) => Boolean(app.__releaseConnectSave)),
     )
     .toBe(true);
   await expect(
-    popup().getByRole("button", { name: "저장 중…", exact: true }),
+    popup().getByRole("button", { name: "Saving…", exact: true }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(popup()).toBeVisible();
@@ -219,10 +219,10 @@ try {
 
   await add().click();
   await fill("키 서버");
-  await popup().getByLabel("인증 방식", { exact: true }).selectOption("key");
-  await popup().getByRole("button", { name: "서버 등록", exact: true }).click();
+  await popup().getByLabel("Authentication method", { exact: true }).selectOption("key");
+  await popup().getByRole("button", { name: "Save server", exact: true }).click();
   await expect(popup().locator(".error-panel")).toBeVisible();
-  await expect(popup().getByLabel("서버 이름", { exact: true })).toHaveValue(
+  await expect(popup().getByLabel("Server name", { exact: true })).toHaveValue(
     "키 서버",
   );
   assert.equal((await profiles()).length, 1);
@@ -233,19 +233,19 @@ try {
     });
   }, keyPath);
   await popup()
-    .getByRole("button", { name: "개인키 선택", exact: true })
+    .getByRole("button", { name: "Choose private key", exact: true })
     .click();
   await expect(popup()).toContainText("fixture-id_ed25519");
-  await popup().getByRole("button", { name: "서버 등록", exact: true }).click();
+  await popup().getByRole("button", { name: "Save server", exact: true }).click();
   await expect(popup()).toHaveCount(0);
   await expect(library.locator(".profile-card")).toHaveCount(2);
   const keyId = (await profiles()).find((row) => row.name === "키 서버").id;
-  await card(keyId).getByRole("button", { name: "수정", exact: true }).click();
-  await expect(popup().getByLabel("인증 방식", { exact: true })).toHaveValue(
+  await card(keyId).getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(popup().getByLabel("Authentication method", { exact: true })).toHaveValue(
     "key",
   );
-  await popup().getByLabel("서버 이름", { exact: true }).fill("키 서버 수정");
-  await popup().getByRole("button", { name: "설정 저장", exact: true }).click();
+  await popup().getByLabel("Server name", { exact: true }).fill("키 서버 수정");
+  await popup().getByRole("button", { name: "Save settings", exact: true }).click();
   await expect(popup()).toHaveCount(0);
   assert.equal(
     (await profiles()).find((row) => row.id === keyId).keyFilename,
@@ -253,7 +253,7 @@ try {
   );
   await add().click();
   await fill("운영 서버");
-  await popup().getByRole("button", { name: "서버 등록", exact: true }).click();
+  await popup().getByRole("button", { name: "Save server", exact: true }).click();
   await expect(popup()).toHaveCount(0);
   const secondId = (await profiles()).find(
     (row) => row.name === "운영 서버",
@@ -289,7 +289,7 @@ try {
     return ids;
   }, fixture.port);
   await library
-    .getByRole("button", { name: "목록 새로고침", exact: true })
+    .getByRole("button", { name: "Refresh list", exact: true })
     .click();
   await expect(library.locator(".profile-card")).toHaveCount(10);
   await expect(add()).toBeDisabled();
@@ -335,7 +335,7 @@ try {
       ),
     );
     assert.ok(geometry[1].x - geometry[0].right >= 11);
-    assert.ok(geometry.every((row) => row.height >= 104 && row.height <= 112));
+    assert.ok(geometry.every((row) => row.height >= 104 && row.height <= 112), JSON.stringify(geometry));
     for (const control of [
       ".profile-card-connect",
       ".profile-card-icon",
@@ -371,32 +371,32 @@ try {
   await expect(card(extraIds.at(-1))).toBeInViewport({ ratio: 1 });
   page.once("dialog", (dialog) => dialog.dismiss());
   await card(extraIds.at(-1))
-    .getByRole("button", { name: "삭제", exact: true })
+    .getByRole("button", { name: "Delete", exact: true })
     .click();
   assert.equal((await profiles()).length, 10);
   page.once("dialog", (dialog) => dialog.accept());
   await card(extraIds.at(-1))
-    .getByRole("button", { name: "삭제", exact: true })
+    .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(library.locator(".profile-card")).toHaveCount(9);
   await expect(add()).toBeEnabled();
 
   async function connect(id) {
-    await card(id).getByRole("button", { name: "연결", exact: true }).click();
+    await card(id).getByRole("button", { name: "Connect", exact: true }).click();
     const credentials = page.locator("dialog[open]").filter({
       has: page.getByRole("heading", {
-        name: id === firstId ? "개발 서버 연결" : "운영 서버 연결",
+        name: id === firstId ? "Connect to 개발 서버" : "Connect to 운영 서버",
         exact: true,
       }),
     });
-    await credentials.getByLabel("비밀번호", { exact: true }).fill("test-only");
+    await credentials.getByLabel("Password", { exact: true }).fill("test-only");
     await credentials
-      .getByRole("button", { name: "연결", exact: true })
+      .getByRole("button", { name: "Connect", exact: true })
       .click();
     if (id === firstId) {
       assert.equal(fixture.metrics.authenticationRequests, 0);
       await page
-        .getByRole("button", { name: "지문을 확인하고 연결", exact: true })
+        .getByRole("button", { name: "Confirm fingerprint and connect", exact: true })
         .click();
     }
     await expect
@@ -417,7 +417,7 @@ try {
   await expect(
     page
       .locator(".console-workspace:visible")
-      .getByText("입력 가능", { exact: true }),
+      .getByText("Input enabled", { exact: true }),
   ).toBeVisible();
   const terminalId = await page
     .locator(".console-workspace:visible")
@@ -429,29 +429,29 @@ try {
   await expect
     .poll(() => Buffer.concat(inputs).toString())
     .toBe("preserve-this-terminal");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
   denyOS = true;
   await connect(secondId);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
   await expect(card(secondId).locator(".profile-card-expand")).toHaveText(
-    "확인",
+    "Confirm",
   );
   await card(secondId).locator(".profile-card-expand").click();
   await expect(
     card(secondId).getByRole("button", {
-      name: "Ubuntu 24.04 서버임을 확인",
+      name: "Confirm this server runs Ubuntu 24.04",
       exact: true,
     }),
   ).toBeVisible();
   await expect(card(secondId).locator(".profile-card-details")).toContainText(
-    "비밀번호 인증",
+    "Password authentication",
   );
   await expect(
-    card(secondId).getByRole("button", { name: "연결 해제", exact: true }),
+    card(secondId).getByRole("button", { name: "Disconnect", exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: join(pictures, "compact-details.png") });
   await card(secondId)
-    .getByRole("button", { name: "Ubuntu 24.04 서버임을 확인", exact: true })
+    .getByRole("button", { name: "Confirm this server runs Ubuntu 24.04", exact: true })
     .click();
   await expect
     .poll(() =>
@@ -483,7 +483,7 @@ try {
     `fixture@127.0.0.1:${fixture.port}`,
   );
   await page
-    .getByRole("button", { name: "서버 선택 해제", exact: true })
+    .getByRole("button", { name: "Deselect server", exact: true })
     .click();
   await expect(workspaces).toHaveAttribute("data-selected-server", "");
   assert.equal(
@@ -493,18 +493,18 @@ try {
     2,
   );
   await select(firstId);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
   await card(firstId)
-    .getByRole("button", { name: "수정", exact: true })
+    .getByRole("button", { name: "Edit", exact: true })
     .click();
-  await expect(popup().getByLabel("호스트", { exact: true })).toBeDisabled();
-  await expect(popup().getByLabel("포트", { exact: true })).toBeDisabled();
-  await expect(popup().getByLabel("인증 방식", { exact: true })).toBeDisabled();
-  await expect(popup().getByLabel("서버 이름", { exact: true })).toBeEnabled();
+  await expect(popup().getByLabel("Host", { exact: true })).toBeDisabled();
+  await expect(popup().getByLabel("Port", { exact: true })).toBeDisabled();
+  await expect(popup().getByLabel("Authentication method", { exact: true })).toBeDisabled();
+  await expect(popup().getByLabel("Server name", { exact: true })).toBeEnabled();
   await page.screenshot({ path: join(pictures, "profile-editor.png") });
-  await popup().getByRole("button", { name: "취소", exact: true }).click();
+  await popup().getByRole("button", { name: "Cancel", exact: true }).click();
   await card(firstId)
-    .getByRole("button", { name: "작업 공간 열기", exact: true })
+    .getByRole("button", { name: "Open workspace", exact: true })
     .click();
   await expect(library).toBeHidden();
   await expect(page.locator(".console-workspace:visible")).toHaveAttribute(
@@ -516,23 +516,23 @@ try {
   await page.screenshot({ path: join(pictures, "workspace-desktop.png") });
   assert.equal(fixture.metrics.shells, 1);
   assert.equal(Buffer.concat(inputs).toString(), sent);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
   const failedCard = card(extraIds[1]);
-  await failedCard.getByRole("button", { name: "연결", exact: true }).click();
+  await failedCard.getByRole("button", { name: "Connect", exact: true }).click();
   const badPrompt = page
     .locator("dialog[open]")
     .filter({
       has: page.getByRole("heading", {
-        name: "오류 확인 서버 연결",
+        name: "Connect to 오류 확인 서버",
         exact: true,
       }),
     });
   await badPrompt
-    .getByLabel("비밀번호", { exact: true })
+    .getByLabel("Password", { exact: true })
     .fill("wrong-test-only");
-  await badPrompt.getByRole("button", { name: "연결", exact: true }).click();
-  await expect(failedCard.locator(".connection-badge")).toHaveText("연결 실패");
-  await expect(failedCard.locator(".profile-card-expand")).toHaveText("오류");
+  await badPrompt.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(failedCard.locator(".connection-badge")).toHaveText("Connection failed");
+  await expect(failedCard.locator(".profile-card-expand")).toHaveText("Error");
   assert.ok((await failedCard.boundingBox()).height <= 112);
   await failedCard.locator(".profile-card-expand").click();
   await expect(failedCard.locator(".profile-card-error")).toBeVisible();

@@ -82,6 +82,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 app.setName("sshOS");
+app.commandLine.appendSwitch("lang", "en-US");
 app.commandLine.appendSwitch("disable-background-networking");
 app.commandLine.appendSwitch("disable-component-update");
 
@@ -661,10 +662,10 @@ async function main(): Promise<void> {
       const scope = { serverId: id, generation: current.generation },
         answer = await dialog.showMessageBox(owner, {
           type: "question",
-          title: "서버 연결 해제",
-          message: `${current.serverName} 연결을 해제할까요?`,
+          title: "Disconnect from server",
+          message: `Disconnect from ${current.serverName}?`,
           detail: `${current.username}@${current.host}:${current.port}\n${shutdownSummary(mutations.snapshots(), activeOperation, scope)}`,
-          buttons: ["연결 유지", "작업 중단 후 연결 해제"],
+          buttons: ["Stay connected", "Stop tasks and disconnect"],
           defaultId: 0,
           cancelId: 0,
           noLink: true,
@@ -700,21 +701,21 @@ async function main(): Promise<void> {
           : dialog.showMessageBox(options);
       const options: Electron.MessageBoxOptions = {
         type: "question",
-        title: "sshOS 종료",
-        message: "작업을 중단하고 sshOS를 종료할까요?",
+        title: "Quit sshOS",
+        message: "Stop active tasks and quit sshOS?",
         detail:
           (viewers.editingCount
-            ? `편집 중인 텍스트 ${viewers.editingCount}개 · 종료하면 저장하지 않은 편집은 사라집니다.\n`
+            ? `Text documents being edited: ${viewers.editingCount}. Unsaved changes will be lost on exit.\n`
             : "") +
           shutdownSummary(rows, activeOperation, null, shown.detail) +
           (shown.count
-            ? "\n진행 중인 전송의 임시 파일은 작업 중단 절차에 따라 정리될 수 있습니다."
+            ? "Stopping active transfers may remove their temporary files."
             : ""),
         buttons: [
-          "계속 실행",
-          shown.count ? "보관 중인 PC 사본 유지 후 종료" : "작업 중단 후 종료",
+          "Keep running",
+          shown.count ? "Keep local copies and quit" : "Stop tasks and quit",
           ...(shown.candidates.size
-            ? [`PC 사본 ${shown.candidates.size}건 삭제 후 종료`]
+            ? [`Delete ${shown.candidates.size} local copies and quit`]
             : []),
         ],
         defaultId: 0,
@@ -743,10 +744,10 @@ async function main(): Promise<void> {
           lifecycleClosing = false;
           await ask({
             type: "warning",
-            title: "PC 임시 사본 정리",
-            message: "일부 PC 사본의 삭제를 확인하지 못해 종료를 중단했습니다.",
-            detail: `삭제 확인 ${result.completed}/${shown.candidates.size}건 · ${userMessage(result.error)}\n전체 작업에서 실제 상태를 확인하세요.`,
-            buttons: ["앱으로 돌아가기"],
+            title: "Clean up temporary copies",
+            message: "sshOS stayed open because it could not verify that all local copies were deleted.",
+            detail: `Verified deletions: ${result.completed}/${shown.candidates.size} · ${userMessage(result.error)}\nCheck Tasks for the current state.`,
+            buttons: ["Return to app"],
             defaultId: 0,
             cancelId: 0,
             noLink: true,
@@ -880,16 +881,16 @@ async function main(): Promise<void> {
         const answer = await dialog.showMessageBox(owner, {
           type: "warning",
           title:
-            target.kind === "trust" ? "저장 지문 삭제" : "저장 인증정보 삭제",
+            target.kind === "trust" ? "Remove saved fingerprint" : "Remove saved credentials",
           message:
             target.kind === "trust"
-              ? "이 endpoint의 모든 연결과 작업을 종료하고 지문을 삭제할까요?"
-              : "이 프로필의 작업과 연결을 종료하고 저장 인증정보를 삭제할까요?",
+              ? "Close all connections and tasks for this endpoint and remove its fingerprint?"
+              : "Stop this profile's tasks, disconnect, and remove its saved credentials?",
           detail:
             target.kind === "trust"
-              ? `${target.endpoint}\n${target.fingerprint}\n다음 연결에는 신규 지문 승인이 필요합니다.`
-              : `${target.username}@${target.endpoint}\n로컬 암호문만 삭제하며 서버 계정을 삭제하지 않습니다.`,
-          buttons: ["유지", "연결 해제 후 삭제"],
+              ? `${target.endpoint}\n${target.fingerprint}\nYou will need to verify the fingerprint on the next connection.`
+              : `${target.username}@${target.endpoint}\nOnly the encrypted local credentials will be removed. The server account will remain available.`,
+          buttons: ["Keep", "Disconnect and remove"],
           defaultId: 0,
           cancelId: 0,
           noLink: true,
@@ -1631,11 +1632,11 @@ async function main(): Promise<void> {
       void dialog
         .showMessageBox(owner, {
           type: "warning",
-          title: "sshOS 화면 복구",
-          message: "화면 프로세스가 종료되었습니다.",
+          title: "Restore sshOS window",
+          message: "The window process stopped.",
           detail:
-            "연결 엔진과 작업은 계속 실행 중일 수 있습니다. 화면을 다시 열면 현재 상태를 복원하며 원격 작업을 다시 실행하지 않습니다.",
-          buttons: ["화면 다시 열기", "나중에"],
+            "Connections and tasks may still be running. Reopening the window restores their current state without repeating any remote actions.",
+          buttons: ["Reopen window", "Later"],
           defaultId: 0,
           cancelId: 1,
           noLink: true,

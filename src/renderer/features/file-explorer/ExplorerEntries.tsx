@@ -2,18 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent, PointerEvent, KeyboardEvent } from "react";
 import type { EntryView } from "../../../shared/files";
 import {
-  fileKind,
+  fileAppearance,
   fileSize,
   modifiedDate,
   type SortColumn,
   type SortOrder,
 } from "./explorer-model";
 
+const fileSymbols = { document: "≡", workbook: "▦", web: "‹›", archive: "⁝", pdf: "P", image: "▧" };
 const headerNames: [SortColumn, string][] = [
-  ["name", "이름"],
-  ["kind", "종류"],
-  ["size", "용량"],
-  ["modified", "수정한 날짜"],
+  ["name", "Name"],
+  ["kind", "Kind"],
+  ["size", "Size"],
+  ["modified", "Modified"],
 ];
 type Modifiers = { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean };
 type Box = { x: number; y: number; width: number; height: number };
@@ -219,7 +220,7 @@ export function ExplorerEntries(props: Props) {
       }
     >
       {!icons && (
-        <div className="office-columns" role="group" aria-label="목록 정렬">
+        <div className="office-columns" role="group" aria-label="Sort list">
           {headerNames.map(([column, label]) => (
             <button
               key={column}
@@ -229,9 +230,9 @@ export function ExplorerEntries(props: Props) {
                 label +
                 (props.sort.column === column
                   ? props.sort.ascending
-                    ? " 오름차순"
-                    : " 내림차순"
-                  : " 정렬")
+                    ? " Ascending"
+                    : " Descending"
+                  : " Sort")
               }
               onClick={() => props.sortBy(column)}
             >
@@ -249,7 +250,7 @@ export function ExplorerEntries(props: Props) {
         className="file-rows office-viewport"
         role="list"
         tabIndex={0}
-        aria-label="파일 목록"
+        aria-label="File list"
         ref={viewport}
         onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
         onPointerDown={(e) => {
@@ -295,7 +296,7 @@ export function ExplorerEntries(props: Props) {
           {visible.map((row, j) => {
             const i = first + j,
               chosen = !!row.entryToken && selection.includes(row.entryToken),
-              kind = fileKind(row);
+              { label: kind, symbol } = fileAppearance(row);
             return (
               <button
                 type="button"
@@ -354,7 +355,7 @@ export function ExplorerEntries(props: Props) {
                 <span className="office-name">
                   <i
                     aria-hidden="true"
-                    data-kind={row.type === "file" ? kind : undefined}
+                    data-kind={row.type === "file" ? symbol : undefined}
                     className={
                       row.type === "directory" ? "entry-folder" : "entry-file"
                     }
@@ -363,17 +364,7 @@ export function ExplorerEntries(props: Props) {
                       ? ""
                       : row.type !== "file"
                         ? "↗"
-                        : kind === "Excel 문서"
-                          ? "▦"
-                          : kind === "웹페이지"
-                            ? "‹›"
-                            : kind === "압축 파일"
-                              ? "⁝"
-                              : kind === "PDF 문서"
-                                ? "P"
-                                : kind.endsWith("이미지")
-                                  ? "▧"
-                                  : "≡"}
+                        : fileSymbols[symbol]}
                   </i>
                   <b>{row.name}</b>
                 </span>
@@ -381,7 +372,7 @@ export function ExplorerEntries(props: Props) {
                   <>
                     <span>
                       {kind}
-                      {!row.operable ? " · 조회만" : ""}
+                      {!row.operable ? " · Read-only" : ""}
                     </span>
                     <span>{fileSize(row)}</span>
                     <span>{modifiedDate(row)}</span>

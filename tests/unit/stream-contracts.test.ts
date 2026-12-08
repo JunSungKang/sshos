@@ -214,7 +214,7 @@ describe("untrusted stream identity and bounds", () => {
     ).toBe(false);
     expect(() => terminalSize(80, Infinity)).toThrow("INPUT_INVALID");
     expect(userMessage("AUTH_FAILED")).toBe(
-      "서버가 로그인을 허용하지 않았습니다.",
+      "The server rejected authentication.",
     );
     expect(errorCodeOf(null)).toBe("INTERNAL_ERROR");
   });

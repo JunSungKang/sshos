@@ -27,15 +27,15 @@ let application;
 try {
   application = await electron.launch({ executablePath, args: [`--user-data-dir=${env.SSHOS_RUNTIME_ROOT}`, root], cwd: root, env, timeout: 15000 });
   const page = await application.firstWindow(); page.setDefaultTimeout(15000);
-  await page.getByTestId('engine-state').filter({ hasText: '연결 엔진 준비됨' }).waitFor();
+  await page.getByTestId('engine-state').filter({ hasText: 'Connection engine ready' }).waitFor();
   const id = await page.evaluate(async port => {
-    const profile = await window.sshOS.profile.create({ name: 'SSH 연결 검사', host: '127.0.0.1', port, username: 'fixture', authentication: 'password' });
+    const profile = await window.sshOS.profile.create({ name: 'SSH Connect 검사', host: '127.0.0.1', port, username: 'fixture', authentication: 'password' });
     await window.sshOS.session.connect(profile.id, { password: 'test-only', saveSecret: false });
     return profile.id;
   }, port);
   assert.equal(authenticationRequests, 0);
-  await page.getByRole('heading', { name: '서버 지문 확인' }).waitFor();
-  await page.getByRole('button', { name: '지문을 확인하고 연결' }).click();
+  await page.getByRole('heading', { name: 'Verify server fingerprint' }).waitFor();
+  await page.getByRole('button', { name: 'Confirm fingerprint and connect' }).click();
   await expect.poll(() => page.evaluate(async id => (await window.sshOS.session.list()).sessions.some(row => row.serverId === id && row.status === 'connected' && row.sessionToken !== null),id),{timeout:15000}).toBe(true);
   assert.equal(authenticationRequests, 1);
   const snapshot = await page.evaluate(() => window.sshOS.lifecycle.getSnapshot()); assert.equal(snapshot.connectedServers, 1);

@@ -64,7 +64,7 @@ try {
   page.setDefaultTimeout(20000);
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   const ids = [];
   for (const [index, server] of servers.entries()) {
@@ -104,16 +104,16 @@ try {
       )
       .toBe("available");
   }
-  const sidebar = page.getByRole("region", { name: "서버 작업 공간" });
+  const sidebar = page.getByRole("region", { name: "Server workspaces" });
   const cardA = sidebar.locator(`button[data-server-id="${ids[0]}"]`);
   const cardB = sidebar.locator(`button[data-server-id="${ids[1]}"]`);
   await cardA.click();
   const origin = page.getByRole("listitem").filter({ hasText: "source.bin" });
-  const dialog = page.getByRole("dialog", { name: "다른 서버로 복사" });
+  const dialog = page.getByRole("dialog", { name: "Copy to another server" });
   await origin.focus();
   await page.keyboard.press("Shift+F10");
-  const menu=page.getByRole("menu",{name:"파일 작업"});
-  const copyToServer=menu.getByRole("menuitem",{name:/다른 서버로 복사/});
+  const menu=page.getByRole("menu",{name:"File operations"});
+  const copyToServer=menu.getByRole("menuitem",{name:/Copy to another server/});
   await expect(copyToServer).toBeEnabled();
   const count=await menu.getByRole("menuitem").count();
   for(let i=0;i<count && !await copyToServer.evaluate(el=>el===document.activeElement);i++){
@@ -122,38 +122,38 @@ try {
   await expect(copyToServer).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(
-    dialog.getByRole("combobox", { name: "도착 서버", exact: true }),
+    dialog.getByRole("combobox", { name: "Destination server", exact: true }),
   ).toHaveValue("");
-  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await origin.dragTo(page.locator(".sidebar .brand"));
   await expect(
-    dialog.getByRole("combobox", { name: "도착 서버", exact: true }),
+    dialog.getByRole("combobox", { name: "Destination server", exact: true }),
   ).toHaveValue("");
-  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await origin.dragTo(cardB);
   await expect(
     dialog
-      .getByRole("combobox", { name: "도착 서버", exact: true })
+      .getByRole("combobox", { name: "Destination server", exact: true })
       .locator("option:checked"),
   ).toContainText("Relay B");
-  await dialog.getByRole("button", { name: "폴더 찾아보기" }).click();
+  await dialog.getByRole("button", { name: "Browse folders" }).click();
   await dialog.getByRole("button", { name: "delivery /", exact: true }).click();
-  await expect(dialog.getByLabel("도착 폴더 · 절대 경로")).toHaveValue(
+  await expect(dialog.getByLabel("Destination folder · Absolute path")).toHaveValue(
     "/home/fixture/delivery",
   );
-  await dialog.getByLabel("도착 파일 이름").fill("occupied.bin");
+  await dialog.getByLabel("Destination filename").fill("occupied.bin");
   await dialog
-    .getByRole("button", { name: "복사 미리보기", exact: true })
+    .getByRole("button", { name: "Preview copy", exact: true })
     .click();
-  await expect(dialog.getByRole("alert")).toContainText("같은 이름");
+  await expect(dialog.getByRole("alert")).toContainText("An item with this name already exists.");
   await expect(
-    dialog.getByRole("button", { name: "복사 시작" }),
+    dialog.getByRole("button", { name: "Start copy" }),
   ).toBeDisabled();
-  await dialog.getByLabel("도착 파일 이름").fill("copy.bin");
+  await dialog.getByLabel("Destination filename").fill("copy.bin");
   await dialog
-    .getByRole("button", { name: "복사 미리보기", exact: true })
+    .getByRole("button", { name: "Preview copy", exact: true })
     .click();
-  await expect(dialog.getByText("PC 최소 필요 공간")).toBeVisible();
+  await expect(dialog.getByText("Minimum local space required")).toBeVisible();
   assert.equal(
     await dialog.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
@@ -173,23 +173,23 @@ try {
   ).toBeVisible();
   assert.equal(servers[0].metrics.readBytes, 0);
   assert.equal(servers[1].metrics.writes, 0);
-  await expect(dialog.getByRole("button", { name: "복사 시작" })).toBeEnabled();
-  await dialog.getByRole("button", { name: "복사 시작" }).click();
+  await expect(dialog.getByRole("button", { name: "Start copy" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Start copy" }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button", { name: "전체 작업" }).click();
-  const record = page.getByRole("article", { name: "서버 간 복사" });
+  await page.getByRole("button", { name: "All tasks" }).click();
+  const record = page.getByRole("article", { name: "Server-to-server copy" });
   await expect(record).toHaveCount(1);
-  await expect(record.locator(".task-phase")).toHaveText("실패", {
+  await expect(record.locator(".task-phase")).toHaveText("Failed", {
     timeout: 45000,
   });
-  const shelf = page.getByRole("complementary", { name: "전송 상태" });
-  await expect(shelf).toContainText(/실패\/중단 1 · 확인 필요 1/);
-  await expect(record.getByRole("status")).toContainText("도착 서버");
-  await expect(record.getByText(/PC 작업 위치/)).toContainText(
-    payload.length.toLocaleString("ko-KR"),
+  const shelf = page.getByRole("complementary", { name: "Transfer status" });
+  await expect(shelf).toContainText(/Failed\/stopped 1 · Needs review 1/);
+  await expect(record.getByRole("status")).toContainText("Destination server");
+  await expect(record.getByText(/Local working path/)).toContainText(
+    payload.length.toLocaleString("en-US"),
   );
   await expect(
-    record.getByRole("button", { name: "PC 임시 파일 정리" }),
+    record.getByRole("button", { name: "Clean up local staging file" }),
   ).toBeVisible();
   await assert.rejects(fs.stat(destinationPath), { code: "ENOENT" });
   const sourceRead = servers[0].metrics.readBytes;
@@ -204,30 +204,30 @@ try {
   const remnant = join(fixtureRoot, "B", receipt.remoteTempPath);
   assert.deepEqual(await fs.readFile(remnant), payload);
   await fs.unlink(remnant);
-  await record.getByRole("button", { name: "도착 경로 확인" }).click();
-  await expect(record.getByText(/확인 시점의 도착 경로/)).toContainText(
-    "파일 없음",
+  await record.getByRole("button", { name: "Inspect destination" }).click();
+  await expect(record.getByText(/Destination at time of inspection/)).toContainText(
+    "File absent",
   );
-  await record.getByRole("button", { name: "확인 후 기록 닫기" }).click();
+  await record.getByRole("button", { name: "Acknowledge and close record" }).click();
   await page
-    .getByRole("dialog", { name: "복사 작업 확인" })
-    .getByRole("button", { name: "확인했음" })
+    .getByRole("dialog", { name: "Confirm copy action" })
+    .getByRole("button", { name: "Mark as reviewed" })
     .click();
-  await record.getByRole("button", { name: "다시 보내기 미리보기" }).click();
+  await record.getByRole("button", { name: "Preview resend" }).click();
   await dialog
-    .getByRole("button", { name: "복사 미리보기", exact: true })
+    .getByRole("button", { name: "Preview copy", exact: true })
     .click();
   await expect(
-    dialog.getByText("검증한 기존 임시 파일을 사용합니다."),
+    dialog.getByText("Reuse the verified staging file."),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "복사 시작" }).click();
+  await dialog.getByRole("button", { name: "Start copy" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(record.locator(".task-phase")).toHaveText("복사 완료", {
+  await expect(record.locator(".task-phase")).toHaveText("Copy complete", {
     timeout: 45000,
   });
-  await expect(shelf).toContainText(/실패\/중단 0 · 확인 필요 0/);
-  await record.getByRole("button", { name: "도착 경로 확인" }).click();
-  await expect(record.getByRole("status")).toContainText("파일 있음");
+  await expect(shelf).toContainText(/Failed\/stopped 0 · Needs review 0/);
+  await record.getByRole("button", { name: "Inspect destination" }).click();
+  await expect(record.getByRole("status")).toContainText("File exists");
   await expect(record).toHaveCount(1);
   assert.equal(servers[0].metrics.readBytes, sourceRead);
   assert.deepEqual(await fs.readFile(sourcePath), payload);

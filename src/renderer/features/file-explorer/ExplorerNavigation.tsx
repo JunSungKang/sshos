@@ -43,13 +43,13 @@ export function ExplorerAddress({
     });
   };
   return (
-    <div className="office-address" aria-label="주소 표시줄">
+    <div className="office-address" aria-label="Address bar">
       <button
         type="button"
         onClick={tree}
         className="office-tree-toggle"
-        aria-label="폴더 트리 표시"
-        title="폴더 트리"
+        aria-label="Show folder tree"
+        title="Folder tree"
       >
         ☰
       </button>
@@ -57,8 +57,8 @@ export function ExplorerAddress({
         type="button"
         onClick={back}
         disabled={busy || !back}
-        aria-label="뒤로"
-        title="뒤로 (Alt+←)"
+        aria-label="Back"
+        title="Back (Alt+←)"
       >
         ←
       </button>
@@ -66,8 +66,8 @@ export function ExplorerAddress({
         type="button"
         onClick={forward}
         disabled={busy || !forward}
-        aria-label="앞으로"
-        title="앞으로 (Alt+→)"
+        aria-label="Forward"
+        title="Forward (Alt+→)"
       >
         →
       </button>
@@ -75,8 +75,8 @@ export function ExplorerAddress({
         type="button"
         onClick={up}
         disabled={busy || !up}
-        aria-label="상위 폴더"
-        title="상위 폴더 (Alt+↑)"
+        aria-label="Parent folder"
+        title="Parent folder (Alt+↑)"
       >
         ↑
       </button>
@@ -91,7 +91,7 @@ export function ExplorerAddress({
             }}
           >
             <input
-              aria-label="폴더 주소"
+              aria-label="Folder address"
               ref={addressRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -126,7 +126,7 @@ export function ExplorerAddress({
               type="button"
               className="office-edit-address"
               onClick={edit}
-              aria-label="주소 입력"
+              aria-label="Enter address"
               title={path}
             >
               ✎
@@ -138,8 +138,8 @@ export function ExplorerAddress({
         type="button"
         disabled={busy}
         onClick={refresh}
-        aria-label="새로고침"
-        title="새로고침 (F5)"
+        aria-label="Refresh"
+        title="Refresh (F5)"
       >
         ↻
       </button>
@@ -280,10 +280,10 @@ export function ExplorerTree({
   return (
     <nav
       className={"file-tree office-tree" + (open ? " office-tree-open" : "")}
-      aria-label="폴더 트리"
+      aria-label="Folder tree"
       onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
     >
-      <strong>폴더 트리</strong>
+      <strong>Folder tree</strong>
       <div style={{ height: nodes.length * itemHeight, position: "relative" }}>
         {nodes.slice(start, start + 90).map((node, i) => (
           <div
@@ -300,7 +300,7 @@ export function ExplorerTree({
               disabled={disabled || !!reading}
               aria-expanded={expanded.has(node.path)}
               aria-label={
-                node.label + (expanded.has(node.path) ? " 접기" : " 펼치기")
+                (expanded.has(node.path) ? "Collapse " : "Expand ") + node.label
               }
               onClick={() => void toggle(node.path)}
             >

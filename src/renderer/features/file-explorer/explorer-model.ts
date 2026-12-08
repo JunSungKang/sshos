@@ -57,39 +57,44 @@ export function previewKind(
 export type SortColumn = "name" | "kind" | "size" | "modified";
 export type SortOrder = { column: SortColumn; ascending: boolean };
 export const initialSort: SortOrder = { column: "name", ascending: true };
-const byName = new Intl.Collator("ko-KR", {
+const byName = new Intl.Collator("en-US", {
   numeric: true,
   sensitivity: "base",
 });
-const kindLabels: Record<string, string> = {
-  txt: "텍스트 문서",
-  md: "Markdown 문서",
-  csv: "CSV 문서",
-  pdf: "PDF 문서",
-  html: "웹페이지",
-  htm: "웹페이지",
-  xlsx: "Excel 문서",
-  xls: "Excel 문서",
-  png: "PNG 이미지",
-  jpg: "JPEG 이미지",
-  jpeg: "JPEG 이미지",
-  webp: "WebP 이미지",
-  svg: "SVG 이미지",
-  gif: "GIF 이미지",
-  avif: "AVIF 이미지",
-  ico: "아이콘 이미지",
-  bmp: "BMP 이미지",
-  tgz: "압축 파일",
-  sh: "셸 스크립트",
-  json: "JSON 문서",
-};
-export function fileKind(row: EntryView) {
-  if (row.type === "directory") return "폴더";
-  if (row.type === "symlink") return "심볼릭 링크";
-  if (row.type !== "file") return "특수 파일";
-  if (/\.tar\.gz$/iu.test(row.name)) return "압축 파일";
+type FileSymbol = "document" | "pdf" | "web" | "workbook" | "image" | "archive";
+type FileAppearance = { label: string; symbol: FileSymbol };
+const fileFormats = new Map<string, FileAppearance>([
+  ["txt", { label: "Text document", symbol: "document" }],
+  ["md", { label: "Markdown document", symbol: "document" }],
+  ["csv", { label: "CSV document", symbol: "document" }],
+  ["pdf", { label: "PDF document", symbol: "pdf" }],
+  ["html", { label: "Web page", symbol: "web" }],
+  ["htm", { label: "Web page", symbol: "web" }],
+  ["xlsx", { label: "Excel workbook", symbol: "workbook" }],
+  ["xls", { label: "Excel workbook", symbol: "workbook" }],
+  ["png", { label: "PNG image", symbol: "image" }],
+  ["jpg", { label: "JPEG image", symbol: "image" }],
+  ["jpeg", { label: "JPEG image", symbol: "image" }],
+  ["webp", { label: "WebP image", symbol: "image" }],
+  ["svg", { label: "SVG image", symbol: "image" }],
+  ["gif", { label: "GIF image", symbol: "image" }],
+  ["avif", { label: "AVIF image", symbol: "image" }],
+  ["ico", { label: "Icon image", symbol: "image" }],
+  ["bmp", { label: "BMP image", symbol: "image" }],
+  ["tgz", { label: "Archive", symbol: "archive" }],
+  ["sh", { label: "Shell script", symbol: "document" }],
+  ["json", { label: "JSON document", symbol: "document" }],
+]);
+export function fileAppearance(row: EntryView): FileAppearance {
+  if (row.type === "directory") return { label: "Folder", symbol: "document" };
+  if (row.type === "symlink") return { label: "Symbolic link", symbol: "document" };
+  if (row.type !== "file") return { label: "Special file", symbol: "document" };
+  if (/\.tar\.gz$/iu.test(row.name)) return fileFormats.get("tgz")!;
   const ext = /\.([\p{L}\p{N}]{1,12})$/u.exec(row.name)?.[1]?.toLowerCase();
-  return ext ? (kindLabels[ext] ?? `${ext.toUpperCase()} 파일`) : "파일";
+  return fileFormats.get(ext ?? "") ?? { label: ext ? `${ext.toUpperCase()} file` : "File", symbol: "document" };
+}
+export function fileKind(row: EntryView) {
+  return fileAppearance(row).label;
 }
 export function fileSize(row: EntryView) {
   if (row.type === "directory" || row.size === null) return "—";
@@ -99,7 +104,7 @@ export function fileSize(row: EntryView) {
     units.length,
     Math.floor(Math.log(row.size) / Math.log(1000)),
   );
-  return `${(row.size / 1000 ** unit).toLocaleString("ko-KR", { maximumFractionDigits: 1 })} ${units[unit - 1]}`;
+  return `${(row.size / 1000 ** unit).toLocaleString("en-US", { maximumFractionDigits: 1 })} ${units[unit - 1]}`;
 }
 const dates = new Intl.DateTimeFormat("sv-SE", {
   year: "numeric",
@@ -170,7 +175,7 @@ export function breadcrumbs(path: string, home?: string | null) {
   const base = inHome ? home : "/";
   let current = base;
   return [
-    { label: inHome ? "내 홈" : "/", path: base },
+    { label: inHome ? "My home" : "/", path: base },
     ...path
       .slice(base.length)
       .split("/")

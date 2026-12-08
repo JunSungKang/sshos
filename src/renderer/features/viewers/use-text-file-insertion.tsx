@@ -76,7 +76,7 @@ export function useTextFileInsertion(input: Input) {
       !v.generation ||
       composing.current
     ) {
-      v.notice("편집 가능한 문서에서 문자 입력을 마친 뒤 다시 선택하세요.");
+      v.notice("Finish composing text in the editor and try again.");
       return null;
     }
     return {
@@ -109,7 +109,7 @@ export function useTextFileInsertion(input: Input) {
   };
   const stale = () =>
     latest.current.notice(
-      "입력 대상이 바뀌었습니다. 삽입할 위치에서 다시 선택하세요.",
+      "The input target changed. Select the insertion point again.",
     );
   const insert = ({ target, content }: Pending) => {
     const area = latest.current.editor.current;
@@ -133,7 +133,7 @@ export function useTextFileInsertion(input: Input) {
     area.setSelectionRange(target.offset, target.offset);
     if (!document.execCommand("insertText", false, content))
       latest.current.notice(
-        "텍스트를 삽입하지 못했습니다. 위치를 확인한 뒤 다시 선택하세요.",
+        "Could not insert the text. Check the insertion point and try again.",
       );
   };
   const prepare = async (file: File, target: Target) => {
@@ -144,7 +144,7 @@ export function useTextFileInsertion(input: Input) {
         return;
       }
       if (!content) {
-        latest.current.notice("빈 텍스트 파일입니다.");
+        latest.current.notice("The text file is empty.");
         return;
       }
       const result =
@@ -155,7 +155,7 @@ export function useTextFileInsertion(input: Input) {
         encodeEditedText(result, latest.current.text!);
       } catch {
         latest.current.notice(
-          "삽입 후 문서가 지원하는 UTF-8 크기 또는 줄 길이 한도를 초과합니다.",
+          "Inserting the text would exceed the document's UTF-8 size or line length limit.",
         );
         return;
       }
@@ -166,7 +166,7 @@ export function useTextFileInsertion(input: Input) {
         latest.current.notice(
           failure instanceof Error
             ? failure.message
-            : "로컬 파일을 읽을 수 없습니다.",
+            : "Could not read the local file.",
         );
     }
   };
@@ -203,7 +203,7 @@ export function useTextFileInsertion(input: Input) {
       if (!file) return;
       if (!at) {
         input.notice(
-          "삽입할 글자 위치에 놓거나 편집기에서 커서를 놓고 파일을 선택하세요.",
+          "Drop the file at the insertion point or place the cursor in the editor and select a file.",
         );
         return;
       }
@@ -211,7 +211,7 @@ export function useTextFileInsertion(input: Input) {
       if (target) void prepare(file, target);
     } catch (e) {
       input.notice(
-        e instanceof Error ? e.message : "파일을 확인할 수 없습니다.",
+        e instanceof Error ? e.message : "Could not inspect the file.",
       );
     }
   };
@@ -242,7 +242,7 @@ export function useTextFileInsertion(input: Input) {
           type="file"
           hidden
           ref={picker}
-          aria-label="삽입할 로컬 텍스트 파일"
+          aria-label="Choose a local text file to insert"
           onChange={(e) => {
             const file =
               e.nativeEvent.isTrusted && e.currentTarget.files?.length === 1
@@ -258,19 +258,18 @@ export function useTextFileInsertion(input: Input) {
           <dialog
             ref={dialog}
             className="connection-dialog"
-            aria-label="파일 내용 삽입 확인"
+            aria-label="Confirm text insertion"
             onCancel={invalidate}
           >
-            <h2>편집 모드로 전환해 여기에 삽입할까요?</h2>
+            <h2>Switch to edit mode and insert the text here?</h2>
             <p>
-              파일 내용은 문서 초안에 들어갑니다. 저장을 누르면 원격 파일에
-              반영됩니다.
+              The text will be inserted into your draft. Select Save to write it to the remote file.
             </p>
             <button autoFocus onClick={invalidate}>
-              취소
+              Cancel
             </button>
             <button onClick={() => void accept()}>
-              편집 모드로 전환해 여기에 삽입
+              Switch to edit mode and insert here
             </button>
           </dialog>
         )}

@@ -45,7 +45,7 @@ export function FileContextMenu({
       ref={menu}
       popover="manual"
       role="menu"
-      aria-label="파일 작업"
+      aria-label="File operations"
       className="file-context-menu"
       style={{
         inset: "auto",

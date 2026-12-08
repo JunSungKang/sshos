@@ -24,22 +24,20 @@ export function FileOpenChoice({
     <dialog
       ref={dialog}
       className="connection-dialog"
-      aria-label="파일 열기 형식 선택"
+      aria-label="Choose how to open this file"
       onCancel={close}
     >
       <h2>{name}</h2>
       <p>{server}</p>
       <code>{path}</code>
       <p>
-        파일 형식을 선택하세요. UTF-8 텍스트는 처음 256 KiB까지 바로 읽을 수
-        있습니다. 큰 파일은 다음 부분을 이어서 볼 수 있고, 전체 크기가 2 MiB
-        이하이면 편집할 수 있습니다.
+        Choose a file type. Read UTF-8 text in 256 KiB pages. Files up to 2 MiB can be opened in full for editing.
       </p>
-      <button onClick={openText}>텍스트로 열기</button>
+      <button onClick={openText}>Open as text</button>
       <button disabled={!downloadEnabled} onClick={download}>
-        다운로드
+        Download
       </button>
-      <button onClick={close}>취소</button>
+      <button onClick={close}>Cancel</button>
     </dialog>
   );
 }

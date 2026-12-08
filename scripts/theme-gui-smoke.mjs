@@ -35,7 +35,7 @@ const launch = async () => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   return page;
 };
@@ -84,21 +84,21 @@ try {
   let page = await launch();
   await page.setViewportSize({ width: 1120, height: 760 });
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  const register = page.getByRole("button", { name: "서버 추가", exact: true });
+  const register = page.getByRole("button", { name: "Add server", exact: true });
   await register.scrollIntoViewIfNeeded();
   await expect(register).toBeInViewport({ ratio: 1 });
   await register.click();
   await expect(
-    page.getByRole("dialog", { name: "서버 추가", exact: true }),
+    page.getByRole("dialog", { name: "Add server", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "서버 등록", exact: true })
+    .getByRole("button", { name: "Save server", exact: true })
     .scrollIntoViewIfNeeded();
   await expect(
-    page.getByRole("button", { name: "서버 등록", exact: true }),
+    page.getByRole("button", { name: "Save server", exact: true }),
   ).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: join(pictures, "minimum-connect.png") });
-  await page.getByRole("button", { name: "취소", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.evaluate(async (port) => {
@@ -114,9 +114,9 @@ try {
       saveSecret: false,
     });
   }, fixture.port);
-  await page.getByRole("button", { name: "지문을 확인하고 연결" }).click();
+  await page.getByRole("button", { name: "Confirm fingerprint and connect" }).click();
   const home = page.locator(".desktop-home:visible");
-  await home.getByRole("button",{name:"▦ 아이콘",exact:true}).click();
+  await home.getByRole("button",{name:"▦ Icons",exact:true}).click();
   await expect(home.locator(".desktop-entry").first()).toBeVisible();
   const boxes = await home.locator(".desktop-entry").evaluateAll((nodes) =>
     nodes.slice(0, 2).map((node) => {
@@ -145,22 +145,22 @@ try {
     .locator(".desktop-entry")
     .filter({ hasText: "projects" })
     .click({button:"right"});
-  await page.getByRole("menuitem", {name:"새 창에서 열기"}).click();
+  await page.getByRole("menuitem", {name:"Open in new window"}).click();
   const explorer = page.getByRole("region", {
-    name: "파일 · Appearance fixture",
+    name: "Files · Appearance fixture",
     exact: true,
   });
   await expect(
     explorer.getByText("nested-00.txt", { exact: true }),
   ).toBeVisible();
-  await explorer.getByRole("button", {name:"☷ 목록", exact:true}).click();
+  await explorer.getByRole("button", {name:"☷ List", exact:true}).click();
   assert.ok(Math.abs((await explorer.locator(".file-row").first().boundingBox()).height - 34 * 0.9) < 1);
   await explorer.locator(".file-row").first().click();
   await page.getByRole("button", { name: "Console", exact: true }).click();
   await expect(
     page
       .locator(".console-workspace:visible")
-      .getByText("입력 가능", { exact: true }),
+      .getByText("Input enabled", { exact: true }),
   ).toBeVisible();
   const terminalId = await page
     .locator(".console-workspace:visible")
@@ -177,7 +177,7 @@ try {
   assert.equal(fixture.metrics.shells, 1);
   for (const theme of themes) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const select = page.getByLabel("테마", { exact: true });
+    const select = page.getByLabel("Theme", { exact: true });
     await expect(select.locator("option")).toHaveCount(themes.length);
     await select.selectOption(theme.id);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme.id);
@@ -237,7 +237,7 @@ try {
       }, wallpaper),
       true,
     );
-    await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
+    await page.getByRole("button", { name: "Close Settings", exact: true }).click();
     await expect
       .poll(() =>
         page
@@ -278,11 +278,11 @@ try {
     // Keep visual comparison human-paced and within the production IPC budget.
     await page.waitForTimeout(700);
   }
-  await page.getByRole("button", { name: "새 표시 시작", exact: true }).click();
+  await page.getByRole("button", { name: "Start new display", exact: true }).click();
   await expect(
     page
       .locator(".console-workspace:visible")
-      .getByText("입력 가능", { exact: true }),
+      .getByText("Input enabled", { exact: true }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -293,27 +293,27 @@ try {
     .toBe(rgb(themes.at(-1).colors.background));
   assert.equal(fixture.metrics.shells, 1);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("테마", { exact: true }).selectOption("ubuntu");
+  await page.getByLabel("Theme", { exact: true }).selectOption("ubuntu");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ubuntu");
-  const slider = page.getByRole("slider", {name:"Desktop 표시 배율"});
+  const slider = page.getByRole("slider", {name:"Desktop display scale"});
   await slider.press("End");
   await expect.poll(() => page.evaluate(async () =>
     (await window.sshOS.settings.get()).desktopScale)).toBe(150);
-  await page.getByRole("button", { name: "설정 닫기", exact: true }).click();
-  const railToggle = page.getByRole("button", {name:"사이드바 접기"});
+  await page.getByRole("button", { name: "Close Settings", exact: true }).click();
+  const railToggle = page.getByRole("button", {name:"Collapse sidebar"});
   await railToggle.focus();
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", {name:"사이드바 펼치기"})).toBeFocused();
+  await expect(page.getByRole("button", {name:"Expand sidebar"})).toBeFocused();
   await page.reload();
   await page
     .getByTestId("engine-state")
-    .filter({ hasText: "연결 엔진 준비됨" })
+    .filter({ hasText: "Connection engine ready" })
     .waitFor();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ubuntu");
   await expect(
     page
       .locator(".console-workspace:visible")
-      .getByText("입력 가능", { exact: true }),
+      .getByText("Input enabled", { exact: true }),
   ).toBeVisible();
   assert.equal(fixture.metrics.shells, 1);
   await closeTestApplication(application);
@@ -321,7 +321,7 @@ try {
   page = await launch();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ubuntu");
   await expect(page.locator(".sidebar-divider")).toHaveAttribute("aria-expanded","false");
-  await page.getByRole("button", {name:"사이드바 펼치기"}).press("Enter");
+  await page.getByRole("button", {name:"Expand sidebar"}).press("Enter");
   await expect(page.locator(".sidebar-divider")).toHaveAttribute("aria-expanded","true");
   assert.equal((await page.evaluate(() => window.sshOS.settings.get())).desktopScale, 150);
   assert.equal(fixture.metrics.shells, 1);
@@ -331,7 +331,7 @@ try {
     ),
   );
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByLabel("테마", { exact: true })).toHaveValue("ubuntu");
+  await expect(page.getByLabel("Theme", { exact: true })).toHaveValue("ubuntu");
   for (const id of ["dragonball", "doraemon", "league", "untrusted-theme"]) {
     const rejected = await page.evaluate(async (id) => {
       try {
@@ -355,7 +355,7 @@ try {
       return native(source, destination);
     };
   });
-  await page.getByLabel("테마", { exact: true }).selectOption("sky");
+  await page.getByLabel("Theme", { exact: true }).selectOption("sky");
   await expect(page.locator(".error-panel")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ubuntu");
   assert.equal(

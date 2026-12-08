@@ -121,8 +121,8 @@ function defineTheme(
 export const themes = [
   defineTheme(
     "chocolate",
-    "다크초코 · 기본",
-    "짙은 초콜릿 위에 겹쳐진 골드 아치",
+    "Dark chocolate · Default",
+    "Layered gold arches on dark chocolate",
     "dark",
     {
       background: "#211A16",
@@ -133,7 +133,7 @@ export const themes = [
       text: "#E8DFD2",
     },
   ),
-  defineTheme("atom", "아톰", "흑연 격자와 푸른 원자 궤도", "dark", {
+  defineTheme("atom", "Atom", "Graphite grid with blue atomic orbits", "dark", {
     background: "#282C34",
     sidebar: "#21252B",
     surface: "#303640",
@@ -141,7 +141,7 @@ export const themes = [
     accent: "#61AFEF",
     text: "#E0E6EF",
   }),
-  defineTheme("ubuntu", "우분투", "오베르진 바탕의 오렌지 종이접기", "dark", {
+  defineTheme("ubuntu", "Ubuntu", "Orange origami on aubergine", "dark", {
     background: "#241521",
     sidebar: "#1C101C",
     surface: "#341F32",
@@ -152,7 +152,7 @@ export const themes = [
   defineTheme(
     "centos",
     "CentOS",
-    "자주색과 라임으로 엮은 다이아몬드 모자이크",
+    "Purple and lime diamond mosaic",
     "dark",
     {
       background: "#201B2D",
@@ -166,7 +166,7 @@ export const themes = [
   defineTheme(
     "kali",
     "Kali Linux",
-    "네이비 바탕에 이어지는 파란 회로",
+    "Blue circuits on navy",
     "dark",
     {
       background: "#111B2A",
@@ -179,8 +179,8 @@ export const themes = [
   ),
   defineTheme(
     "windows11",
-    "윈도우11",
-    "밝은 공간에 펼쳐지는 푸른 리본",
+    "Windows 11",
+    "Blue ribbons on a light background",
     "light",
     {
       background: "#EDF1F8",
@@ -191,7 +191,7 @@ export const themes = [
       text: "#263447",
     },
   ),
-  defineTheme("windows98", "윈도우98", "회색 입체감과 클래식 네이비", "light", {
+  defineTheme("windows98", "Windows 98", "Beveled gray panels and classic navy", "light", {
     background: "#D3D5D4",
     sidebar: "#C6CAC9",
     surface: "#E5E7E6",
@@ -201,8 +201,8 @@ export const themes = [
   }),
   defineTheme(
     "windowsxp",
-    "윈도우XP",
-    "파란 하늘 아래 펼쳐진 초록 언덕",
+    "Windows XP",
+    "Green hills under a blue sky",
     "light",
     {
       background: "#EAF1E9",
@@ -213,7 +213,7 @@ export const themes = [
       text: "#253545",
     },
   ),
-  defineTheme("ghost", "고스트", "안개와 달빛이 스미는 보랏빛 아치", "light", {
+  defineTheme("ghost", "Ghost", "Violet arches in mist and moonlight", "light", {
     background: "#F0EEF6",
     sidebar: "#E7E3EF",
     surface: "#FCFAFF",
@@ -221,7 +221,7 @@ export const themes = [
     accent: "#6D4F9C",
     text: "#352D43",
   }),
-  defineTheme("city", "도시", "청록빛 창과 수직으로 이어진 도시 윤곽", "dark", {
+  defineTheme("city", "City", "Teal windows and a vertical skyline", "dark", {
     background: "#172028",
     sidebar: "#111920",
     surface: "#222F39",
@@ -231,8 +231,8 @@ export const themes = [
   }),
   defineTheme(
     "countryside",
-    "시골",
-    "린넨 위에 펼친 밭과 작은 시골집",
+    "Countryside",
+    "Fields and cottages on linen",
     "light",
     {
       background: "#F1EEE1",
@@ -245,8 +245,8 @@ export const themes = [
   ),
   defineTheme(
     "fantasy",
-    "판타지",
-    "룬의 원, 떠오른 수정과 안개 속 성채",
+    "Fantasy",
+    "Runes, floating crystals, and a castle in the mist",
     "dark",
     {
       background: "#101D29",
@@ -259,8 +259,8 @@ export const themes = [
   ),
   defineTheme(
     "starcraft",
-    "스타크래프트",
-    "산업용 금속 패널과 녹색 레이더",
+    "StarCraft",
+    "Industrial metal panels and green radar",
     "dark",
     {
       background: "#151D1C",
@@ -273,8 +273,8 @@ export const themes = [
   ),
   defineTheme(
     "river",
-    "자연(강)",
-    "청록빛 수면을 따라 겹쳐 흐르는 물결",
+    "Nature (River)",
+    "Overlapping ripples on teal water",
     "dark",
     {
       background: "#12272C",
@@ -287,8 +287,8 @@ export const themes = [
   ),
   defineTheme(
     "sky",
-    "자연(하늘)",
-    "맑은 하늘을 가로지르는 구름과 햇살",
+    "Nature (Sky)",
+    "Clouds and sunlight in a clear sky",
     "light",
     {
       background: "#EAF4FC",
@@ -301,8 +301,8 @@ export const themes = [
   ),
   defineTheme(
     "mountain",
-    "자연(산)",
-    "겹겹이 이어진 산 능선과 침엽수",
+    "Nature (Mountains)",
+    "Layered ridges and evergreens",
     "dark",
     {
       background: "#18231D",
@@ -315,8 +315,8 @@ export const themes = [
   ),
   defineTheme(
     "island",
-    "자연(무인도)",
-    "모래섬과 야자수, 산호빛 해안선",
+    "Nature (Island)",
+    "Sandy island, palms, and a coral shoreline",
     "light",
     {
       background: "#F5F0DF",

@@ -96,7 +96,7 @@ export class DiagnosticsController {
     try {
       return await this.gate.run(owner.webContents.id, async () => {
         const choice = await dialog.showSaveDialog(owner, {
-          title: "개인정보를 제외한 진단 저장",
+          title: "Save redacted diagnostics",
           defaultPath: "sshos-diagnostics.json",
           filters: [{ name: "JSON", extensions: ["json"] }],
           properties: ["showOverwriteConfirmation"],

@@ -13,7 +13,7 @@ export function ProbeStatus({
       ? value
       : null;
   const state = current?.status ?? "waiting";
-  let text = "측정 대기";
+  let text = "Waiting for measurement";
   if (
     state === "sample" &&
     current?.sample?.elapsedMs !== null &&
@@ -21,17 +21,17 @@ export function ProbeStatus({
   )
     text =
       current.sample.elapsedMs < 1
-        ? "SSH 응답 <1 ms"
-        : `SSH 응답 ${Math.round(current.sample.elapsedMs)} ms`;
-  else if (state === "measuring") text = "측정 중";
-  else if (state === "delayed") text = "SSH 응답 지연";
-  else if (state === "unavailable") text = "응답시간 측정 불가";
-  else if (state === "paused") text = "측정 일시 중지";
+        ? "SSH response <1 ms"
+        : `SSH response ${Math.round(current.sample.elapsedMs)} ms`;
+  else if (state === "measuring") text = "Measuring";
+  else if (state === "delayed") text = "Slow SSH response";
+  else if (state === "unavailable") text = "Response time unavailable";
+  else if (state === "paused") text = "Measurement paused";
   return (
     <span
       className={`probe-status ${state}`}
       data-testid="ssh-response"
-      title={`현재 SSH 연결에서 짧은 명령의 완료 응답을 받는 시간입니다. 네트워크와 서버 처리 시간이 포함됩니다.${current?.sample?.transferActive ? " 전송 중 측정된 값입니다." : ""}`}
+      title={`Time for a short command to complete over this SSH connection, including network and server processing time.${current?.sample?.transferActive ? " Measured during a transfer." : ""}`}
     >
       <span aria-hidden="true">●</span> {text}
     </span>

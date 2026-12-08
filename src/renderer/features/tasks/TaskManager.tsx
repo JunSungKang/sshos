@@ -7,29 +7,29 @@ import type { RecordActionPreview, TaskPage } from "../../../shared/mutations";
 import { RelayTaskList } from "../transfers/RelayTasks";
 import { useRelayJobs } from "../transfers/RelayWorkspace";
 const phaseLabels: Record<string, string> = {
-  prepared: "대기·준비",
-  dispatched: "변경 요청 처리 중",
-  completed: "완료",
-  failed: "실패",
-  partial: "일부 처리 · 확인 필요",
-  result_unknown: "결과 확인 필요",
-  queued: "전송 대기",
-  preparing: "전송 준비 중",
-  transferring: "파일 전송 중",
-  verifying: "내용 확인 중",
-  finalize_intent_pending: "최종 파일 생성 준비·처리 중",
-  finalizing: "최종 파일 생성 준비·처리 중",
-  cancel_requested: "취소 처리 중",
-  interrupted: "중단됨",
-  cancelled: "취소됨",
-  skipped: "건너뜀",
-  dispatching: "실행 요청 중",
-  running: "실행 요청 수락",
-  stop_requested: "중지 요청 전송",
-  stop_unconfirmed: "중지 결과 확인 못함",
-  exited: "종료정보 및 채널 종료 확인",
-  cancelled_not_sent: "실행 전 취소",
-  rejected: "실행 요청 거절",
+  prepared: "Pending",
+  dispatched: "Processing change",
+  completed: "Complete",
+  failed: "Failed",
+  partial: "Partially complete · Review required",
+  result_unknown: "Outcome needs review",
+  queued: "Transfer queued",
+  preparing: "Preparing transfer",
+  transferring: "Transferring file",
+  verifying: "Verifying content",
+  finalize_intent_pending: "Finalizing destination file",
+  finalizing: "Finalizing destination file",
+  cancel_requested: "Canceling",
+  interrupted: "Stopped",
+  cancelled: "Canceled",
+  skipped: "Skipped",
+  dispatching: "Requesting execution",
+  running: "Execution request accepted",
+  stop_requested: "Stop request sent",
+  stop_unconfirmed: "Stop outcome unconfirmed",
+  exited: "Exit information and channel closure confirmed",
+  cancelled_not_sent: "Canceled before execution",
+  rejected: "Execution request rejected",
 };
 export function TaskManager({
   openExecution,
@@ -93,29 +93,29 @@ export function TaskManager({
       .catch((failure) => setError(errorCodeOf(failure)));
   };
   return (
-    <section className="task-manager" aria-label="작업 관리자">
-      <h2>작업 기록</h2>
+    <section className="task-manager" aria-label="Task manager">
+      <h2>Task history</h2>
       {error && (
-        <ErrorPanel error={error} phase={null} target={"로컬 작업 기록"} />
+        <ErrorPanel error={error} phase={null} target={"Local task history"} />
       )}
-      {page.rows.length === 0 && !jobs.length && <p>표시할 작업이 없습니다.</p>}
+      {page.rows.length === 0 && !jobs.length && <p>No tasks to display.</p>}
       <RelayTaskList />
       {page.rows.map((row) => (
         <article key={row.taskId}>
           <strong>
             {
               {
-                mkdir: "폴더 생성",
-                extract: "압축 해제",
-                rename: "이름 변경",
-                copy: "복사",
-                move: "이동",
-                edit: "텍스트 저장",
-                delete: "삭제",
-                upload: "업로드",
-                download: "다운로드",
-                exec: "프로그램 실행",
-                pty: "터미널",
+                mkdir: "Create folder",
+                extract: "Extract archive",
+                rename: "Rename",
+                copy: "Copy",
+                move: "Move",
+                edit: "Save text",
+                delete: "Delete",
+                upload: "Upload",
+                download: "Download",
+                exec: "Run program",
+                pty: "Terminal",
               }[row.operation]
             }{" "}
             · {row.serverName}
@@ -137,14 +137,14 @@ export function TaskManager({
           {row.cleanupState &&
             ["needed", "unknown"].includes(row.cleanupState) && (
               <p className="file-warning">
-                임시 파일{" "}
+                Temporary file{" "}
                 {row.cleanupState === "needed"
-                  ? "정리 필요"
-                  : "제거 결과 확인 필요"}
+                  ? "Cleanup required"
+                  : "Removal needs verification"}
               </p>
             )}
           {row.operation === "extract" && (row.phase === "partial" || row.phase === "result_unknown") && (
-            <p>대상 폴더에 일부 파일이 있을 수 있습니다. 폴더의 내용을 확인하세요.</p>
+            <p>Some files may already exist in the destination. Check the folder contents.</p>
           )}
           {row.errorCode && (
             <ErrorPanel
@@ -167,15 +167,14 @@ export function TaskManager({
           )}
           {row.recordError && (
             <p className="file-warning">
-              기록 저장 실패 · 관측한 결과와 디스크 기록이 다를 수 있습니다. 새
-              변경 작업은 잠겼습니다.
+              Could not save the record. The observed outcome may differ from the saved record. New changes are locked.
             </p>
           )}
           {row.registering && (
-            <p>등록 중 · 전송 묶음 준비가 끝나면 취소할 수 있습니다.</p>
+            <p>Registering transfers. Cancellation is available once the batch is ready.</p>
           )}
           {row.cleanupPending && (
-            <p className="file-warning">연결 정리 확인 대기 · 슬롯 유지</p>
+            <p className="file-warning">Awaiting connection cleanup · Slot reserved</p>
           )}
           {row.cancelable && (
             <button
@@ -186,12 +185,12 @@ export function TaskManager({
                   .catch((failure) => setError(errorCodeOf(failure)));
               }}
             >
-              전송 취소
+              Cancel transfer
             </button>
           )}
           {row.kind === "gui_exec" && (
             <button onClick={() => openExecution(row.taskId)}>
-              출력 창 열기
+              Open output window
             </button>
           )}
           <button
@@ -204,28 +203,28 @@ export function TaskManager({
                 .catch((failure) => setError(errorCodeOf(failure)));
             }}
           >
-            상세
+            Details
           </button>
           {row.unresolved ? (
             <button onClick={() => preview(row.taskId, "acknowledge")}>
-              확인 후 기록 닫기
+              Acknowledge and close record
             </button>
           ) : row.terminal ? (
             <button onClick={() => preview(row.taskId, "forget")}>
-              로컬 기록 삭제
+              Delete local record
             </button>
           ) : null}
           {row.acknowledgedAt && (
-            <small>사용자 확인됨 · 원래 결과 상태 보존</small>
+            <small>Acknowledged · Original outcome preserved</small>
           )}
         </article>
       ))}
       {page.damagedIds.map((id) => (
         <article key={id}>
-          <strong>기록 손상</strong>
+          <strong>Corrupt record</strong>
           <p>{id}</p>
           <button onClick={() => preview(id, "forget")}>
-            손상된 로컬 기록 삭제
+            Delete corrupt local record
           </button>
         </article>
       ))}
@@ -234,7 +233,7 @@ export function TaskManager({
           disabled={previousOffsets.current.length === 0}
           onClick={() => setOffset(previousOffsets.current.pop() ?? 0)}
         >
-          이전 페이지
+          Previous page
         </button>
         <button
           disabled={page.nextOffset === null}
@@ -245,14 +244,14 @@ export function TaskManager({
             }
           }}
         >
-          다음 페이지
+          Next page
         </button>
       </div>
       {detail && (
         <dialog
           ref={detailModal}
           className="connection-dialog"
-          aria-label="작업 상세"
+          aria-label="Task details"
           onCancel={() => setDetail(null)}
         >
           <h2>{phaseLabels[detail.phase]}</h2>
@@ -264,61 +263,60 @@ export function TaskManager({
           <p>
             {detail.kind === "file_mutation" && detail.operation === "edit" && (
               <>
-                임시 파일 {detail.tempPath}
+                Temporary file {detail.tempPath}
                 <br />
-                저장 단계 {detail.stage}
+                Recorded phase {detail.stage}
                 <br />
               </>
             )}
-            원본 {detail.source ?? "없음"}
+            Source {detail.source ?? "None"}
             <br />
-            대상 {detail.destination ?? "없음"}
+            Destination {detail.destination ?? "None"}
           </p>
           <p>
-            마지막 확인 단계: {detail.lastConfirmedPhase}
+            Last confirmed step: {detail.lastConfirmedPhase}
             {"exitObserved" in detail ? (
               <>
                 <br />
-                실행 위치 {detail.cwd ?? "로그인 셸 기본 위치"}
+                Working directory {detail.cwd ?? "Login shell default directory"}
                 <br />
-                채널 요청 {detail.channelAccepted ? "수락됨" : "미확인"} · 채널
-                종료 {detail.channelClosed ? "확인" : "미확인"}
+                Channel request {detail.channelAccepted ? "Accepted" : "Unconfirmed"} · Channel closure {detail.channelClosed ? "Confirmed" : "Unconfirmed"}
                 <br />
                 {detail.exitObserved
                   ? detail.exitCode !== null
-                    ? `종료 코드 ${detail.exitCode}`
-                    : `종료 신호 ${detail.exitSignal}`
-                  : "종료 정보 미확인"}
+                    ? `Exit code ${detail.exitCode}`
+                    : `Exit signal ${detail.exitSignal}`
+                  : "Exit information unconfirmed"}
               </>
             ) : (
               <>
                 <br />
                 {detail.kind === "file_mutation" && detail.operation === "edit"
-                  ? "임시 파일 확인: "
-                  : "대상 생성 응답: "}
-                {detail.destinationCreated ? "확인" : "미확인"}
+                  ? "Temporary file check: "
+                  : "Destination creation response: "}
+                {detail.destinationCreated ? "Confirmed" : "Unconfirmed"}
                 {detail.kind === "file_mutation" ? (
                   <>
                     <br />
                     {detail.operation === "extract"
-                      ? "원본 압축 파일 보존 작업"
-                      : (detail.operation === "edit" ? "원본 교체 응답: " : "원본 제거 응답: ") +
-                        (detail.sourceRemovalConfirmed ? "확인" : "미확인")}
+                      ? "Operation preserves the original archive"
+                      : (detail.operation === "edit" ? "Source replacement response: " : "Source removal response: ") +
+                        (detail.sourceRemovalConfirmed ? "Confirmed" : "Unconfirmed")}
                   </>
                 ) : (
                   <>
                     <br />
-                    전송 {detail.transferredBytes} / {detail.totalBytes} byte
+                    Transfer {detail.transferredBytes} / {detail.totalBytes} B
                     <br />
-                    내용 확인 {detail.verifiedBytes} / {detail.totalBytes} byte
+                    Verify content {detail.verifiedBytes} / {detail.totalBytes} B
                     <br />
-                    임시 파일:{" "}
+                    Temporary file:{" "}
                     {
                       {
-                        none: "생성 확인 없음",
-                        confirmed: "제거 확인",
-                        needed: "정리 필요",
-                        unknown: "제거 결과 확인 필요",
+                        none: "Creation unconfirmed",
+                        confirmed: "Removal confirmed",
+                        needed: "Cleanup required",
+                        unknown: "Removal needs verification",
                       }[detail.cleanupState]
                     }
                   </>
@@ -329,16 +327,16 @@ export function TaskManager({
           {detail.kind === "file_mutation" &&
             Boolean(detail.lateObservations?.length) && (
               <div className="file-warning">
-                <p>시간 초과 후 성공 ACK 관측 · 원래 결과 상태를 유지합니다.</p>
+                <p>Success acknowledged after timeout. The original outcome is retained.</p>
                 <ul>
                   {detail.lateObservations!.map((row) => (
                     <li key={row.stage}>
                       {
                         {
-                          mkdir_ack: "폴더 생성 응답",
-                          delete_ack: "삭제 응답",
-                          link_ack: "새 이름 생성 응답",
-                          source_removed: "원본 이름 제거 응답",
+                          mkdir_ack: "Folder creation response",
+                          delete_ack: "Deletion response",
+                          link_ack: "New name creation response",
+                          source_removed: "Original name removal response",
                         }[row.stage]
                       }{" "}
                       · {row.at}
@@ -370,22 +368,22 @@ export function TaskManager({
             />
           )}
           {detail.recoveryUncertain && (
-            <p>복구본에서 읽어 최신 상태를 확정할 수 없습니다.</p>
+            <p>Read from a recovery copy. The current state is unconfirmed.</p>
           )}
-          <button onClick={() => setDetail(null)}>닫기</button>
+          <button onClick={() => setDetail(null)}>Close</button>
         </dialog>
       )}
       {confirmation && (
         <dialog
           ref={modal}
           className="connection-dialog"
-          aria-label="기록 변경 확인"
+          aria-label="Confirm record change"
           onCancel={() => setConfirmation(null)}
         >
           <h2>
             {confirmation.action === "acknowledge"
-              ? "확인 후 기록 닫기"
-              : "로컬 기록 삭제"}
+              ? "Acknowledge and close record"
+              : "Delete local record"}
           </h2>
           <p>
             {confirmation.source}
@@ -394,8 +392,8 @@ export function TaskManager({
           </p>
           <p>
             {confirmation.action === "acknowledge"
-              ? "원격·로컬 파일의 실제 상태를 확인한 후 진행하세요. 원래 작업 결과와 정리 상태를 보존하며 해당 경로의 새 작업 제한을 해제합니다."
-              : "선택한 로컬 작업 기록을 삭제합니다. 원격 파일은 삭제하지 않습니다."}
+              ? "Check the remote and local files first. This releases restrictions on the path and preserves the original outcome and cleanup status."
+              : "Delete the selected local task record. Remote files are preserved."}
           </p>
           <button
             onClick={() => {
@@ -407,9 +405,9 @@ export function TaskManager({
                 .catch((failure) => setError(errorCodeOf(failure)));
             }}
           >
-            확인
+            Confirm
           </button>
-          <button onClick={() => setConfirmation(null)}>취소</button>
+          <button onClick={() => setConfirmation(null)}>Cancel</button>
         </dialog>
       )}
     </section>

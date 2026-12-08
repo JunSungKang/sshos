@@ -510,9 +510,9 @@ it("redacts native transfer paths in list/detail and delegates closure for other
     "task:inspect",
     transfer.taskId,
   )) as typeof transfer;
-  expect(detail.localParent).toBe("로컬 선택 폴더");
-  expect(detail.destination).toMatch(/^로컬 · /);
-  expect(detail.tempPath).toMatch(/^로컬 · /);
+  expect(detail.localParent).toBe("Selected local folder");
+  expect(detail.destination).toMatch(/^Local · /);
+  expect(detail.tempPath).toMatch(/^Local · /);
   const page = (await controller.handle("task:list", 0)) as { rows: any[] };
   expect(page.rows).toEqual(
     expect.arrayContaining([

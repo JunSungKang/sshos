@@ -92,7 +92,7 @@ export function ExecutionDialog({
     <dialog
       ref={dialog}
       className="connection-dialog execution-dialog"
-      aria-label="프로그램 실행 확인"
+      aria-label="Confirm program execution"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) close();
@@ -111,7 +111,7 @@ export function ExecutionDialog({
             event.preventDefault();
         }}
       >
-        <h2>프로그램 실행</h2>
+        <h2>Run program</h2>
         {context && (
           <>
             <p>
@@ -122,49 +122,47 @@ export function ExecutionDialog({
         )}
         {preview ? (
           <>
-            <p>실행 위치</p>
+            <p>Working directory</p>
             <code>{preview.cwd}</code>
-            <p>실행 방식 {preview.mode}</p>
+            <p>Execution method {preview.mode}</p>
             <ol className="execution-arguments">
               {preview.argv.map((value, index) => (
                 <li key={index}>
-                  <code>{value === "" ? "(빈 인수)" : value}</code>
+                  <code>{value === "" ? "(empty argument)" : value}</code>
                 </li>
               ))}
             </ol>
-            {preview.argv.length === 0 && <p>인수 없음</p>}
+            {preview.argv.length === 0 && <p>No arguments</p>}
             <code>{preview.hostKeyFingerprint}</code>
             <p>
-              60초 안에 확인해야 합니다. 비대화형 exec이며 stdin은 열린 상태로
-              유지합니다. 입력을 기다리는 프로그램은 출력 없이 대기할 수
-              있습니다. 대화형 작업은 터미널에서 실행하세요.
+              Confirm within 60 seconds. This non-interactive command keeps stdin open. Programs waiting for input may show no output. Use a terminal for interactive programs.
             </p>
           </>
         ) : (
           <>
             <label>
-              실행 방식
+              Execution method
               <select
-                aria-label="실행 방식"
+                aria-label="Execution method"
                 value={mode}
                 disabled={busy}
                 onChange={(event) => setMode(event.target.value as typeof mode)}
               >
-                <option value="direct">direct · 파일 직접 실행</option>
+                <option value="direct">Direct execution</option>
                 <option value="sh">sh · /bin/sh</option>
                 <option value="bash">bash · /bin/bash</option>
               </select>
             </label>
             <label>
-              실행 위치
+              Working directory
               <select
-                aria-label="실행 위치"
+                aria-label="Working directory"
                 value={cwdToken}
                 disabled={busy}
                 onChange={(event) => setCwdToken(event.target.value)}
               >
                 <option value="">
-                  {context?.cwd ?? "원본 폴더 확인 중"} (원본 폴더)
+                  {context?.cwd ?? "Checking source folder"} (source folder)
                 </option>
                 {directories.map((row) => (
                   <option key={row.token} value={row.token}>
@@ -174,15 +172,14 @@ export function ExecutionDialog({
               </select>
             </label>
             <p>
-              인수는 한 줄에 하나씩 입력합니다. 공백으로 나누지 않으며 빈
-              입력행은 빈 인수입니다.
+              Enter one argument per line. Spaces are preserved. A blank line passes an empty argument.
             </p>
             <div className="execution-arguments">
               {argv.map((value, index) => (
                 <label key={index}>
-                  {index + 1}번째 인수
+                  Argument {index + 1}
                   <input
-                    aria-label={`${index + 1}번째 인수`}
+                    aria-label={`Argument ${index + 1}`}
                     value={value}
                     disabled={busy}
                     onChange={(event) =>
@@ -200,7 +197,7 @@ export function ExecutionDialog({
                       setArgv((values) => values.filter((_, i) => i !== index))
                     }
                   >
-                    인수 제거
+                    Remove argument
                   </button>
                 </label>
               ))}
@@ -210,7 +207,7 @@ export function ExecutionDialog({
               disabled={busy || argv.length >= 64}
               onClick={() => setArgv((values) => [...values, ""])}
             >
-              인수 추가
+              Add argument
             </button>
             {!context?.posixConfirmed && (
               <label className="check">
@@ -220,7 +217,7 @@ export function ExecutionDialog({
                   disabled={busy}
                   onChange={(event) => setPosix(event.target.checked)}
                 />
-                이 계정의 로그인 셸이 POSIX 명령 구문과 호환됨을 확인했습니다.
+                I have confirmed that this account's login shell supports POSIX command syntax.
               </label>
             )}
           </>
@@ -234,10 +231,10 @@ export function ExecutionDialog({
         )}
         <button type="submit" disabled={busy || !context || !posix}>
           {busy
-            ? "처리 중…"
+            ? "Processing…"
             : preview
-              ? "확인하고 실행"
-              : "서버와 인수 미리 보기"}
+              ? "Confirm and run"
+              : "Preview server and arguments"}
         </button>
         {preview && (
           <button
@@ -252,11 +249,11 @@ export function ExecutionDialog({
               setPreview(null);
             }}
           >
-            입력 수정
+            Edit input
           </button>
         )}
         <button type="button" disabled={busy} onClick={close}>
-          취소
+          Cancel
         </button>
       </form>
     </dialog>

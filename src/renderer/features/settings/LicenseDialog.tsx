@@ -17,7 +17,7 @@ export function LicenseDialog({ close }: { close: () => void }) {
         if (alive) setEntries(value);
       })
       .catch(() => {
-        if (alive) setError("라이선스 목록을 읽지 못했습니다.");
+        if (alive) setError("Could not read the license list.");
       });
     return () => {
       alive = false;
@@ -34,7 +34,7 @@ export function LicenseDialog({ close }: { close: () => void }) {
       })
       .catch(() => {
         if (current === sequence.current)
-          setError("라이선스 내용을 읽지 못했습니다.");
+          setError("Could not read the license text.");
       });
   };
   useEffect(() => {
@@ -51,9 +51,9 @@ export function LicenseDialog({ close }: { close: () => void }) {
         close();
       }}
     >
-      <h3>오픈소스 라이선스</h3>
+      <h3>Open source licenses</h3>
       <label>
-        문서{" "}
+        Document{" "}
         <select
           value={selected}
           onChange={(event) => setSelected(event.target.value)}
@@ -66,11 +66,11 @@ export function LicenseDialog({ close }: { close: () => void }) {
         </select>
       </label>
       {error && <p role="alert">{error}</p>}
-      <pre tabIndex={0}>{page?.text ?? "읽는 중"}</pre>
+      <pre tabIndex={0}>{page?.text ?? "Reading"}</pre>
       <p role="status">
         {page
-          ? `${page.offset}–${page.nextOffset ?? entries.find((row) => row.id === selected)?.bytes ?? ""} byte`
-          : "문서 준비 중"}
+          ? `${page.offset}–${page.nextOffset ?? entries.find((row) => row.id === selected)?.bytes ?? ""} B`
+          : "Preparing document"}
       </p>
       <button
         disabled={history.length === 0}
@@ -81,7 +81,7 @@ export function LicenseDialog({ close }: { close: () => void }) {
           read(selected, offset);
         }}
       >
-        이전
+        Previous
       </button>
       <button
         disabled={page?.nextOffset == null}
@@ -92,9 +92,9 @@ export function LicenseDialog({ close }: { close: () => void }) {
           }
         }}
       >
-        다음
+        Next
       </button>
-      <button onClick={close}>닫기</button>
+      <button onClick={close}>Close</button>
     </dialog>
   );
 }
