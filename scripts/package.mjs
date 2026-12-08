@@ -1,4 +1,4 @@
-import { readFile,writeFile,stat,readdir } from 'node:fs/promises';
+import { readFile,writeFile,stat,readdir,mkdtemp,rm } from 'node:fs/promises';
 import { createHash,randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { join,relative,sep } from 'node:path';
@@ -38,11 +38,38 @@ if (!config.files.includes('dist/**/*')) throw new Error('Expected the distribut
 config.files = config.files.flatMap(pattern => pattern === 'dist/**/*' ? ['dist/renderer/**/*', ...modules] : [pattern]);
 const configPath = join(output, 'builder-input.json');
 await writeFile(configPath, JSON.stringify(config));
-run([join(root,'node_modules/electron-builder/cli.js'),'--config',configPath,...(target==='win'?['--win','portable','--x64']:['--mac','zip','--arm64','--x64']),`--config.directories.output=${output}`,`--config.electronDownload.cache=${env.electron_config_cache}`,'--publish','never']);
+run([join(root,'node_modules/electron-builder/cli.js'),'--config',configPath,...(target==='win'?['--win','portable','--x64']:['--mac','zip','--universal']),`--config.directories.output=${output}`,`--config.electronDownload.cache=${env.electron_config_cache}`,'--publish','never']);
 const expected=new Map([[FuseV1Options.RunAsNode,FuseState.DISABLE],[FuseV1Options.EnableNodeOptionsEnvironmentVariable,FuseState.DISABLE],[FuseV1Options.EnableNodeCliInspectArguments,FuseState.DISABLE],[FuseV1Options.EnableEmbeddedAsarIntegrityValidation,FuseState.ENABLE],[FuseV1Options.OnlyLoadAppFromAsar,FuseState.ENABLE],[FuseV1Options.GrantFileProtocolExtraPrivileges,FuseState.DISABLE]]);
+async function checkFuses(binary) {
+  const wire = await getCurrentFuseWire(binary);
+  for (const [key, expectedState] of expected) {
+    if (wire[key] !== expectedState) throw new Error(`Fuse mismatch: ${key}`);
+  }
+}
+async function checkUniversalMac(application) {
+  const executable = join(application, 'Contents/MacOS/sshOS');
+  const framework = join(application, 'Contents/Frameworks/Electron Framework.framework/Electron Framework');
+  const directory = await mkdtemp(join(output, 'check-slices-'));
+  const lipo = args => {
+    const result = spawnSync('/usr/bin/lipo', args, {cwd:root, env, encoding:'utf8'});
+    if (result.status !== 0) throw new Error(`Universal architecture check failed: ${result.stderr}`);
+  };
+  try {
+    lipo([executable, '-verify_arch', 'arm64', 'x86_64']);
+    for (const cpu of ['arm64', 'x86_64']) {
+      const thin = join(directory, cpu);
+      lipo([framework, '-thin', cpu, '-output', thin]);
+      await checkFuses(thin);
+    }
+  } finally {
+    await rm(directory, {recursive:true, force:true});
+  }
+}
 const packageChecks=[];
-for(const [folder,arch]of target==='win'?[['win-unpacked','x64']]:[['mac-arm64','arm64'],['mac','x64']]){
- const directory=join(output,folder),application=target==='win'?join(directory,'sshOS.exe'):join(directory,'sshOS.app'),resourceRoot=target==='win'?join(directory,'resources'):join(application,'Contents/Resources'),archive=join(resourceRoot,'app.asar');const wire=await getCurrentFuseWire(application);for(const [key,value]of expected)if(wire[key]!==value)throw new Error(`Fuse mismatch: ${key}`);
+for(const [folder,arch]of target==='win'?[['win-unpacked','x64']]:[['mac-universal','universal']]){
+ const directory=join(output,folder),application=target==='win'?join(directory,'sshOS.exe'):join(directory,'sshOS.app'),resourceRoot=target==='win'?join(directory,'resources'):join(application,'Contents/Resources'),archive=join(resourceRoot,'app.asar');
+ if (target === 'mac') await checkUniversalMac(application);
+ else await checkFuses(application);
  const entries=listPackage(archive);if(entries.some(name=>/\.(node|exe|dll|so|dylib)$|[/\\]tests?[/\\]|cpu-features|[/\\]nan[/\\]|buildcheck/u.test(name)))throw new Error('Production archive contains a native accelerator or test fixture');
  const packagedModules = new Set(entries.map(entry => entry.replaceAll('\\', '/').replace(/^\//, ''))
    .filter(entry => entry.startsWith('dist/') && !entry.startsWith('dist/renderer/') && entry.endsWith('.js')));
@@ -60,7 +87,10 @@ for(const [folder,arch]of target==='win'?[['win-unpacked','x64']]:[['mac-arm64',
 const hashFile=async path=>{const hash=createHash('sha256');for await(const bytes of createReadStream(path))hash.update(bytes);return hash.digest('hex');};
 const artifacts=[];for(const name of await readdir(output)){if(!/\.(exe|zip)$/u.test(name))continue;const path=join(output,name),info=await stat(path);artifacts.push({name,bytes:info.size,sha256:await hashFile(path),compressedSizeWithin250MiB:info.size<=250*1024*1024});}
 if(artifacts.some(row=>!row.compressedSizeWithin250MiB))throw new Error('Compressed artifact exceeds250MiB');
-if(artifacts.length!==(target==='win'?1:2))throw new Error('Missing target artifacts');
+const platformName = target === 'win' ? 'Windows-x64.exe' : 'macOS-universal.zip';
+if (artifacts.length !== 1 || artifacts[0].name !== `sshOS-${packageData.version}-${platformName}`) {
+  throw new Error('Expected exactly one distribution file matching the app version and OS');
+}
 if(git(['rev-parse','HEAD'])!==revision || git(['status','--porcelain']).length)throw new Error('Source changed during packaging; artifacts cannot be attributed to the captured revision');
 const archivePath=join(output,`sshOS-${packageData.version}-${revision.slice(0,12)}-source.tar`),source=spawnSync('git',['archive','--format=tar',`--output=${archivePath}`,revision],{cwd:root,env,encoding:'utf8'});if(source.status!==0)throw new Error('Corresponding source archive failed');
 await writeFile(join(output,'SHA256SUMS'),artifacts.map(row=>`${row.sha256}  ${row.name}`).join('\n')+`\n${await hashFile(archivePath)}  ${relative(output,archivePath)}\n`);
