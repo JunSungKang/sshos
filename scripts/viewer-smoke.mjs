@@ -110,6 +110,8 @@ try {
   await page.getByRole('button',{name:'Close Image / picture.data · Viewer 검사',exact:true}).click();
   await page.getByRole('button',{name:'sFTP',exact:true}).click();
   const explorer=page.getByRole('region',{name:'Files · Viewer 검사',exact:true});
+  await expect(explorer.getByRole('listitem').filter({hasText:'large.png'}).locator('.entry-file')).toHaveText('▧');
+  await expect(explorer.getByRole('listitem').filter({hasText:'notes.txt'}).locator('.entry-file')).toHaveText('≡');
   await explorer.getByRole('button',{name:'Enter address'}).click();
   const address = explorer.getByRole('textbox',{name:'Folder address'});
   await address.fill('/unused-draft');

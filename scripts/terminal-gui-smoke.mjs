@@ -73,6 +73,18 @@ try{
  const firstWindow=await page.evaluate(async()=>(await window.sshOS.desktop.getWindowSnapshot()).find(row=>row.kind==='terminal'));let descriptor=await page.evaluate(id=>window.sshOS.terminal.get(id),firstWindow.windowId);await page.waitForTimeout(1100);assert.equal(await page.evaluate(async token=>{try{await window.sshOS.terminal.requestPaste(token);return false;}catch(error){return error.message.includes('INPUT_INVALID');}},descriptor.terminalToken),true);
  const boundary=await page.evaluate(async token=>{const result=[];for(const text of ['a'.repeat(65536),'\n'.repeat(65536),'가'.repeat(21845)+'a']){const preview=await window.sshOS.terminal.previewPaste(token,text);result.push({length:preview.byteLength,confirmation:preview.requiresConfirmation,exact:preview.text===text});await window.sshOS.terminal.releasePaste(preview.confirmationToken);}for(const text of ['a'.repeat(65537),'가'.repeat(21846)]){try{await window.sshOS.terminal.previewPaste(token,text);result.push('unexpected acceptance');}catch(error){result.push(error.message.includes('INPUT_INVALID'));}}return result;},descriptor.terminalToken);assert.deepEqual(boundary,[{length:65536,confirmation:true,exact:true},{length:65536,confirmation:true,exact:true},{length:65536,confirmation:true,exact:true},true,true]);assert.equal(Buffer.concat(sessions[0].raw).toString().includes('aaaa'),false);
  const input=first.getByLabel('Remote terminal input');await input.click();await input.pressSequentially('echo fixture',{delay:20});await input.press('Enter');await expect.poll(()=>sessions[0].commands).toEqual(['echo fixture']);await input.press('Control+C');await expect.poll(()=>Buffer.concat(sessions[0].raw).includes(3)).toBe(true);assert.deepEqual(sessions[0].signals,[]);
+ // Deliver adjacent text events before the first packet is acknowledged.
+ const queueStart = Buffer.concat(sessions[0].raw).length;
+ const insertBurst = texts => input.evaluate((element, values) => {
+   for (const data of values) element.dispatchEvent(new InputEvent('input', {data, inputType:'insertText', bubbles:true}));
+ }, texts);
+ await insertBurst(['accepted', 'x'.repeat(65537)]);
+ await expect(first.getByText(/Input queue full/)).toBeVisible();
+ await expect.poll(() => Buffer.concat(sessions[0].raw).subarray(queueStart).toString()).toBe('accepted');
+ await expect(input).toBeEnabled();
+ await insertBurst(['x'.repeat(65537), 'ready']);
+ await expect.poll(() => Buffer.concat(sessions[0].raw).subarray(queueStart).toString()).toBe('acceptedready');
+ await expect(first.getByText('Input enabled', {exact:true})).toBeVisible();
  // Use the real renderer file-picker route with a local, owned fixture. OS Finder/Explorer drops remain a native acceptance test.
  const filePath=join(base,'terminal-file.txt');
  await fs.writeFile(filePath,'\uFEFFfirst\tline\r\n');

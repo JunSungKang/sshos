@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent, PointerEvent, KeyboardEvent } from "react";
 import type { EntryView } from "../../../shared/files";
 import {
-  fileKind,
+  fileAppearance,
   fileSize,
   modifiedDate,
   type SortColumn,
   type SortOrder,
 } from "./explorer-model";
 
+const fileSymbols = { document: "≡", workbook: "▦", web: "‹›", archive: "⁝", pdf: "P", image: "▧" };
 const headerNames: [SortColumn, string][] = [
   ["name", "Name"],
   ["kind", "Kind"],
@@ -295,7 +296,7 @@ export function ExplorerEntries(props: Props) {
           {visible.map((row, j) => {
             const i = first + j,
               chosen = !!row.entryToken && selection.includes(row.entryToken),
-              kind = fileKind(row);
+              { label: kind, symbol } = fileAppearance(row);
             return (
               <button
                 type="button"
@@ -354,7 +355,7 @@ export function ExplorerEntries(props: Props) {
                 <span className="office-name">
                   <i
                     aria-hidden="true"
-                    data-kind={row.type === "file" ? kind : undefined}
+                    data-kind={row.type === "file" ? symbol : undefined}
                     className={
                       row.type === "directory" ? "entry-folder" : "entry-file"
                     }
@@ -363,17 +364,7 @@ export function ExplorerEntries(props: Props) {
                       ? ""
                       : row.type !== "file"
                         ? "↗"
-                        : kind === "Excel workbook"
-                          ? "▦"
-                          : kind === "Web page"
-                            ? "‹›"
-                            : kind === "Archive"
-                              ? "⁝"
-                              : kind === "PDF document"
-                                ? "P"
-                                : kind.endsWith("Image")
-                                  ? "▧"
-                                  : "≡"}
+                        : fileSymbols[symbol]}
                   </i>
                   <b>{row.name}</b>
                 </span>

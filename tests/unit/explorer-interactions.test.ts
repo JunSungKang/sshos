@@ -4,6 +4,7 @@ import {
   addressPath,
   breadcrumbs,
   previewKind,
+  fileAppearance,
   fileKind,
   fileSize,
   initialSort,
@@ -97,6 +98,10 @@ describe("Explorer ordering and metadata", () => {
     expect(fileSize(entries[4]!)).toBe("—");
     expect(fileSize(entry("zero", "file", 0, 0))).toBe("0 B");
     expect(fileSize(entry("large", "file", 1500000, 0))).toBe("1.5 MB");
+    expect(fileAppearance(entry("note.txt", "file", 1, 0)).symbol).toBe("document");
+    for (const ext of ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp", "ico"]) {
+      expect(fileAppearance(entry(`photo.${ext}`, "file", 1, 0)).symbol).toBe("image");
+    }
     expect(fileKind(entry("backup.TAR.GZ", "file", 1, 0))).toBe("Archive");
     expect(modifiedDate(entries[4]!)).toBe("—");
   });

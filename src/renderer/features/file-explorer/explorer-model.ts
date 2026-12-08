@@ -61,35 +61,40 @@ const byName = new Intl.Collator("en-US", {
   numeric: true,
   sensitivity: "base",
 });
-const kindLabels: Record<string, string> = {
-  txt: "Text document",
-  md: "Markdown document",
-  csv: "CSV document",
-  pdf: "PDF document",
-  html: "Web page",
-  htm: "Web page",
-  xlsx: "Excel workbook",
-  xls: "Excel workbook",
-  png: "PNG image",
-  jpg: "JPEG image",
-  jpeg: "JPEG image",
-  webp: "WebP image",
-  svg: "SVG image",
-  gif: "GIF image",
-  avif: "AVIF image",
-  ico: "Icon image",
-  bmp: "BMP image",
-  tgz: "Archive",
-  sh: "Shell script",
-  json: "JSON document",
-};
-export function fileKind(row: EntryView) {
-  if (row.type === "directory") return "Folder";
-  if (row.type === "symlink") return "Symbolic link";
-  if (row.type !== "file") return "Special file";
-  if (/\.tar\.gz$/iu.test(row.name)) return "Archive";
+type FileSymbol = "document" | "pdf" | "web" | "workbook" | "image" | "archive";
+type FileAppearance = { label: string; symbol: FileSymbol };
+const fileFormats = new Map<string, FileAppearance>([
+  ["txt", { label: "Text document", symbol: "document" }],
+  ["md", { label: "Markdown document", symbol: "document" }],
+  ["csv", { label: "CSV document", symbol: "document" }],
+  ["pdf", { label: "PDF document", symbol: "pdf" }],
+  ["html", { label: "Web page", symbol: "web" }],
+  ["htm", { label: "Web page", symbol: "web" }],
+  ["xlsx", { label: "Excel workbook", symbol: "workbook" }],
+  ["xls", { label: "Excel workbook", symbol: "workbook" }],
+  ["png", { label: "PNG image", symbol: "image" }],
+  ["jpg", { label: "JPEG image", symbol: "image" }],
+  ["jpeg", { label: "JPEG image", symbol: "image" }],
+  ["webp", { label: "WebP image", symbol: "image" }],
+  ["svg", { label: "SVG image", symbol: "image" }],
+  ["gif", { label: "GIF image", symbol: "image" }],
+  ["avif", { label: "AVIF image", symbol: "image" }],
+  ["ico", { label: "Icon image", symbol: "image" }],
+  ["bmp", { label: "BMP image", symbol: "image" }],
+  ["tgz", { label: "Archive", symbol: "archive" }],
+  ["sh", { label: "Shell script", symbol: "document" }],
+  ["json", { label: "JSON document", symbol: "document" }],
+]);
+export function fileAppearance(row: EntryView): FileAppearance {
+  if (row.type === "directory") return { label: "Folder", symbol: "document" };
+  if (row.type === "symlink") return { label: "Symbolic link", symbol: "document" };
+  if (row.type !== "file") return { label: "Special file", symbol: "document" };
+  if (/\.tar\.gz$/iu.test(row.name)) return fileFormats.get("tgz")!;
   const ext = /\.([\p{L}\p{N}]{1,12})$/u.exec(row.name)?.[1]?.toLowerCase();
-  return ext ? (kindLabels[ext] ?? `${ext.toUpperCase()} file`) : "File";
+  return fileFormats.get(ext ?? "") ?? { label: ext ? `${ext.toUpperCase()} file` : "File", symbol: "document" };
+}
+export function fileKind(row: EntryView) {
+  return fileAppearance(row).label;
 }
 export function fileSize(row: EntryView) {
   if (row.type === "directory" || row.size === null) return "—";

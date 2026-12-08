@@ -43,7 +43,7 @@ describe("renderer input queue without implicit replay", () => {
           return { accepted: true, nextSequence: sequence + 1 };
         },
         () => {},
-        (message) => faults.push(message),
+        (code) => faults.push(code),
       );
     queue.setEnabled(true);
     queue.enqueue(new Uint8Array([65]));
@@ -59,7 +59,7 @@ describe("renderer input queue without implicit replay", () => {
         throw new Error("INPUT_RESULT_UNKNOWN");
       },
       () => {},
-      (message) => faults.push(message),
+      (code) => faults.push(code),
     );
     failed.setEnabled(true);
     failed.enqueue(new Uint8Array([66, 67]));
@@ -71,7 +71,7 @@ describe("renderer input queue without implicit replay", () => {
     expect(failed.pendingBytes).toBe(2);
     expect(failed.enqueue(new Uint8Array([68]))).toBe(false);
     expect(failed.reset(2)).toBe(2);
-    expect(faults).toHaveLength(1);
+    expect(faults).toEqual(["INPUT_RESULT_UNKNOWN"]);
     failed.dispose();
   });
   it("holds unsent automatic responses while a paste owns input, then synchronizes the next sequence without dropping those bytes", async () => {
@@ -111,7 +111,7 @@ describe("renderer input queue without implicit replay", () => {
       );
     queue.enqueue(new Uint8Array(65536));
     expect(queue.enqueue(new Uint8Array([65]))).toBe(false);
-    expect(fault).toHaveBeenCalledOnce();
+    expect(fault).toHaveBeenCalledExactlyOnceWith("INPUT_LIMIT", expect.any(String));
     expect(queue.pendingBytes).toBe(65536);
     queue.setEnabled(true);
     const settled = queue.settled();

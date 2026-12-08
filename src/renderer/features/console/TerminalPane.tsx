@@ -601,15 +601,11 @@ export function TerminalPane({
             if (alive.current) setPending(pendingValue.current);
           }, 100);
       },
-      (message) => {
+      (code, message) => {
         if (!alive.current) return;
-        setError(
-          message.includes("Limit")
-            ? "INPUT_LIMIT"
-            : "INPUT_RESULT_UNKNOWN",
-        );
+        setError(code);
         setNotice(message);
-        if (message.includes("Limit")) overflow.current = true;
+        if (code === "INPUT_LIMIT") overflow.current = pendingValue.current > 0;
         else {
           paused();
           const value = data.current;
