@@ -1,7 +1,7 @@
 {
   "name": "sshos",
   "productName": "sshOS",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "sshOS: client-only SSH desktop workspace",
   "license": "AGPL-3.0-only",

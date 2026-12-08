@@ -2,7 +2,7 @@
 
 ## Packaged App
 
-The initial client targets are Windows 11 x64 and macOS 14 arm64/x64. Choose the artifact matching your OS and CPU, verify its SHA256 against the accompanying manifest, then run the portable Windows executable or extract the macOS ZIP and open `sshOS.app`.
+Download the Windows x64 portable EXE or the universal macOS ZIP from the [beta release](https://github.com/JunSungKang/sshos/releases/tag/v1.0.0-beta.1). On Windows 11 x64, run the EXE. On macOS 14, extract the ZIP and open sshOS.app. The same app contains Apple silicon and Intel code. Compare the SHA-256 of the downloaded file with the value in the release notes.
 
 Packaged users do not install Node.js, Python, a database or a browser. Windows portable execution may extract internal files into a temporary directory; a macOS `.app` is a directory bundle shown as one application. User data is separate from the executable. This is not a zero-file or zero-cache promise.
 

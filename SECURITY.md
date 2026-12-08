@@ -1,6 +1,6 @@
 # Security Policy
 
-sshOS 0.1.0 is a development version. Release Readiness (private local material) separates implementation from native/security/public-release acceptance. Existing Windows development binaries are unsigned; macOS is ad-hoc only, without publisher notarization.
+sshOS 1.0.0-beta.1 is a public testing release. Windows builds are unsigned. The universal macOS app is ad-hoc signed and has not been notarized by Apple. Native qualification across all target systems is in progress.
 
 ## Report a Vulnerability
 

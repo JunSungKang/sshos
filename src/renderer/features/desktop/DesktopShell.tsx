@@ -913,7 +913,7 @@ export function DesktopShell({
                 />
               ) : row.kind === "settings" ? (
                 <SettingsPane
-                  version={snapshot?.appVersion ?? "0.1.0"}
+                  version={snapshot?.appVersion ?? "unavailable"}
                   visible={panel === "settings"}
                 />
               ) : row.kind === "tasks" ? (
