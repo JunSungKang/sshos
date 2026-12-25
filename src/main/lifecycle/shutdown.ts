@@ -23,6 +23,23 @@ export function hasActiveWork(
   return rows.some((row) => inShutdownScope(row, scope) && active(row.taskId));
 }
 
+// A retryable copy has no running I/O. RelayController.cancelForShutdown
+// still cancels it by endpoint ID, even after a session generation changes.
+function waitingCopy(row: OperationReceipt, scope: ShutdownScope): boolean {
+  return row.kind === "server_relay" &&
+    row.phase === "waiting_for_space" &&
+    (!scope || row.target.serverId === scope.serverId ||
+      (row.serverId === scope.serverId && !row.stageStat));
+}
+
+export function hasWorkAtRisk(
+  rows: OperationReceipt[],
+  active: (id: string) => boolean,
+  scope: ShutdownScope,
+): boolean {
+  return hasActiveWork(rows, active, scope) || rows.some((row) => waitingCopy(row, scope));
+}
+
 export function relayQuitInventory(
   rows: OperationReceipt[],
   canDiscard: (id: string) => boolean,
@@ -156,14 +173,14 @@ export function shutdownSummary(
 ): string {
   const selected = rows.filter(
       (row) =>
-        inShutdownScope(row, scope) &&
+        (inShutdownScope(row, scope) || waitingCopy(row, scope)) &&
         !(row.kind === "file_transfer" && row.relayParentId),
     ),
-    live = selected.filter((row) => active(row.taskId)),
+    live = selected.filter((row) => active(row.taskId) || waitingCopy(row, scope)),
     counts = { transfer: 0, queued: 0, mutation: 0, exec: 0, pty: 0 };
   for (const row of live) {
     if (row.kind === "file_transfer" || row.kind === "server_relay") {
-      if (row.phase === "queued") counts.queued++;
+      if (row.phase === "queued" || row.phase === "waiting_for_space") counts.queued++;
       else counts.transfer++;
     } else if (row.kind === "file_mutation") counts.mutation++;
     else if (row.kind === "gui_exec") counts.exec++;
@@ -175,7 +192,7 @@ export function shutdownSummary(
     .slice(0, 110)
     .map(
       (row) =>
-        `${row.kind === "server_relay" ? `Copy between servers → ${bounded(row.target.name)}` : row.kind === "file_transfer" ? row.direction : row.kind === "file_mutation" ? row.operation : row.kind === "pty" ? "PTY" : "Run"} · ${bounded(row.endpointSnapshot.name)} · ${bounded(row.source ?? row.destination ?? "Interactive shell")}`,
+        `${row.kind === "server_relay" ? `Copy between servers${row.phase === "waiting_for_space" ? " (waiting for space)" : ""} → ${bounded(row.target.name)}` : row.kind === "file_transfer" ? row.direction : row.kind === "file_mutation" ? row.operation : row.kind === "pty" ? "PTY" : "Run"} · ${bounded(row.endpointSnapshot.name)} · ${bounded(row.source ?? row.destination ?? "Interactive shell")}`,
     )
     .map((line) => Array.from(line).slice(0, 120).join(""));
   if (live.length > 110)

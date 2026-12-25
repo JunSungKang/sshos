@@ -229,6 +229,7 @@ describe("main-owned viewer capabilities", () => {
       readGeneration: 1,
       active: true,
     });
+    f.controller.interruptReads();
     expect(f.controller.editingCount).toBe(1);
     expect(f.controller.editingCountFor(f.a)).toBe(1);
     expect(f.controller.editingCountFor(f.b)).toBe(0);
@@ -861,4 +862,6 @@ it.each(["initial lookup", "worker lookup"])("keeps text read-only after %s fail
   await expect(edit(1)).rejects.toThrow("TOKEN_EXPIRED");
   await edit(2);
   expect(f.controller.editTarget(token, 2).openedFile?.identity).toBe("2:1");
+  f.controller.interruptRenderer();
+  expect(f.controller.editingCount).toBe(0);
 });

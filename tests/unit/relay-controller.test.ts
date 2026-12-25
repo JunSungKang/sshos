@@ -2,6 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { hasActiveWork, hasWorkAtRisk, shutdownSummary } from "../../src/main/lifecycle/shutdown";
 import { RelayController } from "../../src/main/transfers/relay";
 import { RelayStaging } from "../../src/platform/local-files/relay-staging";
 import { ReceiptRepository } from "../../src/main/persistence/receipts";
@@ -540,8 +541,20 @@ it("recovers a local stage creation refusal without dispatching and compensates 
     retryable: true,
   });
   expect(f.specs).toHaveLength(0);
-  await f.controller.handle("relay:cancel", id);
+  const rows = f.repo.snapshots();
+  const active = (taskId: string) => f.controller.isActive(taskId);
+  const origin = f.sessions[0]!, target = f.sessions[1]!;
+  expect(hasActiveWork(rows, active, null)).toBe(false);
+  for (const scope of [origin, target, null, { ...target, generation: 2 }]) {
+    expect(hasWorkAtRisk(rows, active, scope)).toBe(true);
+    expect(shutdownSummary(rows, active, scope)).toContain("waiting for space");
+  }
+  expect(hasWorkAtRisk(rows, active, { ...origin, serverId: randomUUID() })).toBe(false);
+  // A cancelled confirmation leaves the copy retryable. Approval invokes shutdown.
+  expect(f.controller.list()[0]?.retryable).toBe(true);
+  await f.controller.cancelForShutdown(target.serverId);
   expect(f.controller.list()[0]?.phase).toBe("cancelled");
+  expect(hasWorkAtRisk(f.repo.snapshots(), active, null)).toBe(false);
   await expect(f.controller.handle("relay:cancel", id)).rejects.toThrow(
     "REQUEST_BUSY",
   );

@@ -10,6 +10,7 @@ import { ResponseProbe } from "./connections/probes";
 import { z } from "zod";
 import {
   hasActiveWork,
+  hasWorkAtRisk,
   relayQuitInventory,
   discardQuitStages,
   shutdownSummary,
@@ -535,7 +536,7 @@ async function main(): Promise<void> {
           executions!.sessionChanged(row.serverId, row.generation, false);
           terminals!.sessionChanged(row.serverId, row.generation, false);
         }
-        viewers.interruptRenderer();
+        viewers.interruptReads();
         invalidateTransfers();
         executionPreviews.invalidate();
         profiles?.invalidate();
@@ -607,7 +608,7 @@ async function main(): Promise<void> {
     profiles?.invalidate();
     executionPreviews.invalidate();
     invalidateTransfers();
-    viewers.interruptRenderer();
+    viewers.interruptReads();
     const targets = connections!
       .views()
       .filter(
@@ -657,8 +658,8 @@ async function main(): Promise<void> {
       const scope = { serverId: id, generation: current.generation };
       const rows = mutations.snapshots();
       const editing = viewers.editingCountFor(scope);
-      const active = hasActiveWork(rows, activeOperation, scope);
-      if (active || editing) {
+      const atRisk = hasWorkAtRisk(rows, activeOperation, scope);
+      if (atRisk || editing) {
         const answer = await dialog.showMessageBox(owner, {
           type: "question",
           title: "Disconnect from server",
@@ -668,8 +669,8 @@ async function main(): Promise<void> {
             (editing
               ? `Text documents being edited: ${editing}. You cannot save changes to this session after disconnecting.\n`
               : "") +
-            (active ? shutdownSummary(rows, activeOperation, scope) : ""),
-          buttons: ["Stay connected", active ? "Stop tasks and disconnect" : "Disconnect"],
+            (atRisk ? shutdownSummary(rows, activeOperation, scope) : ""),
+          buttons: ["Stay connected", atRisk ? "Stop tasks and disconnect" : "Disconnect"],
           defaultId: 0,
           cancelId: 0,
           noLink: true,
@@ -706,7 +707,7 @@ async function main(): Promise<void> {
       };
       const rows = mutations.snapshots();
       const shown = inventory(rows);
-      const active = hasActiveWork(rows, activeOperation, null);
+      const atRisk = hasWorkAtRisk(rows, activeOperation, null);
       const editing = viewers.editingCount;
       const ask = (options: Electron.MessageBoxOptions) =>
         win && !win.isDestroyed()
@@ -715,20 +716,20 @@ async function main(): Promise<void> {
       const options: Electron.MessageBoxOptions = {
         type: "question",
         title: "Quit sshOS",
-        message: active ? "Stop active tasks and quit sshOS?" : "Quit sshOS?",
+        message: atRisk ? "Stop active tasks and quit sshOS?" : "Quit sshOS?",
         detail:
           (editing
             ? `Text documents being edited: ${editing}. Unsaved changes will be lost on exit.\n`
             : "") +
-          (active ? shutdownSummary(rows, activeOperation, null, shown.detail) : shown.detail) +
-          (shown.count && active
+          (atRisk ? shutdownSummary(rows, activeOperation, null, shown.detail) : shown.detail) +
+          (shown.count && atRisk
             ? "\nStopping active transfers may remove their temporary files."
             : ""),
         buttons: [
           "Keep running",
           shown.count
             ? "Keep local copies and quit"
-            : active ? "Stop tasks and quit" : "Quit",
+            : atRisk ? "Stop tasks and quit" : "Quit",
           ...(shown.candidates.size
             ? [`Delete ${shown.candidates.size} local copies and quit`]
             : []),
@@ -738,7 +739,7 @@ async function main(): Promise<void> {
         noLink: true,
       };
       // No await on the idle path: stop admitting work before yielding to IPC.
-      const answer = active || editing || shown.count ? await ask(options) : { response: 1 };
+      const answer = atRisk || editing || shown.count ? await ask(options) : { response: 1 };
       if (
         answer.response !== 1 &&
         !(answer.response === 2 && shown.candidates.size)
