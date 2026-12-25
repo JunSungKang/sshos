@@ -55,8 +55,9 @@ async function checkUniversalMac(application) {
     if (result.status !== 0) throw new Error(`Universal architecture check failed: ${result.stderr}`);
   };
   try {
-    lipo([executable, '-verify_arch', 'arm64', 'x86_64']);
+    // Some lipo versions interpret a second architecture as another input file.
     for (const cpu of ['arm64', 'x86_64']) {
+      lipo([executable, '-verify_arch', cpu]);
       const thin = join(directory, cpu);
       lipo([framework, '-thin', cpu, '-output', thin]);
       await checkFuses(thin);
