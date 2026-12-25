@@ -30,7 +30,7 @@ License preparation reads exact installed runtime licenses. afterPack replaces E
 
 ## Beta distribution
 
-Version 1.0.0-beta.1 is distributed as a GitHub prerelease for testing. Its release notes identify the unsigned Windows build, the ad-hoc macOS signature, pending notarization and incomplete native qualification. Each release download is built from the tagged source revision.
+Version 1.0.0-beta.2 is distributed as a GitHub prerelease for testing. Its release notes identify the unsigned Windows build, the ad-hoc macOS signature, pending notarization and incomplete native qualification. Each release download is built from the tagged source revision.
 
 ## Stable public release
 

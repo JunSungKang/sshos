@@ -6,11 +6,11 @@ sshOS gives your SSH account a desktop. Connect to a Linux server from Windows o
 
 ## Try sshOS
 
-Get **sshOS 1.0.0 Beta 1** for your computer. The Windows executable is portable. On macOS, extract the ZIP and open sshOS.app.
+Get **sshOS 1.0.0 Beta 2** for your computer. The Windows executable is portable. On macOS, extract the ZIP and open sshOS.app.
 
-**[Download for Windows 11 x64](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.1/sshOS-1.0.0-beta.1-Windows-x64.exe)** · **[Download for macOS 14 (Apple silicon and Intel)](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.1/sshOS-1.0.0-beta.1-macOS-universal.zip)**
+**[Download for Windows 11 x64](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.2/sshOS-1.0.0-beta.2-Windows-x64.exe)** · **[Download for macOS 14 (Apple silicon and Intel)](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.2/sshOS-1.0.0-beta.2-macOS-universal.zip)**
 
-The [beta release notes](https://github.com/JunSungKang/sshos/releases/tag/v1.0.0-beta.1) include SHA-256 checksums and signing information.
+The [beta release notes](https://github.com/JunSungKang/sshos/releases/tag/v1.0.0-beta.2) include SHA-256 checksums and signing information.
 
 | Where it runs | Development target |
 | --- | --- |
