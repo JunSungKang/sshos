@@ -11,6 +11,7 @@ const homePath=join(base,'home/fixture'),path=join(homePath,'edit.txt'),original
 const shells=[];
 try{
  await fs.mkdir(join(base,'etc'),{recursive:true});await fs.mkdir(homePath,{recursive:true});await fs.writeFile(join(base,'etc/os-release'),'ID=ubuntu\nVERSION_ID=24.04\n');await fs.writeFile(path,original,{mode:0o640});
+ await fs.writeFile(join(homePath,'sleep.txt'),'original');
  fixture=await startSSHFixture(base,{atomicRename:true,shell:({accept})=>{const channel=accept(),state={closed:false};shells.push(state);channel.write('fixture shell\r\n$ ');channel.on('data',bytes=>channel.write(bytes));channel.on('close',()=>{state.closed=true;});}});
  application=await electron.launch({executablePath,args:[`--user-data-dir=${env.SSHOS_RUNTIME_ROOT}`,root],cwd:root,env,timeout:20000});const page=await application.firstWindow();page.setDefaultTimeout(20000);
  await page.getByTestId('engine-state').filter({hasText:'Connection engine ready'}).waitFor();
@@ -108,7 +109,12 @@ try{
  await expect(viewer.getByRole('button',{name:'Save',exact:true})).toBeEnabled();
  assert.equal(await fs.readFile(path,'utf8'),original);
  await page.getByRole('button',{name:'Close Text / edit.txt · Editor fixture',exact:true}).click();const close=page.getByRole('dialog',{name:'Confirm closing text editor'});await close.getByRole('button',{name:'Keep editing'}).click();await expect(editor).toHaveValue(changed);
- await application.evaluate(({app,dialog})=>{app.__nativeDialog=dialog.showMessageBox;dialog.showMessageBox=async(...args)=>{app.__editQuitPrompt=args.at(-1);return {response:0,checkboxChecked:false};};app.quit();});await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');await expect(editor).toHaveValue(changed);await application.evaluate(({app,dialog})=>{dialog.showMessageBox=app.__nativeDialog;});
+ await application.evaluate(({app,dialog})=>{app.__nativeDialog=dialog.showMessageBox;dialog.showMessageBox=async(...args)=>{app.__editQuitPrompt=args.at(-1);return {response:0,checkboxChecked:false};};app.quit();});await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');await expect(editor).toHaveValue(changed);await application.evaluate(({app})=>{app.__editQuitPrompt=null;});
+ await page.getByRole('button',{name:/^Disconnect from Editor fixture/}).click();
+ await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');
+ assert.equal(await application.evaluate(({app})=>app.__editQuitPrompt.title),'Disconnect from server');
+ await expect(editor).toHaveValue(changed);
+ await application.evaluate(({app,dialog})=>{dialog.showMessageBox=app.__nativeDialog;});
  await page.screenshot({path:join(pictures,'editing.png')});await viewer.getByRole('button',{name:'Save',exact:true}).click();
  await expect.poll(()=>fs.readFile(path,'utf8')).toBe('\ufeff'+changed.replaceAll('\n','\r\n'));await viewer.getByLabel('Viewer read status').filter({hasText:'Read-only'}).waitFor();assert.equal((await fs.stat(path)).mode&0o777,0o640);assert.equal(fixture.metrics.renames,1);assert.equal((await fs.readdir(homePath)).some(name=>name.startsWith('.sshos-edit-')),false);
  const tasks=await page.evaluate(()=>window.sshOS.task.list(0));assert.ok(tasks.rows.some(row=>row.operation==='edit' && row.phase==='completed'));
@@ -119,5 +125,24 @@ try{
  const active=await page.locator('.console-workspace:visible').getAttribute('data-terminal-window-id');await expect(page.getByRole('button',{name:'Close Terminal',exact:true})).toHaveCount(0);const inactive=page.locator('.console-tabs:visible .console-tab[data-active=false]');await inactive.getByRole('button',{name:'Close Terminal 1 tab',exact:true}).click();let prompt=page.getByRole('dialog',{name:'Close terminal session'});await prompt.getByRole('button',{name:'Close session',exact:true}).click();await prompt.waitFor({state:'detached'});await expect(page.locator('.console-workspace:visible')).toHaveAttribute('data-terminal-window-id',active);await expect.poll(()=>shells[0].closed).toBe(true);assert.equal(shells[1].closed,false);
  await page.screenshot({path:join(pictures,'tab-close.png')});await page.locator('.console-tabs:visible').getByRole('button',{name:'Close Terminal 2 tab',exact:true}).click();prompt=page.getByRole('dialog',{name:'Close terminal session'});await prompt.getByRole('button',{name:'Keep',exact:true}).click();assert.equal(shells[1].closed,false);await page.locator('.console-tabs:visible').getByRole('button',{name:'Close Terminal 2 tab',exact:true}).click();await page.getByRole('dialog',{name:'Close terminal session'}).getByRole('button',{name:'Close session',exact:true}).click();await expect.poll(()=>shells[1].closed).toBe(true);await expect(page.locator('.console-workspace')).toHaveCount(0);await expect(page.getByRole('button',{name:'Open terminal',exact:true})).toBeVisible();assert.equal(shells.length,2);
  for(const name of (await fs.readdir(join(env.SSHOS_RUNTIME_ROOT,'data/receipts'))).filter(name=>/\.json(?:\.bak)?$/u.test(name))){const raw=await fs.readFile(join(env.SSHOS_RUNTIME_ROOT,'data/receipts',name),'utf8');assert.equal(raw.includes('editor-canary'),false);}
- const report={status:'pass',checks:['read-only default and explicit editing','CDP file drop into virtual reader and textarea at pointed offsets','native picker inserts as one undo with prior typing preserved','editor fills viewport with comfortable padding','zero writes until Save','BOM plus leading U+FEFF body/CRLF/mode preserved','completed durable edit record without text contents','conflict preserves external file and draft','discard and close confirmation','native quit warns about editing','Desktop PNG/JPG/JPEG/WebP dimensions','inactive tab close leaves current PTY untouched','active tab close confirmation can cancel; final tab closes without creating a replacement PTY'],limitation:'Current-host development Electron/loopback fixture; no native targets or real Ubuntu/OpenSSH acceptance.'};await fs.writeFile(join(pictures,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
+ await page.getByRole('button',{name:'Desktop',exact:true}).click();
+ await home.getByText('sleep.txt',{exact:true}).dblclick();
+ const sleepViewer=page.getByRole('region',{name:'Text / sleep.txt · Editor fixture',exact:true});
+ await sleepViewer.getByRole('button',{name:'Edit',exact:true}).click();
+ const draft=sleepViewer.getByRole('textbox',{name:'Text editor contents'});
+ await draft.fill('draft kept after sleep');
+ await application.evaluate(({powerMonitor})=>powerMonitor.emit('suspend'));
+ await expect.poll(()=>page.evaluate(async()=>(await window.sshOS.session.list()).sessions[0].status)).toBe('disconnected');
+ await application.evaluate(({powerMonitor})=>powerMonitor.emit('resume'));
+ await expect(draft).toHaveJSProperty('readOnly',true);
+ await application.evaluate(({app,dialog})=>{
+   dialog.showMessageBox=async(...args)=>{
+     app.__resumePrompt=args.at(-1);
+     return {response:0,checkboxChecked:false};
+   };
+   app.quit();
+ });
+ await expect.poll(()=>application.evaluate(({app})=>app.__resumePrompt?.detail ?? '')).toContain('Text documents being edited: 1');
+ await expect(draft).toHaveValue('draft kept after sleep');
+ const report={status:'pass',checks:['read-only default and explicit editing','CDP file drop into virtual reader and textarea at pointed offsets','native picker inserts as one undo with prior typing preserved','editor fills viewport with comfortable padding','zero writes until Save','BOM plus leading U+FEFF body/CRLF/mode preserved','completed durable edit record without text contents','conflict preserves external file and draft','discard and close confirmation','native quit and disconnect warn about editing','sleep preserves the draft and quit warning','Desktop PNG/JPG/JPEG/WebP dimensions','inactive tab close leaves current PTY untouched','active tab close confirmation can cancel; final tab closes without creating a replacement PTY'],limitation:'Current-host development Electron/loopback fixture; no native targets or real Ubuntu/OpenSSH acceptance.'};await fs.writeFile(join(pictures,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
 }catch(error){if(application)await (await application.firstWindow()).screenshot({path:join(pictures,'failure.png')}).catch(()=>{});throw error;}finally{if(application)await closeTestApplication(application);if(fixture)await fixture.close();await fs.rm(base,{recursive:true,force:true});await fs.rm(env.SSHOS_RUNTIME_ROOT,{recursive:true,force:true});}

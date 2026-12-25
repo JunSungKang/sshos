@@ -1,7 +1,7 @@
 import { WebPreviewPane } from "../web-preview/WebPreviewPane";
 const logo = "./sshos-icon.png";
 import { reportWindowLimit, WINDOW_LIST_EVENT } from "./window-limit";
-import { errorCodeOf } from "../../../shared/errors";
+import { errorCodeOf, userMessage } from "../../../shared/errors";
 import { WindowList } from "./WindowList";
 import { SettingsPane } from "../settings/SettingsPane";
 import { usePreferences } from "../settings/preferences";
@@ -627,6 +627,15 @@ export function DesktopShell({
           sessions={sessions}
           selectedId={activeServer}
           select={selectServer}
+          disconnect={async (id) => {
+            setNotice("");
+            try {
+              await window.sshOS.session.disconnect(id);
+              setSessions((await window.sshOS.session.list()).sessions);
+            } catch (error) {
+              setNotice(userMessage(errorCodeOf(error)));
+            }
+          }}
         />
         <div className="sidebar-status">
           <span>

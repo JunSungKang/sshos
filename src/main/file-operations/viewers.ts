@@ -196,7 +196,15 @@ export class ViewerController {
     return row;
   }
   get editingCount() {
-    return [...this.resources.values()].filter((row) => row.editing).length;
+    return this.editingCountFor(null);
+  }
+  editingCountFor(scope: { serverId: string; generation: number } | null) {
+    return [...this.resources.values()].filter(
+      (row) =>
+        row.editing &&
+        (!scope ||
+          (row.serverId === scope.serverId && row.generation === scope.generation)),
+    ).length;
   }
   isEditingWindow(id: string) {
     return [...this.resources.values()].some(
@@ -334,9 +342,13 @@ export class ViewerController {
     }
   }
   interruptRenderer(): void {
+    for (const row of this.resources.values()) row.editing = false;
+    this.interruptReads();
+  }
+  // Sleep and worker loss revoke remote reads, but the renderer still owns its drafts.
+  interruptReads(): void {
     for (const row of this.resources.values()) {
       delete row.grant;
-      row.editing = false;
       if (row.kind === "probe") this.resources.delete(row.token);
       else if (row.readState === "pending") {
         row.readState = "interrupted";

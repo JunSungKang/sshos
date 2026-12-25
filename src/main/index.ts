@@ -9,7 +9,8 @@ import { RendererMemoryGuard } from "./desktop/renderer-memory";
 import { ResponseProbe } from "./connections/probes";
 import { z } from "zod";
 import {
-  inShutdownScope,
+  hasActiveWork,
+  hasWorkAtRisk,
   relayQuitInventory,
   discardQuitStages,
   shutdownSummary,
@@ -535,7 +536,7 @@ async function main(): Promise<void> {
           executions!.sessionChanged(row.serverId, row.generation, false);
           terminals!.sessionChanged(row.serverId, row.generation, false);
         }
-        viewers.interruptRenderer();
+        viewers.interruptReads();
         invalidateTransfers();
         executionPreviews.invalidate();
         profiles?.invalidate();
@@ -587,13 +588,7 @@ async function main(): Promise<void> {
               connections!.disconnect(row.serverId, row.generation),
             ),
           ).then(() => {}),
-        active: () =>
-          mutations
-            .snapshots()
-            .some(
-              (row) =>
-                inShutdownScope(row, scope) && activeOperation(row.taskId),
-            ),
+        active: () => hasActiveWork(mutations.snapshots(), activeOperation, scope),
         settled: async () => {
           await relay!.settled();
           await receiptChannel.settled();
@@ -613,7 +608,7 @@ async function main(): Promise<void> {
     profiles?.invalidate();
     executionPreviews.invalidate();
     invalidateTransfers();
-    viewers.interruptRenderer();
+    viewers.interruptReads();
     const targets = connections!
       .views()
       .filter(
@@ -649,41 +644,58 @@ async function main(): Promise<void> {
   };
   powerMonitor.on("suspend", invalidatePower);
   powerMonitor.on("resume", invalidatePower);
-  const disconnectPrompts = new Set<string>();
+  let disconnectingId: string | null = null;
+  let drainingSession: ReturnType<typeof shutdown> | null = null;
   const confirmDisconnect = async (id: string) => {
     const current = connections!.views().find((row) => row.serverId === id);
     if (!current || ["idle", "disconnected"].includes(current.status)) return;
-    if (disconnectPrompts.has(id) || quitPrompt || lifecycleClosing)
+    if (disconnectingId || quitPrompt || lifecycleClosing)
       throw new Error("REQUEST_BUSY");
-    disconnectPrompts.add(id);
+    disconnectingId = id;
     try {
       const owner = win;
       if (!owner || owner.isDestroyed()) throw new Error("IPC_DENIED");
-      const scope = { serverId: id, generation: current.generation },
-        answer = await dialog.showMessageBox(owner, {
+      const scope = { serverId: id, generation: current.generation };
+      const rows = mutations.snapshots();
+      const editing = viewers.editingCountFor(scope);
+      const atRisk = hasWorkAtRisk(rows, activeOperation, scope);
+      if (atRisk || editing) {
+        const answer = await dialog.showMessageBox(owner, {
           type: "question",
           title: "Disconnect from server",
           message: `Disconnect from ${current.serverName}?`,
-          detail: `${current.username}@${current.host}:${current.port}\n${shutdownSummary(mutations.snapshots(), activeOperation, scope)}`,
-          buttons: ["Stay connected", "Stop tasks and disconnect"],
+          detail:
+            `${current.username}@${current.host}:${current.port}\n` +
+            (editing
+              ? `Text documents being edited: ${editing}. You cannot save changes to this session after disconnecting.\n`
+              : "") +
+            (atRisk ? shutdownSummary(rows, activeOperation, scope) : ""),
+          buttons: ["Stay connected", atRisk ? "Stop tasks and disconnect" : "Disconnect"],
           defaultId: 0,
           cancelId: 0,
           noLink: true,
         });
-      if (answer.response !== 1) return;
+        if (answer.response !== 1) return;
+      }
       const latest = connections!.views().find((row) => row.serverId === id);
       if (!latest || latest.generation !== scope.generation)
         throw new Error("TOKEN_EXPIRED");
-      const result = await shutdown(scope);
+      drainingSession = shutdown(scope);
+      const result = await drainingSession;
       if (result.timedOut) throw new Error("IO_TIMEOUT");
     } finally {
-      disconnectPrompts.delete(id);
+      drainingSession = null;
+      disconnectingId = null;
     }
   };
   const requestQuit = async () => {
     if (quitFinal || quitPrompt || lifecycleClosing) return;
+    // Do not stack a quit question over a disconnect question. Once approved,
+    // honor a close click during shutdown and reassess the remaining work.
+    if (disconnectingId && !drainingSession) return;
     quitPrompt = true;
     try {
+      if (drainingSession) await drainingSession;
       const inventory = (rows = mutations.snapshots()) => {
         const allowed = new Set(
           relay!
@@ -695,6 +707,8 @@ async function main(): Promise<void> {
       };
       const rows = mutations.snapshots();
       const shown = inventory(rows);
+      const atRisk = hasWorkAtRisk(rows, activeOperation, null);
+      const editing = viewers.editingCount;
       const ask = (options: Electron.MessageBoxOptions) =>
         win && !win.isDestroyed()
           ? dialog.showMessageBox(win, options)
@@ -702,18 +716,20 @@ async function main(): Promise<void> {
       const options: Electron.MessageBoxOptions = {
         type: "question",
         title: "Quit sshOS",
-        message: "Stop active tasks and quit sshOS?",
+        message: atRisk ? "Stop active tasks and quit sshOS?" : "Quit sshOS?",
         detail:
-          (viewers.editingCount
-            ? `Text documents being edited: ${viewers.editingCount}. Unsaved changes will be lost on exit.\n`
+          (editing
+            ? `Text documents being edited: ${editing}. Unsaved changes will be lost on exit.\n`
             : "") +
-          shutdownSummary(rows, activeOperation, null, shown.detail) +
-          (shown.count
-            ? "Stopping active transfers may remove their temporary files."
+          (atRisk ? shutdownSummary(rows, activeOperation, null, shown.detail) : shown.detail) +
+          (shown.count && atRisk
+            ? "\nStopping active transfers may remove their temporary files."
             : ""),
         buttons: [
           "Keep running",
-          shown.count ? "Keep local copies and quit" : "Stop tasks and quit",
+          shown.count
+            ? "Keep local copies and quit"
+            : atRisk ? "Stop tasks and quit" : "Quit",
           ...(shown.candidates.size
             ? [`Delete ${shown.candidates.size} local copies and quit`]
             : []),
@@ -722,7 +738,8 @@ async function main(): Promise<void> {
         cancelId: 0,
         noLink: true,
       };
-      const answer = await ask(options);
+      // No await on the idle path: stop admitting work before yielding to IPC.
+      const answer = atRisk || editing || shown.count ? await ask(options) : { response: 1 };
       if (
         answer.response !== 1 &&
         !(answer.response === 2 && shown.candidates.size)
@@ -1035,7 +1052,7 @@ async function main(): Promise<void> {
           typeof payload === "object" &&
           "id" in payload &&
           typeof payload.id === "string" &&
-          disconnectPrompts.has(payload.id)
+          disconnectingId === payload.id
         )
           throw new Error("SESSION_BUSY");
         if (action === "session:disconnect") {
