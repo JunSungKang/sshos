@@ -12,7 +12,7 @@ The initial supported server is Ubuntu 24.04. If the OS cannot be read, a sessio
 
 ## Desktop and Files
 
-The left sidebar contains Connect, sFTP and Settings. Select a server to see its account and endpoint. The lower-left status shows the connection and its SSH response time in milliseconds. Click the thin full-height divider to hide or restore the sidebar. To switch between Desktop and Console, use the monitor and terminal icons at the right end of the bottom status bar. Hover over either icon or focus it with the keyboard to see its label immediately. The clear button deselects the server while connections, terminals and transfers remain active.
+The left sidebar contains Connect, sFTP and Settings. Select a server to see its account and endpoint. The lower-left status shows the connection and its SSH response time in milliseconds. Click the thin full-height divider to hide or restore the sidebar. To switch between Desktop and Console, use the monitor and terminal icons at the right end of the bottom status bar. Hover over either icon or focus it with the keyboard to see its label immediately. Under **Connected servers**, use the power icon beside a server to **Disconnect** from it in Desktop or Console. Hover over the icon or focus it with the keyboard to see its label immediately. You can disconnect another server without switching workspaces. **Deselect server** in the heading clears the selection and keeps all connections, terminals and transfers active.
 
 After authentication, Desktop opens the account home directory in list view. Switch to Icons to display tiles. A double-click or Enter opens the selected folder in place. Choose Open in New Window from a folder’s context menu to keep both locations available. If home lookup fails, the warning offers the SSH start directory as an explicit fallback. Use the task strip to restore file, viewer or output windows. Minimizing a window keeps its work active.
 
@@ -96,7 +96,7 @@ Dragon Ball and Doraemon presets have been removed; a saved selection of either 
 
 Settings manages saved trust and saved credential removal, redacted diagnostics and offline license notices. Review an export before sharing it. Local task records contain endpoint/path information and are not anonymous.
 
-Disconnect and app exit list affected transfers/executions/terminals and offer an explicit keep-or-stop choice. Closing the app is not a hidden tray-background mode. Reopening the app does not replay old work.
+Idle sessions disconnect without a prompt. Closing the app also disconnects idle sessions automatically. If the affected sessions have active or queued transfers, file operations, programs, terminals or text editors in edit mode, sshOS asks before proceeding. Choose **Stay connected** or **Keep running** to go back and save your work. Disconnecting prevents further saves to that session. Quitting discards unsaved edits. When temporary server-to-server copies remain, quitting also offers a choice about retaining them. Closing the app is not a hidden tray-background mode. Reopening the app does not replay old work.
 
 ## Insert a local text file
 

@@ -541,6 +541,36 @@ try {
   await failedCard.locator(".profile-card-expand").click();
   assert.ok((await failedCard.boundingBox()).height <= 112);
   await page.screenshot({ path: join(pictures, "compact-connected.png") });
+  // Disconnect the idle server while the selected server has an open terminal.
+  await application.evaluate(({ app, dialog }) => {
+    app.__disconnectQuestions = 0;
+    dialog.showMessageBox = async () => {
+      app.__disconnectQuestions++;
+      return { response: 0, checkboxChecked: false };
+    };
+  });
+  const idle = workspaces.locator(".workspace-row").filter({
+    has: page.locator(`[data-server-id="${secondId}"]`),
+  });
+  const power = idle.getByRole("button", { name: /^Disconnect from / });
+  await power.hover();
+  await expect(power.locator(".workspace-hint")).toBeVisible();
+  await expect(power.locator(".workspace-hint")).toHaveText("Disconnect");
+  await power.click();
+  await expect(idle.locator(".server-workspace")).toHaveAttribute("data-state", "disconnected");
+  await expect(power).toHaveCount(0);
+  await expect(idle.locator(".server-workspace")).toContainText("Disconnected");
+  await expect(workspaces).toHaveAttribute("data-selected-server", firstId);
+  await expect(workspaces.locator(`[data-server-id="${firstId}"]`)).toHaveAttribute("data-state", "connected");
+  assert.equal(await application.evaluate(({ app }) => app.__disconnectQuestions), 0);
+  await select(firstId);
+  await page.getByRole("button", { name: "Console", exact: true }).click();
+  await expect(page.locator(".console-workspace:visible")).toHaveAttribute(
+    "data-terminal-window-id", terminalId,
+  );
+  await page.locator(".console-workspace:visible .xterm-helper-textarea").focus();
+  await page.keyboard.type("still-here");
+  await expect.poll(() => Buffer.concat(inputs).toString()).toBe(sent + "still-here");
   const report = {
     status: "pass",
     layouts,
@@ -560,6 +590,7 @@ try {
       "sidebar selection and clear retain two connections and one PTY without input injection",
       "active identity fields locked",
       "card opens existing workspace and mode is retained",
+      "sidebar disconnect skips idle prompts and preserves the other live terminal",
     ],
     limitation:
       "Current-host Electron and owned loopback SSH; native file picker replaced in test main. No supported-native-target or real Ubuntu acceptance claim.",

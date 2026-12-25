@@ -99,9 +99,7 @@
   background: var(--selected);
   color: var(--accent-text);
 }
-#root
-  :is(.profile-server-icon, .workspace-server-icon)
-  svg {
+#root .profile-server-icon svg {
   width: 28px;
   height: 28px;
   stroke: currentColor;
@@ -375,7 +373,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px 10px;
+  padding: 0 0 10px 4px;
   gap: 8px;
 }
 #root .server-workspaces-heading h2 {
@@ -386,6 +384,10 @@
   letter-spacing: 0.04em;
 }
 #root .server-workspaces-heading .workspace-clear {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
   min-height: 24px;
   width: 24px;
   padding: 0;
@@ -417,18 +419,46 @@
   background: var(--selected);
   box-shadow: inset 3px 0 0 var(--accent);
 }
-#root .workspace-server-icon {
-  color: var(--secondary);
+#root .workspace-row {
+  position: relative;
   flex-shrink: 0;
+}
+#root .workspace-row:has(.workspace-disconnect) strong {
+  padding-right: 27px;
+}
+#root .workspace-row .workspace-disconnect {
+  position: absolute;
+  top: 5px;
+  right: 4px;
   display: grid;
   place-items: center;
+  width: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
 }
-#root .workspace-server-icon svg {
-  width: 24px;
-  height: 24px;
+#root .workspace-disconnect:is(:hover, :focus-visible) {
+  color: var(--danger-text);
+  background: var(--danger-background);
 }
-#root .server-workspace[aria-pressed="true"] .workspace-server-icon {
-  color: var(--accent-text);
+#root .workspace-hint {
+  position: absolute;
+  right: calc(100% + 3px);
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 2px 8px #0004;
+}
+#root .server-workspaces button:is(:hover, :focus-visible) .workspace-hint {
+  display: block;
 }
 #root .workspace-server-copy {
   display: flex;

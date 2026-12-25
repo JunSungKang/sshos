@@ -196,7 +196,15 @@ export class ViewerController {
     return row;
   }
   get editingCount() {
-    return [...this.resources.values()].filter((row) => row.editing).length;
+    return this.editingCountFor(null);
+  }
+  editingCountFor(scope: { serverId: string; generation: number } | null) {
+    return [...this.resources.values()].filter(
+      (row) =>
+        row.editing &&
+        (!scope ||
+          (row.serverId === scope.serverId && row.generation === scope.generation)),
+    ).length;
   }
   isEditingWindow(id: string) {
     return [...this.resources.values()].some(

@@ -7,7 +7,7 @@ const labels: Record<SessionView["status"], string> = {
   connected: "Connected",
   awaiting_host_trust: "Awaiting fingerprint confirmation",
   disconnecting: "Disconnecting",
-  disconnected: "Connection lost",
+  disconnected: "Disconnected",
   failed: "Connection failed",
 };
 

@@ -15,6 +15,14 @@ export const inShutdownScope = (
     row.target.serverId === scope.serverId &&
     row.target.generation === scope.generation);
 
+export function hasActiveWork(
+  rows: OperationReceipt[],
+  active: (id: string) => boolean,
+  scope: ShutdownScope,
+): boolean {
+  return rows.some((row) => inShutdownScope(row, scope) && active(row.taskId));
+}
+
 export function relayQuitInventory(
   rows: OperationReceipt[],
   canDiscard: (id: string) => boolean,

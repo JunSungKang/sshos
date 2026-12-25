@@ -230,6 +230,9 @@ describe("main-owned viewer capabilities", () => {
       active: true,
     });
     expect(f.controller.editingCount).toBe(1);
+    expect(f.controller.editingCountFor(f.a)).toBe(1);
+    expect(f.controller.editingCountFor(f.b)).toBe(0);
+    expect(f.controller.editingCountFor({ ...f.a, generation: 2 })).toBe(0);
     expect(f.controller.isEditingWindow(window.windowId)).toBe(true);
     expect(f.controller.editTarget(d.viewerToken, 1).path).toBe(
       "/home/config.txt",

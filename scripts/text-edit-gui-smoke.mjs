@@ -108,7 +108,12 @@ try{
  await expect(viewer.getByRole('button',{name:'Save',exact:true})).toBeEnabled();
  assert.equal(await fs.readFile(path,'utf8'),original);
  await page.getByRole('button',{name:'Close Text / edit.txt · Editor fixture',exact:true}).click();const close=page.getByRole('dialog',{name:'Confirm closing text editor'});await close.getByRole('button',{name:'Keep editing'}).click();await expect(editor).toHaveValue(changed);
- await application.evaluate(({app,dialog})=>{app.__nativeDialog=dialog.showMessageBox;dialog.showMessageBox=async(...args)=>{app.__editQuitPrompt=args.at(-1);return {response:0,checkboxChecked:false};};app.quit();});await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');await expect(editor).toHaveValue(changed);await application.evaluate(({app,dialog})=>{dialog.showMessageBox=app.__nativeDialog;});
+ await application.evaluate(({app,dialog})=>{app.__nativeDialog=dialog.showMessageBox;dialog.showMessageBox=async(...args)=>{app.__editQuitPrompt=args.at(-1);return {response:0,checkboxChecked:false};};app.quit();});await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');await expect(editor).toHaveValue(changed);await application.evaluate(({app})=>{app.__editQuitPrompt=null;});
+ await page.getByRole('button',{name:/^Disconnect from Editor fixture/}).click();
+ await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');
+ assert.equal(await application.evaluate(({app})=>app.__editQuitPrompt.title),'Disconnect from server');
+ await expect(editor).toHaveValue(changed);
+ await application.evaluate(({app,dialog})=>{dialog.showMessageBox=app.__nativeDialog;});
  await page.screenshot({path:join(pictures,'editing.png')});await viewer.getByRole('button',{name:'Save',exact:true}).click();
  await expect.poll(()=>fs.readFile(path,'utf8')).toBe('\ufeff'+changed.replaceAll('\n','\r\n'));await viewer.getByLabel('Viewer read status').filter({hasText:'Read-only'}).waitFor();assert.equal((await fs.stat(path)).mode&0o777,0o640);assert.equal(fixture.metrics.renames,1);assert.equal((await fs.readdir(homePath)).some(name=>name.startsWith('.sshos-edit-')),false);
  const tasks=await page.evaluate(()=>window.sshOS.task.list(0));assert.ok(tasks.rows.some(row=>row.operation==='edit' && row.phase==='completed'));

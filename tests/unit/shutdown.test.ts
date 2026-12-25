@@ -3,6 +3,7 @@ import {
   runShutdown,
   shutdownSummary,
   inShutdownScope,
+  hasActiveWork,
   relayQuitInventory,
   discardQuitStages,
 } from "../../src/main/lifecycle/shutdown";
@@ -67,6 +68,18 @@ function stagedRelay(size = 32) {
     },
   };
 }
+
+it("checks live work on both relay endpoints without treating history as active", () => {
+  const { row, child } = stagedRelay();
+  const rows = [row, child];
+  const active = (id: string) => id === row.taskId;
+  expect(hasActiveWork(rows, active, null)).toBe(true);
+  expect(hasActiveWork(rows, active, row.origin)).toBe(true);
+  expect(hasActiveWork(rows, active, row.target)).toBe(true);
+  expect(hasActiveWork(rows, active, { ...row.target, generation: 2 })).toBe(false);
+  expect(hasActiveWork(rows, () => false, null)).toBe(false);
+  expect(hasActiveWork([child], () => true, row.origin)).toBe(true);
+});
 
 describe("local relay stages at exit", () => {
   it("counts linked verified bytes once, distinguishes partial observations and freezes only confirmed safe targets", () => {
