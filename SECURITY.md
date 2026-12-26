@@ -1,6 +1,6 @@
 # Security Policy
 
-sshOS 1.0.0-beta.2 is a public testing release. Windows builds are unsigned. The universal macOS app is ad-hoc signed and has not been notarized by Apple. Native qualification across all target systems is in progress.
+sshOS 1.0.0-beta.3 is a public testing release. Windows builds are unsigned. The universal macOS app is ad-hoc signed and has not been notarized by Apple. Native qualification across all target systems is in progress.
 
 ## Report a Vulnerability
 

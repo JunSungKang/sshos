@@ -1,3 +1,4 @@
+import { useModalDialog } from "../../use-modal-dialog";
 import { ErrorPanel } from "../../ErrorPanel";
 import { errorCodeOf } from "../../../shared/errors";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +17,7 @@ export function TransferDialog({
   close(): void;
   started(ids: string[]): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null),
+  const dialog = useModalDialog(),
     alive = useRef(true),
     reading = useRef(false),
     operation = useRef(false);
@@ -54,7 +55,6 @@ export function TransferDialog({
   };
   useEffect(() => {
     alive.current = true;
-    dialog.current?.showModal();
     void refresh();
     const timer = setInterval(() => {
       void refresh();

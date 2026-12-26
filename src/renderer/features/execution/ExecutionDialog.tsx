@@ -1,3 +1,4 @@
+import { useModalDialog } from "../../use-modal-dialog";
 import { ErrorPanel } from "../../ErrorPanel";
 import { errorCodeOf } from "../../../shared/errors";
 import { reportWindowLimit } from "../desktop/window-limit";
@@ -18,7 +19,7 @@ export function ExecutionDialog({
   close(): void;
   started(window: WindowModel): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null),
+  const dialog = useModalDialog(),
     alive = useRef(true),
     token = useRef<string | null>(null);
   const [context, setContext] = useState<ExecutionContext | null>(null),
@@ -31,7 +32,6 @@ export function ExecutionDialog({
     [error, setError] = useState("");
   useEffect(() => {
     alive.current = true;
-    dialog.current?.showModal();
     void window.sshOS.execution
       .context(entryToken)
       .then((value) => {

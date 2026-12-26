@@ -127,6 +127,14 @@ export function DesktopShell({
   useEffect(() => {
     if (textClose) textCloseDialog.current?.showModal();
   }, [textClose]);
+  const keepEditing = () => {
+    if (!textClose) return;
+    textCloseDialog.current?.close();
+    setTextClose(null);
+    document.querySelector<HTMLTextAreaElement>(
+      `.internal-window[data-window-id="${textClose.windowId}"] .text-editor`,
+    )?.focus({ preventScroll: true });
+  };
   const [executionClose, setExecutionClose] = useState<{
     preview: ExecutionActionPreview;
     windowId: string;
@@ -299,30 +307,15 @@ export function DesktopShell({
       }
     }
   };
-  const addExecutionWindow = (registered: WindowModel) => {
-    setPanel(null);
-    setDisplayMode("desktop");
-    if (
-      manager
-        .current!.snapshot()
-        .some((row) => row.windowId === registered.windowId)
-    )
-      manager.current!.restore(registered.windowId);
-    else {
-      nextId.current = registered.windowId;
-      manager.current!.open(
-        "execution",
-        registered.serverId,
-        registered.sessionGeneration,
-        registered.resourceId,
-      );
-    }
-    update();
-  };
   const reopenExecution = (id: string) => {
+    const request = ++modeRequest.current;
     void window.sshOS.execution
       .reopen(id)
-      .then(addExecutionWindow)
+      .then((row) => {
+        const activate = request === modeRequest.current;
+        if (activate && row.serverId) selectServer(row.serverId);
+        attachRegistered(row, activate);
+      })
       .catch((error) => {
         reportWindowLimit(error);
         setNotice(
@@ -677,12 +670,7 @@ export function DesktopShell({
         )}
         {displayMode === "console" &&
           selected &&
-          !windows.some(
-            (row) =>
-              row.kind === "terminal" &&
-              row.serverId === selected.serverId &&
-              row.sessionGeneration === selected.generation,
-          ) && (
+          !currentConsole && (
             <div className="workspace-empty">
               <p>No terminals open.</p>
               <button
@@ -731,7 +719,7 @@ export function DesktopShell({
                     }
                   : {})}
                 openViewer={openViewer}
-                openExecution={addExecutionWindow}
+                openExecution={attachRegistered}
                 storageHealthy={Boolean(
                   snapshot && snapshot.storage.status !== "unavailable",
                 )}
@@ -895,7 +883,7 @@ export function DesktopShell({
                       s.generation === row.sessionGeneration);
                     if (session) void openFor("files", session, true);
                   }}
-                  openExecution={addExecutionWindow}
+                  openExecution={attachRegistered}
                   storageHealthy={Boolean(
                     snapshot && snapshot.storage.status !== "unavailable",
                   )}
@@ -1026,11 +1014,14 @@ export function DesktopShell({
           ref={textCloseDialog}
           className="connection-dialog"
           aria-label="Confirm closing text editor"
-          onCancel={() => setTextClose(null)}
+          onCancel={(event) => {
+            event.preventDefault();
+            keepEditing();
+          }}
         >
           <h2>Discard changes and close?</h2>
           <p>Unsaved changes will be lost.</p>
-          <button onClick={() => setTextClose(null)}>Keep editing</button>
+          <button onClick={keepEditing}>Keep editing</button>
           <button
             onClick={() => {
               const target = textClose;
@@ -1081,7 +1072,11 @@ export function DesktopShell({
                 title={titles[row.windowId]?.name ?? labels[row.kind]}
                 data-window-id={row.windowId}
                 key={row.windowId}
-                onClick={() => restoreWindow(row.windowId)}
+                onClick={() => {
+                  modeRequest.current++;
+                  setPanel(null);
+                  restoreWindow(row.windowId);
+                }}
               >
                 {icons[row.kind]}{" "}
                 {titles[row.windowId]?.name ?? labels[row.kind]}
@@ -1237,6 +1232,12 @@ function WindowFrame({
       if (frame.current !== null) cancelAnimationFrame(frame.current);
     };
   }, []);
+  // React portal events bubble through their owner even outside this frame.
+  const ownsKey = (event: KeyboardEvent) =>
+    !event.defaultPrevented &&
+    !event.nativeEvent.isComposing &&
+    root.current?.contains(event.target as Node) &&
+    !(event.target as HTMLElement).closest('dialog[open],[role="menu"]');
   const tab = (event: KeyboardEvent) => {
     if (
       event.key !== "Tab" ||
@@ -1244,7 +1245,8 @@ function WindowFrame({
       event.ctrlKey ||
       event.metaKey ||
       keyboard ||
-      (event.target as HTMLElement).closest("dialog[open],.terminal-host")
+      !ownsKey(event) ||
+      (event.target as HTMLElement).closest(".terminal-host")
     )
       return;
     const controls = [
@@ -1258,8 +1260,12 @@ function WindowFrame({
         node.getClientRects().length > 0 &&
         !node.closest("[inert]"),
     );
-    const index = controls.indexOf(document.activeElement as HTMLElement),
-      next = event.shiftKey ? index - 1 : index + 1;
+    const active = document.activeElement;
+    // A folder change can leave focus on the list until a row is selected.
+    const index = active?.matches('[role="list"]')
+      ? controls.findIndex((node) => active.contains(node))
+      : controls.indexOf(active as HTMLElement);
+    const next = event.shiftKey ? index - 1 : index + 1;
     event.preventDefault();
     if (index < 0 && !event.shiftKey) {
       controls[0]?.focus();
@@ -1280,6 +1286,7 @@ function WindowFrame({
       ?.focus();
   };
   const key = (event: KeyboardEvent) => {
+    if (!ownsKey(event)) return;
     if (overlay && event.key === "Escape") {
       event.preventDefault();
       close();

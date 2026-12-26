@@ -3,7 +3,7 @@ import { ThemeSettings } from "./ThemeSettings";
 import { errorCodeOf } from "../../../shared/errors";
 import { ErrorPanel } from "../../ErrorPanel";
 import { LicenseDialog } from "./LicenseDialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DiagnosticPreview } from "../../../shared/diagnostics";
 import type { SettingsView } from "../../../shared/settings";
 
@@ -111,8 +111,21 @@ export function SettingsPane({
       alive = false;
     };
   }, [visible]);
+  // Restore only after React re-enables controls. A frame callback can run
+  // before the commit, leaving keyboard focus on the document body.
+  const returnFocus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (busy) return;
+    const control = returnFocus.current;
+    returnFocus.current = null;
+    if (visible && document.activeElement === document.body && control?.isConnected)
+      control.focus({ preventScroll: true });
+  }, [busy, visible]);
   const change = async (action: () => Promise<void>) => {
     if (busy) return;
+    const control = document.activeElement;
+    if (control instanceof HTMLElement && control.closest(".settings-pane"))
+      returnFocus.current = control;
     setBusy(true);
     setError("");
     try {

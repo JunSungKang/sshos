@@ -1,7 +1,8 @@
+import { useModalDialog } from "../../use-modal-dialog";
 import { useEffect, useRef, useState } from "react";
 import type { LicenseEntry, LicensePage } from "../../../shared/licenses";
 export function LicenseDialog({ close }: { close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null),
+  const dialog = useModalDialog(),
     sequence = useRef(0),
     [entries, setEntries] = useState<LicenseEntry[]>([]),
     [selected, setSelected] = useState("project"),
@@ -9,7 +10,6 @@ export function LicenseDialog({ close }: { close: () => void }) {
     [history, setHistory] = useState<number[]>([]),
     [error, setError] = useState("");
   useEffect(() => {
-    dialog.current?.showModal();
     let alive = true;
     void window.sshOS.settings
       .showLicenses()

@@ -1,6 +1,7 @@
+import { useModalDialog } from "../../use-modal-dialog";
 import { ErrorPanel } from "../../ErrorPanel";
 import { errorCodeOf } from "../../../shared/errors";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { archiveFolderName } from "../../../shared/files";
 import type { MutationOperation, MutationPreview } from "../../../shared/mutations";
 type DialogOperation = Exclude<MutationOperation, "copy" | "move">;
@@ -29,7 +30,7 @@ export function MutationDialog({
   close(): void;
   started(taskId: string): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog();
   const [name, setName] = useState(
     operation === "extract"
       ? (archiveFolderName(initialName) ?? "")
@@ -38,9 +39,6 @@ export function MutationDialog({
   const [preview, setPreview] = useState<MutationPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
