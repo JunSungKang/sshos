@@ -109,6 +109,17 @@ try{
  assert.equal(await editor.evaluate(node=>node.selectionStart),0);
  await page.keyboard.type('X');
  await expect(editor).toHaveValue('X' + baseline);
+ const cancelEdit = viewer.getByRole('button',{name:'Cancel editing',exact:true});
+ await cancelEdit.click();
+ const discardPrompt = page.getByRole('dialog',{name:'Confirm canceling edits'});
+ await expect(discardPrompt).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(editor).toBeFocused();
+ assert.equal(await editor.evaluate(node=>node.selectionStart),1);
+ await cancelEdit.click();
+ await discardPrompt.getByRole('button',{name:'Keep editing'}).click();
+ await expect(editor).toBeFocused();
+ await expect(editor).toHaveValue('X' + baseline);
  await editor.press(undoKey);
  await expect(editor).toHaveValue(baseline);
  await editor.fill(changed);const geometry=await editor.evaluate(element=>{const style=getComputedStyle(element);return {height:element.getBoundingClientRect().height,viewport:element.parentElement.getBoundingClientRect().height,paddingTop:style.paddingTop,paddingLeft:style.paddingLeft};});assert.ok(geometry.height>=120 && Math.abs(geometry.height-geometry.viewport)<=2, JSON.stringify(geometry));assert.equal(geometry.paddingTop,'16px');assert.equal(geometry.paddingLeft,'20px');await expect(viewer.locator('.editor-gutter')).toContainText('2');await editor.press(process.platform==='darwin'?'Meta+ArrowUp':'Control+Home');await expect(viewer.locator('.document-caret')).toContainText('Line 1, column 1');assert.equal(await fs.readFile(path,'utf8'),original);assert.equal(fixture.metrics.writes,0);
@@ -119,7 +130,8 @@ try{
  await expect(editor).toHaveValue(changed);
  await expect(viewer.getByRole('button',{name:'Save',exact:true})).toBeEnabled();
  assert.equal(await fs.readFile(path,'utf8'),original);
- await page.getByRole('button',{name:'Close Text / edit.txt · Editor fixture',exact:true}).click();const close=page.getByRole('dialog',{name:'Confirm closing text editor'});await close.getByRole('button',{name:'Keep editing'}).click();await expect(editor).toHaveValue(changed);
+ await page.getByRole('button',{name:'Close Text / edit.txt · Editor fixture',exact:true}).click();const close=page.getByRole('dialog',{name:'Confirm closing text editor'});await close.getByRole('button',{name:'Keep editing'}).click();
+ await expect(editor).toBeFocused();await expect(editor).toHaveValue(changed);
  await application.evaluate(({app,dialog})=>{app.__nativeDialog=dialog.showMessageBox;dialog.showMessageBox=async(...args)=>{app.__editQuitPrompt=args.at(-1);return {response:0,checkboxChecked:false};};app.quit();});await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');await expect(editor).toHaveValue(changed);await application.evaluate(({app})=>{app.__editQuitPrompt=null;});
  await page.getByRole('button',{name:/^Disconnect from Editor fixture/}).click();
  await expect.poll(()=>application.evaluate(({app})=>app.__editQuitPrompt?.detail ?? '')).toContain('Text documents being edited: 1');

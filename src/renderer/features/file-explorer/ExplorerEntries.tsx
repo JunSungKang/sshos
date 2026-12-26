@@ -104,8 +104,9 @@ export function ExplorerEntries(props: Props) {
     first + (Math.ceil(metrics.height / rowHeight) + 9) * columns,
   );
   const contentHeight = Math.ceil(entries.length / columns) * rowHeight;
-  const [focused, setFocused] = useState<string | null>(null);
-  const tabStop = visible.find((row) => focused && row.entryToken === focused)
+  // Metadata-only entries can take focus but have no operation token.
+  const [focused, setFocused] = useState<EntryView | null>(null);
+  const tabStop = visible.find((row) => row === focused)
     ?? visible.find((row) => row.entryToken && selection.includes(row.entryToken))
     ?? entries[Math.floor(scroll / rowHeight) * columns]
     ?? visible[0];
@@ -317,7 +318,7 @@ export function ExplorerEntries(props: Props) {
                 aria-posinset={i + 1}
                 aria-setsize={entries.length}
                 tabIndex={row === tabStop ? 0 : -1}
-                onFocus={() => setFocused(row.entryToken)}
+                onFocus={() => setFocused(row)}
                 key={row.entryToken ?? i}
                 data-file-index={i}
                 className={

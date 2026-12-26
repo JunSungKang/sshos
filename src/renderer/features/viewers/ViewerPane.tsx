@@ -345,6 +345,11 @@ export function ViewerPane({
       if (alive.current) setEditBusy(false);
     }
   };
+  const keepEditing = () => {
+    discardDialog.current?.close();
+    setDiscard(false);
+    editor.current?.focus({ preventScroll: true });
+  };
   const cancelEdit = async () => {
     const value = descriptorRef.current;
     if (!value || editBusy) return;
@@ -721,11 +726,14 @@ export function ViewerPane({
           ref={discardDialog}
           className="connection-dialog"
           aria-label="Confirm canceling edits"
-          onCancel={() => setDiscard(false)}
+          onCancel={(event) => {
+            event.preventDefault();
+            keepEditing();
+          }}
         >
           <h2>Discard your edits?</h2>
           <p>The remote file will stay as it is.</p>
-          <button onClick={() => setDiscard(false)}>Keep editing</button>
+          <button onClick={keepEditing}>Keep editing</button>
           <button
             disabled={editBusy}
             onClick={() => {

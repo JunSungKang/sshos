@@ -127,6 +127,14 @@ export function DesktopShell({
   useEffect(() => {
     if (textClose) textCloseDialog.current?.showModal();
   }, [textClose]);
+  const keepEditing = () => {
+    if (!textClose) return;
+    textCloseDialog.current?.close();
+    setTextClose(null);
+    document.querySelector<HTMLTextAreaElement>(
+      `.internal-window[data-window-id="${textClose.windowId}"] .text-editor`,
+    )?.focus({ preventScroll: true });
+  };
   const [executionClose, setExecutionClose] = useState<{
     preview: ExecutionActionPreview;
     windowId: string;
@@ -1006,11 +1014,14 @@ export function DesktopShell({
           ref={textCloseDialog}
           className="connection-dialog"
           aria-label="Confirm closing text editor"
-          onCancel={() => setTextClose(null)}
+          onCancel={(event) => {
+            event.preventDefault();
+            keepEditing();
+          }}
         >
           <h2>Discard changes and close?</h2>
           <p>Unsaved changes will be lost.</p>
-          <button onClick={() => setTextClose(null)}>Keep editing</button>
+          <button onClick={keepEditing}>Keep editing</button>
           <button
             onClick={() => {
               const target = textClose;

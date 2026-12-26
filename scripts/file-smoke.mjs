@@ -156,6 +156,21 @@ try {
   assert.equal(await explorer.locator('script').count(),0);
   const link = explorer.getByRole('listitem').filter({hasText:'link.txt'}); await link.dblclick();
   assert.equal(fixture.metrics.openedPaths.includes('/home/fixture/link.txt'),false);
+  // A symlink is focusable even though it has no operation token.
+  const linkIndex = Number(await link.getAttribute('data-file-index'));
+  assert.ok(linkIndex > 0);
+  await entries.nth(linkIndex - 1).click();
+  await page.keyboard.press('ArrowDown');
+  await expect(link).toBeFocused();
+  await expect(link).toHaveAttribute('tabindex', '0');
+  await expect(table.locator('[data-file-index][tabindex="0"]')).toHaveCount(1);
+  await expect(selected).toHaveCount(0);
+  await page.keyboard.press('Shift+Tab');
+  await expect(explorer.locator('.office-columns button').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(link).not.toBeFocused();
   await fs.writeFile(join(fixtureRoot,'home/fixture/external.txt'),'external change\n');
   await new Promise(resolve => setTimeout(resolve,1200));
   assert.equal(await explorer.getByRole('listitem').filter({hasText:'external.txt'}).count(),0);

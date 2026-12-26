@@ -298,7 +298,13 @@ export function FileExplorer({
     token: string | null,
     event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean },
   ) => {
-    if (!token) return;
+    if (!token) {
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        setSelection([]);
+        anchor.current = null;
+      }
+      return;
+    }
     let next: string[];
     if (event.shiftKey) {
       if (!anchor.current)
@@ -753,7 +759,12 @@ export function FileExplorer({
           else setBatch({ kind: "properties", rows: selectedRows, path });
         } else if (key === "escape" && (treeOpen || selection.length)) {
           e.preventDefault();
-          setTreeOpen(false);
+          if (treeOpen) {
+            if ((e.target as Element).closest(".office-tree"))
+              container.current?.querySelector<HTMLButtonElement>(".office-tree-toggle")?.focus();
+            setTreeOpen(false);
+            return;
+          }
           setSelection([]);
           anchor.current = null;
         }

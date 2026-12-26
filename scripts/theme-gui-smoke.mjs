@@ -319,6 +319,24 @@ try {
   await expect.poll(() => page.evaluate(async () =>
     (await window.sshOS.settings.get()).desktopScale)).toBe(150);
   await page.getByRole("button", { name: "Close Settings", exact: true }).click();
+  await page.setViewportSize({ width: 1120, height: 736 });
+  await page.getByRole("button", {name:"Desktop", exact:true}).click();
+  await page.getByRole("button", {name:"sFTP", exact:true}).click();
+  const compact = page.locator(".navigation-window:visible .file-explorer");
+  const treeToggle = compact.getByRole("button", {name:"Show folder tree"});
+  await compact.locator(".office-title h2").click();
+  await treeToggle.click();
+  await compact.locator(".office-tree button").first().focus();
+  await page.keyboard.press("Escape");
+  await expect(treeToggle).toBeFocused();
+  await expect(treeToggle).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("ControlOrMeta+f");
+  await expect(compact.getByRole("searchbox")).toBeFocused();
+  await treeToggle.focus();
+  await page.keyboard.press("Escape");
+  await expect(compact).toHaveCount(0);
+  await page.getByRole("button", {name:"Console",exact:true}).click();
+  await page.setViewportSize({ width: 1600, height: 1000 });
   const railToggle = page.getByRole("button", {name:"Collapse sidebar"});
   await railToggle.focus();
   await page.keyboard.press("Space");
