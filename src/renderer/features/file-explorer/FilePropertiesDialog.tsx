@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useModalDialog } from "../../use-modal-dialog";
+import { useEffect, useState } from "react";
 import type { FileProperties } from "../../../shared/files";
 import { errorCodeOf } from "../../../shared/errors";
 import { ErrorPanel } from "../../ErrorPanel";
@@ -9,12 +10,11 @@ export function FilePropertiesDialog({
   token: string;
   close(): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog();
   const [data, setData] = useState<FileProperties | null>(null),
     [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
-    dialog.current?.showModal();
     void window.sshOS.file.properties(token).then(
       (value) => {
         if (alive) setData(value);

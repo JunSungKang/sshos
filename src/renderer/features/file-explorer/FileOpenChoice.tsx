@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useModalDialog } from "../../use-modal-dialog";
 export function FileOpenChoice({
   name,
   path,
@@ -16,10 +16,7 @@ export function FileOpenChoice({
   downloadEnabled: boolean;
   close(): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  const dialog = useModalDialog();
   return (
     <dialog
       ref={dialog}

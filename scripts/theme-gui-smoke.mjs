@@ -46,6 +46,8 @@ try {
     "ID=ubuntu\nVERSION_ID=24.04\n",
   );
   await fs.mkdir(join(base, "home/fixture/projects"), { recursive: true });
+  const longName = "wide-folder-name-".repeat(13);
+  await fs.mkdir(join(base, "home/fixture", longName));
   for (let index = 0; index < 300; index++)
     await fs.writeFile(
       join(base, `home/fixture/item-${String(index).padStart(3, "0")}.txt`),
@@ -130,6 +132,23 @@ try {
     return nodes.filter(node => Math.abs(node.getBoundingClientRect().top - top) < 1).length;
   });
   const wideColumns = await iconsPerRow();
+  // The native minimum outer height includes the title bar.
+  await page.setViewportSize({ width: 1120, height: 736 });
+  await expect(page.locator(".desktop-statusbar")).toBeInViewport({ratio: 1});
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+  const cells = home.locator(".office-viewport");
+  await cells.focus();
+  await page.keyboard.press("End");
+  await expect(cells.locator('[title="item-299.txt"]')).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(cells.locator("[data-file-index='0']")).toBeFocused();
+  await home.locator(`.office-item[title="${longName}"]`).dblclick();
+  const heading = home.locator(".office-title h2");
+  await expect(heading).toHaveAttribute("title", "/home/fixture/" + longName);
+  assert.ok(await heading.evaluate((node) => node.scrollWidth > node.clientWidth &&
+    node.clientHeight <= Math.ceil(parseFloat(getComputedStyle(node).lineHeight))));
+  await home.getByRole("button", {name:"Back", exact:true}).click();
+  await expect(home.locator(".desktop-entry").first()).toBeVisible();
   await page.setViewportSize({ width: 1120, height: 1000 });
   await expect.poll(iconsPerRow).toBeLessThan(wideColumns);
   await page.setViewportSize({ width: 1600, height: 1000 });

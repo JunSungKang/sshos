@@ -1,3 +1,4 @@
+import { useModalDialog } from "../../use-modal-dialog";
 import { useEffect, useRef, useState } from "react";
 import type { EntryView } from "../../../shared/files";
 import { errorCodeOf } from "../../../shared/errors";
@@ -23,7 +24,7 @@ export function ExplorerBatchDialog({
   close: () => void;
   refresh: (message: string) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null),
+  const dialog = useModalDialog(),
     pending = useRef(false),
     alive = useRef(true);
   const [busy, setBusy] = useState(false),
@@ -43,7 +44,6 @@ export function ExplorerBatchDialog({
         : "Selected item properties";
   useEffect(() => {
     alive.current = true;
-    dialog.current?.showModal();
     return () => {
       alive.current = false;
     };

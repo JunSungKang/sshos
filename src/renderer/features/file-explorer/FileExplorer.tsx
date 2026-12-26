@@ -203,6 +203,9 @@ export function FileExplorer({
       let result = await action();
       if (!alive.current || request.current !== id) return;
       let collected = result.entries;
+      // Replacing virtual rows must not strand keyboard users on document.body.
+      const list = container.current?.querySelector<HTMLElement>(".office-viewport");
+      if (list?.contains(document.activeElement)) list.focus({ preventScroll: true });
       setPage(result);
       setRows(collected);
       setHistory((previous) => visit(previous, result.path, position));
@@ -288,7 +291,7 @@ export function FileExplorer({
           .map((row) => row.entryToken),
       );
       setSelection((old) => old.filter((token) => allowed.has(token)));
-      anchor.current = null;
+      if (anchor.current && !allowed.has(anchor.current)) anchor.current = null;
     }
   }, [showHidden, rows]);
   const select = (
@@ -676,6 +679,8 @@ export function FileExplorer({
       }}
       onKeyDown={(e) => {
         if (
+          e.defaultPrevented ||
+          (e.target as HTMLElement).closest('dialog[open],[role="menu"]') ||
           !container.current?.contains(e.target as Node) ||
           e.nativeEvent.isComposing ||
           context
@@ -688,9 +693,14 @@ export function FileExplorer({
           newWindow();
           return;
         }
-        if (e.target instanceof HTMLInputElement || locked) return;
+        if (locked) return;
         if ((mod && key === "l") || (e.altKey && key === "d")) {
           e.preventDefault();
+          if (addressRef.current) {
+            addressRef.current.focus();
+            addressRef.current.select();
+            return;
+          }
           container.current
             ?.querySelector<HTMLButtonElement>("[data-edit-address]")
             ?.click();
@@ -698,6 +708,8 @@ export function FileExplorer({
           e.preventDefault();
           searchRef.current?.focus();
           searchRef.current?.select();
+        } else if (e.target instanceof HTMLInputElement) {
+          return;
         } else if (e.altKey && key === "arrowleft") {
           e.preventDefault();
           travel(-1);
@@ -739,7 +751,8 @@ export function FileExplorer({
           e.preventDefault();
           if (selected) setProperties(selected);
           else setBatch({ kind: "properties", rows: selectedRows, path });
-        } else if (key === "escape") {
+        } else if (key === "escape" && (treeOpen || selection.length)) {
+          e.preventDefault();
           setTreeOpen(false);
           setSelection([]);
           anchor.current = null;
@@ -751,6 +764,7 @@ export function FileExplorer({
         home={home}
         busy={locked}
         addressRef={addressRef}
+        treeOpen={treeOpen}
         tree={() => setTreeOpen((v) => !v)}
         back={history.index > 0 ? () => travel(-1) : undefined}
         forward={
@@ -809,7 +823,7 @@ export function FileExplorer({
         />
         <div className="office-content">
           <header className="office-title">
-            <h2>
+            <h2 title={path}>
               {path === home
                 ? "My home"
                 : (path.split("/").filter(Boolean).at(-1) ?? "/")}
@@ -823,7 +837,24 @@ export function FileExplorer({
                 ref={searchRef}
                 type="search"
                 value={filter}
-                placeholder="Find in this folder"
+                placeholder="Filter by name"
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setFilter("");
+                    container.current?.querySelector<HTMLElement>(".office-viewport")?.focus();
+                  } else if ((e.key === "Enter" || e.key === "ArrowDown") && !locked) {
+                    e.preventDefault();
+                    // Move to the first match. Only a second Enter should open it.
+                    const first = container.current?.querySelector<HTMLButtonElement>("[data-file-index]");
+                    if (first) {
+                      first.focus();
+                      const row = filtered[Number(first.dataset.fileIndex)];
+                      if (row) select(row.entryToken, e);
+                    }
+                  }
+                }}
                 onChange={(e) => {
                   setFilter(e.target.value);
                   setSelection([]);

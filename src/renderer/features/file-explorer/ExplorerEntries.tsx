@@ -104,6 +104,20 @@ export function ExplorerEntries(props: Props) {
     first + (Math.ceil(metrics.height / rowHeight) + 9) * columns,
   );
   const contentHeight = Math.ceil(entries.length / columns) * rowHeight;
+  const [focused, setFocused] = useState<string | null>(null);
+  const tabStop = visible.find((row) => focused && row.entryToken === focused)
+    ?? visible.find((row) => row.entryToken && selection.includes(row.entryToken))
+    ?? entries[Math.floor(scroll / rowHeight) * columns]
+    ?? visible[0];
+  const pendingFocus = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (target === null) return;
+    pendingFocus.current = null;
+    const el = viewport.current;
+    if (el && (el.contains(document.activeElement) || document.activeElement === document.body))
+      el.querySelector<HTMLButtonElement>(`[data-file-index="${target}"]`)?.focus({ preventScroll: true });
+  }, [scroll]);
   const pos = (e: PointerEvent<HTMLDivElement>) => {
     const el = e.currentTarget,
       bounds = el.getBoundingClientRect();
@@ -155,48 +169,45 @@ export function ExplorerEntries(props: Props) {
       e.currentTarget.releasePointerCapture(e.pointerId);
   };
   const key = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    row: EntryView,
+    event: KeyboardEvent<HTMLElement>,
+    row: EntryView | undefined,
     i: number,
   ) => {
-    if (event.nativeEvent.isComposing || event.altKey) return;
+    if (event.nativeEvent.isComposing || event.altKey || !entries.length) return;
     if (
-      event.key === "ContextMenu" ||
-      (event.shiftKey && event.key === "F10")
+      row && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
     ) {
       event.preventDefault();
       const b = event.currentTarget.getBoundingClientRect();
       props.menu(row, b.left + 12, b.top + 12);
       return;
     }
-    if (event.key === " ") {
+    if (row && event.key === " ") {
       event.preventDefault();
       props.pick(row, event);
       return;
     }
-    if (event.key === "Enter") {
+    if (row && event.key === "Enter") {
       event.preventDefault();
       if (selection.length <= 1) props.open(row);
       return;
     }
-    const step =
-      event.key === "ArrowLeft"
-        ? -1
-        : event.key === "ArrowRight"
-          ? 1
-          : event.key === "ArrowUp"
-            ? -columns
-            : event.key === "ArrowDown"
-              ? columns
-              : null;
-    if (step === null && event.key !== "Home" && event.key !== "End") return;
+    const pageSize = Math.max(1, Math.floor(metrics.height / rowHeight)) * columns;
+    const moves: Record<string, number> = {
+      ArrowLeft: i - 1,
+      ArrowRight: i + 1,
+      ArrowUp: i - columns,
+      ArrowDown: i + columns,
+      PageUp: i - pageSize,
+      PageDown: i + pageSize,
+      Home: 0,
+      End: entries.length - 1,
+    };
+    const moveTo = moves[event.key];
+    if (typeof moveTo !== "number") return;
     event.preventDefault();
-    const target =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? entries.length - 1
-          : Math.min(entries.length - 1, Math.max(0, i + step!));
+    const start = i < 0 && event.key.startsWith("Arrow") ? 0 : moveTo;
+    const target = Math.min(entries.length - 1, Math.max(0, start));
     const next = entries[target];
     if (!next) return;
     if (event.shiftKey || !(event.ctrlKey || event.metaKey))
@@ -207,11 +218,10 @@ export function ExplorerEntries(props: Props) {
     else if (top + rowHeight > el.scrollTop + el.clientHeight)
       el.scrollTop = top + rowHeight - el.clientHeight;
     setScroll(el.scrollTop);
-    requestAnimationFrame(() =>
-      el
-        .querySelector<HTMLButtonElement>(`[data-file-index="${target}"]`)
-        ?.focus({ preventScroll: true }),
-    );
+    // Focus rendered rows immediately, or wait for the virtual page to commit.
+    const node = el.querySelector<HTMLButtonElement>(`[data-file-index="${target}"]`);
+    if (node) node.focus({ preventScroll: true });
+    else pendingFocus.current = target;
   };
   return (
     <div
@@ -249,8 +259,11 @@ export function ExplorerEntries(props: Props) {
       <div
         className="file-rows office-viewport"
         role="list"
-        tabIndex={0}
+        tabIndex={tabStop ? -1 : 0}
         aria-label="File list"
+        onKeyDown={(event) => {
+          if (event.target === event.currentTarget) key(event, undefined, -1);
+        }}
         ref={viewport}
         onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
         onPointerDown={(e) => {
@@ -301,6 +314,10 @@ export function ExplorerEntries(props: Props) {
               <button
                 type="button"
                 role="listitem"
+                aria-posinset={i + 1}
+                aria-setsize={entries.length}
+                tabIndex={row === tabStop ? 0 : -1}
+                onFocus={() => setFocused(row.entryToken)}
                 key={row.entryToken ?? i}
                 data-file-index={i}
                 className={

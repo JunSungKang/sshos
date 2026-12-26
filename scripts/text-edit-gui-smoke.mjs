@@ -22,6 +22,11 @@ try{
  await page.evaluate(async port=>{const p=await window.sshOS.profile.create({name:'Editor fixture',host:'127.0.0.1',port,username:'fixture',authentication:'password'});await window.sshOS.session.connect(p.id,{password:'test-only',saveSecret:false});},fixture.port);await page.getByRole('button',{name:'Confirm fingerprint and connect'}).click();
  const home=page.locator('.desktop-home:visible');await home.getByText('edit.txt',{exact:true}).dblclick();const viewer=page.getByRole('region',{name:'Text / edit.txt · Editor fixture',exact:true});
  await viewer.getByLabel('Viewer read status').filter({hasText:'Read-only'}).waitFor();await expect(viewer.getByRole('textbox',{name:'Text editor contents'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await expect(page.locator('.navigation-window:visible')).toHaveCount(1);
+ await page.locator('.taskbar button').filter({hasText:'edit.txt'}).click();
+ await expect(page.locator('.navigation-window:visible')).toHaveCount(0);
+ await expect(viewer).toBeFocused();
  const sourceFile = join(base, 'external-drop.txt');
  await fs.writeFile(sourceFile, '🎯\r\n');
  const location = await viewer.locator('pre[data-text-start="0"]').evaluate(pre => {
@@ -100,7 +105,13 @@ try{
  await page.getByRole('button',{name:'Desktop',exact:true}).click();
  await expect(dropEditor).toHaveValue(baseline);
  await viewer.getByRole('button',{name:'Cancel editing',exact:true}).click();
- await viewer.getByRole('button',{name:'Edit',exact:true}).click();const editor=viewer.getByRole('textbox',{name:'Text editor contents'});await expect(editor).toHaveValue('\ufefforiginal 한글\nsecond line\n');await editor.fill(changed);const geometry=await editor.evaluate(element=>{const style=getComputedStyle(element);return {height:element.getBoundingClientRect().height,viewport:element.parentElement.getBoundingClientRect().height,paddingTop:style.paddingTop,paddingLeft:style.paddingLeft};});assert.ok(geometry.height>=120 && Math.abs(geometry.height-geometry.viewport)<=2, JSON.stringify(geometry));assert.equal(geometry.paddingTop,'16px');assert.equal(geometry.paddingLeft,'20px');await expect(viewer.locator('.editor-gutter')).toContainText('2');await editor.press(process.platform==='darwin'?'Meta+ArrowUp':'Control+Home');await expect(viewer.locator('.document-caret')).toContainText('Line 1, column 1');assert.equal(await fs.readFile(path,'utf8'),original);assert.equal(fixture.metrics.writes,0);
+ await viewer.getByRole('button',{name:'Edit',exact:true}).click();const editor=viewer.getByRole('textbox',{name:'Text editor contents'});await expect(editor).toHaveValue('\ufefforiginal 한글\nsecond line\n');await expect(editor).toBeFocused();
+ assert.equal(await editor.evaluate(node=>node.selectionStart),0);
+ await page.keyboard.type('X');
+ await expect(editor).toHaveValue('X' + baseline);
+ await editor.press(undoKey);
+ await expect(editor).toHaveValue(baseline);
+ await editor.fill(changed);const geometry=await editor.evaluate(element=>{const style=getComputedStyle(element);return {height:element.getBoundingClientRect().height,viewport:element.parentElement.getBoundingClientRect().height,paddingTop:style.paddingTop,paddingLeft:style.paddingLeft};});assert.ok(geometry.height>=120 && Math.abs(geometry.height-geometry.viewport)<=2, JSON.stringify(geometry));assert.equal(geometry.paddingTop,'16px');assert.equal(geometry.paddingLeft,'20px');await expect(viewer.locator('.editor-gutter')).toContainText('2');await editor.press(process.platform==='darwin'?'Meta+ArrowUp':'Control+Home');await expect(viewer.locator('.document-caret')).toContainText('Line 1, column 1');assert.equal(await fs.readFile(path,'utf8'),original);assert.equal(fixture.metrics.writes,0);
  await page.getByRole('button',{name:'Console',exact:true}).click();
  await page.getByRole('button',{name:'Desktop',exact:true}).click();
  await page.getByRole('button',{name:'Deselect server'}).click();

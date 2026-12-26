@@ -176,9 +176,11 @@
   font-size: 17px;
   line-height: 1.4;
   margin: 0;
-  margin-inline-end: auto;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  flex: 1 1 88px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #root .office-title label {
   display: flex;
@@ -191,7 +193,7 @@
 }
 #root .office-title input {
   min-height: 29px;
-  width: 104px;
+  width: 132px;
   padding: 3px;
   border: 0;
   border-radius: 0;

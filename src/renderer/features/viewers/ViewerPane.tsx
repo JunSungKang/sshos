@@ -303,7 +303,8 @@ export function ViewerPane({
       if (alive.current) setRestartPending(false);
     }
   };
-  const beginEdit = async () => {
+  const beginEdit = async (focusEditor = false) => {
+    const trigger = document.activeElement;
     const value = descriptorRef.current;
     if (!value || !text || editBusy) return false;
     setEditBusy(true);
@@ -326,6 +327,14 @@ export function ViewerPane({
           setEditBusy(false);
           setStatus("Editing · Changes are written only when you save.");
         });
+        if (
+          focusEditor && workspaceActive.current && editor.current &&
+          !editor.current.closest("[inert]") &&
+          (document.activeElement === trigger || document.activeElement === document.body)
+        ) {
+          editor.current.focus({ preventScroll: true });
+          editor.current.setSelectionRange(0, 0);
+        }
         return true;
       }
       return false;
@@ -474,7 +483,7 @@ export function ViewerPane({
               }
               onClick={() => {
                 insertion.invalidate();
-                void beginEdit();
+                void beginEdit(true);
               }}
             >
               Edit

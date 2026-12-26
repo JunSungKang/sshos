@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { breadcrumbs, pathParent } from "./explorer-model";
 import type { DirectoryPage, EntryView } from "../../../shared/files";
 import { errorCodeOf } from "../../../shared/errors";
@@ -14,6 +14,7 @@ export function ExplorerAddress({
   go,
   refresh,
   tree,
+  treeOpen,
   addressRef,
 }: {
   path: string;
@@ -25,11 +26,22 @@ export function ExplorerAddress({
   go: (address: string) => void;
   refresh: () => void;
   tree: () => void;
+  treeOpen: boolean;
   addressRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const [editing, setEditing] = useState(false),
     [draft, setDraft] = useState(path);
   const crumbs = breadcrumbs(path, home);
+  const trail = useRef<HTMLDivElement>(null);
+  const returnToAddress = useRef(false);
+  useLayoutEffect(() => {
+    if (editing || !trail.current) return;
+    trail.current.scrollLeft = trail.current.scrollWidth;
+    if (returnToAddress.current) {
+      returnToAddress.current = false;
+      trail.current.querySelector<HTMLButtonElement>("[data-edit-address]")?.focus();
+    }
+  }, [path, editing]);
   useEffect(() => {
     setEditing(false);
     setDraft(path);
@@ -48,7 +60,8 @@ export function ExplorerAddress({
         type="button"
         onClick={tree}
         className="office-tree-toggle"
-        aria-label="Show folder tree"
+        aria-expanded={treeOpen}
+        aria-label={treeOpen ? "Hide folder tree" : "Show folder tree"}
         title="Folder tree"
       >
         ☰
@@ -80,12 +93,13 @@ export function ExplorerAddress({
       >
         ↑
       </button>
-      <div className="office-crumbs">
+      <div className="office-crumbs" ref={trail}>
         {editing ? (
           <form
             onSubmit={(event) => {
               event.preventDefault();
               if (busy) return;
+              returnToAddress.current = true;
               setEditing(false);
               go(draft);
             }}
@@ -97,7 +111,8 @@ export function ExplorerAddress({
               onChange={(e) => setDraft(e.target.value)}
               onBlur={() => setEditing(false)}
               onKeyDown={(e) => {
-                if (e.key === "Escape") {
+                if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+                  returnToAddress.current = true;
                   e.preventDefault();
                   e.stopPropagation();
                   setEditing(false);

@@ -56,11 +56,14 @@ export function FileContextMenu({
         overflowY: "auto",
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape" || e.key === "Tab") {
           e.preventDefault();
+          e.stopPropagation();
           close();
+          return;
         }
-        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
           e.preventDefault();
           const buttons = [
             ...menu.current!.querySelectorAll<HTMLButtonElement>(
@@ -70,10 +73,12 @@ export function FileContextMenu({
           const index = buttons.indexOf(
             document.activeElement as HTMLButtonElement,
           );
-          buttons[
-            (index + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) %
-              buttons.length
-          ]?.focus();
+          if (e.key === "Home") buttons[0]?.focus();
+          else if (e.key === "End") buttons.at(-1)?.focus();
+          else {
+            const step = e.key === "ArrowDown" ? 1 : -1;
+            buttons[(index + step + buttons.length) % buttons.length]?.focus();
+          }
         }
       }}
     >
