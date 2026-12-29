@@ -23,5 +23,25 @@ try{
  await output.getByRole('button',{name:'Request stop',exact:true}).click();dialog=page.getByRole('dialog',{name:'Confirm stop request'});await dialog.getByRole('button',{name:'Send TERM',exact:true}).click();await output.getByText('Stop outcome unconfirmed',{exact:true}).waitFor({timeout:10000});assert.deepEqual(signals,['TERM']);streams[0].exit(0);streams[0].end();await output.getByText('Exit code 0 · Channel closure confirmed · Check the output to confirm the result.',{exact:true}).waitFor();await page.screenshot({path:join(localPath('evidence'),'d08-execution-exit.png')});
  await page.getByRole('button',{name:/^Close Program output/}).click();await output.waitFor({state:'detached'});await page.locator('.taskbar').getByRole('button',{name:/Files$/}).click();await explorer.getByRole('listitem').filter({hasText:'read-only.sh'}).click();await explorer.getByRole('button',{name:/More/}).click();await page.getByRole('menuitem',{name:'Run…',exact:true}).click();dialog=page.getByRole('dialog',{name:'Confirm program execution'});await expect(dialog.getByRole('checkbox')).toHaveCount(0);await dialog.getByRole('button',{name:'Preview server and arguments'}).click();await dialog.getByRole('alert').filter({hasText:'This file is not executable.'}).waitFor();assert.equal(programCommands().length,1);await dialog.getByLabel('Execution method',{exact:true}).selectOption('sh');await dialog.getByRole('button',{name:'Preview server and arguments'}).click();await dialog.getByRole('button',{name:'Confirm and run',exact:true}).click();await dialog.waitFor({state:'detached'});await output.getByText('Exit code 3 · Channel closure confirmed · Check the output to confirm the result.',{exact:true}).waitFor();assert.deepEqual(programCommands(),[firstCommand,secondCommand]);
  const rows=await page.evaluate(()=>window.sshOS.task.list(0));assert.equal(rows.rows.filter(row=>row.kind==='gui_exec').length,2);const receiptFiles=(await fs.readdir(join(env.SSHOS_RUNTIME_ROOT,'data/receipts'))).filter(name=>name.endsWith('.json'));for(const name of receiptFiles){const text=await fs.readFile(join(env.SSHOS_RUNTIME_ROOT,'data/receipts',name),'utf8');for(const forbidden of ['"argv"','"stdin"','"stdout"','"stderr"','"commandHash"','one two','stderr fixture'])assert.equal(text.includes(forbidden),false);}assert.equal((await page.evaluate(()=>window.sshOS.session.list())).sessions.find(row=>row.serverId===profileId).status,'connected');
+ // Completed output remains reachable without a visible profile or SSH connection.
+ await page.getByRole('button',{name:/^Close Program output/}).click();
+ await output.waitFor({state:'detached'});
+ await page.evaluate(id => window.sshOS.session.disconnect(id),profileId);
+ await page.evaluate(id => window.sshOS.profile.setHidden(id,true),profileId);
+ const entry = page.locator(`.server-workspace[data-server-id="${profileId}"]`);
+ await expect(entry).toHaveCount(0);
+ const beforeReopen = fixture.metrics.authenticationRequests;
+ for (const deleted of [false,true]) {
+   if (deleted) await page.evaluate(id => window.sshOS.profile.delete(id),profileId);
+   await page.getByRole('button',{name:'All tasks',exact:true}).click();
+   await tasks.getByRole('button',{name:'Open output window',exact:true}).first().click();
+   await expect(output).toBeVisible();
+   await expect(output.getByText(/Channel closure confirmed/)).toBeVisible();
+   await page.getByRole('button',{name:/^Close Program output/}).click({timeout:3000});
+   await output.waitFor({state:'detached'});
+   await expect(entry).toHaveCount(0);
+   assert.equal(fixture.metrics.authenticationRequests, beforeReopen);
+   assert.deepEqual(programCommands(),[firstCommand,secondCommand]);
+ }
  const report={status:'pass',platform:process.platform,architecture:process.arch,assertions:['GUI explicit execution with direct default, POSIX session confirmation, validated cwd and separate empty/metacharacter argv','preview makes no SSH exec or execution authentication','safe plain stdout/stderr and visible ANSI escapes','main rejects unconfirmed running-window closure','hide/reopen and renderer reload preserve execution without replay','healthy active execution blocks storage reset','TERM once,5s unconfirmed stop, later observed exit0 plus close','explicit sh of a non-executable file after direct refusal, exit3 preserved','receipts exclude arguments, inputs, outputs and command hashes'],limitation:'Emulated programs on a real loopback SSH server and current Mac development Electron. Actual Ubuntu/OpenSSH program/CPU/noexec/PTY and supported target matrix remain.'};await fs.writeFile(join(localPath('evidence'),'d08-execution-gui.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
 }finally{if(application)await closeTestApplication(application);if(fixture)await fixture.close();await fs.rm(base,{recursive:true,force:true});await fs.rm(env.SSHOS_RUNTIME_ROOT,{recursive:true,force:true});}

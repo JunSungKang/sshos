@@ -178,7 +178,7 @@ try {
   await page.keyboard.press("Enter");
   await expect
     .poll(() => Buffer.concat(inputs).toString())
-    .toContain("vi readme.txt");
+    .toContain("vi readme.txt\r");
   const sent = Buffer.concat(inputs).toString();
   for (let i = 0; i < 10; i++) {
     await page.getByRole("button", { name: "Desktop", exact: true }).click();

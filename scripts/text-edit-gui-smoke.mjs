@@ -90,7 +90,7 @@ try{
  });
  await chooseText('Insert file at cursor…','late-file-input');
  await page.waitForFunction(() => typeof window.__releaseViewerRead === 'function');
- await page.getByRole('button',{name:'Connect',exact:true}).click();
+ await page.getByRole('button',{name:'Servers',exact:true}).click();
  await page.getByRole('button',{name:'Add server',exact:true}).click();
  const profileDialog = page.getByRole('dialog',{name:'Add server',exact:true});
  const otherInput = profileDialog.getByRole('textbox',{name:'Server name',exact:true});
@@ -158,6 +158,21 @@ try{
  await expect.poll(()=>page.evaluate(async()=>(await window.sshOS.session.list()).sessions[0].status)).toBe('disconnected');
  await application.evaluate(({powerMonitor})=>powerMonitor.emit('resume'));
  await expect(draft).toHaveJSProperty('readOnly',true);
+ const server = await page.evaluate(async () => (await window.sshOS.profile.list())[0].id);
+ for (const action of ['hide', 'delete']) {
+   const blocked = await page.evaluate(async ({ server, action }) => {
+     try {
+       if (action === 'hide') await window.sshOS.profile.setHidden(server, true);
+       else await window.sshOS.profile.delete(server);
+     } catch (error) {
+       return error.message.includes('PROFILE_BUSY');
+     }
+     return false;
+   }, { server, action });
+   assert.equal(blocked, true, action + ' must preserve retained drafts');
+   await expect(draft).toBeVisible();
+   await expect(draft).toHaveValue('draft kept after sleep');
+ }
  await application.evaluate(({app,dialog})=>{
    dialog.showMessageBox=async(...args)=>{
      app.__resumePrompt=args.at(-1);

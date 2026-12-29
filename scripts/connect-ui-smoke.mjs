@@ -66,7 +66,7 @@ try {
     .filter({ hasText: "Connection engine ready" })
     .waitFor();
   const library = page.getByRole("region", {
-    name: "Connection manager",
+    name: "Server manager",
     exact: true,
   });
   const popup = () => page.locator("dialog.profile-editor[open]");
@@ -160,7 +160,7 @@ try {
       (await window.sshOS.settings.get()).desktopScale)).toBe(value);
     await expect(slider).toBeEnabled();
   }
-  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
+  await workspaces.getByRole("button", {name:"Servers", exact:true}).click();
   assert.equal(await library.locator("form").count(), 0);
   assert.equal(await page.locator("header select").count(), 0);
   await expect(add()).toBeInViewport({ ratio: 1 });
@@ -211,6 +211,44 @@ try {
   await expect(popup()).toHaveCount(0);
   await expect(library.locator(".profile-card")).toHaveCount(1);
   const firstId = (await profiles())[0].id;
+  const rowFor = id => workspaces.locator(`.server-workspace[data-server-id="${id}"]`);
+  const menu = page.getByRole("dialog", {name:"Server actions"});
+  const search = workspaces.getByRole("searchbox", {name:"Search servers"});
+  await expect(rowFor(firstId)).toContainText("Not connected");
+  await expect(workspaces.locator(".server-count")).toHaveText("0/1");
+  await rowFor(firstId).click();
+  await expect(page.locator(".sidebar-status")).toContainText("Not connected");
+  await expect(page.locator(".workspace-empty")).toContainText("개발 서버");
+  await expect(page.getByText(/Could not start measuring/)).toHaveCount(0);
+  await workspaces.getByRole("button", { name: "Manage servers" }).click();
+  await workspaces.getByRole("button", {name:/^Connect to /}).click();
+  await expect(page.getByLabel("Password", {exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await search.fill("not-a-match");
+  await expect(rowFor(firstId)).toHaveCount(0);
+  await search.fill(" FIXTURE@127.0.0.1 ");
+  await expect(rowFor(firstId)).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await rowFor(firstId).press("Shift+F10");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(menu.getByRole("button", {name:"Delete server"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rowFor(firstId)).toBeFocused();
+  await rowFor(firstId).click({button:"right"});
+  await menu.getByRole("button", {name:"Duplicate"}).click();
+  await expect(popup().getByLabel("Server name")).toHaveValue("개발 서버 (copy)");
+  await popup().getByRole("button",{name:"Cancel",exact:true}).click();
+  await rowFor(firstId).click({button:"right"});
+  await menu.getByRole("button", {name:"Hide from sidebar"}).click();
+  await expect(rowFor(firstId)).toHaveCount(0);
+  await card(firstId).getByRole("button", {name:"Show in sidebar"}).click();
+  await expect(rowFor(firstId)).toBeVisible();
+  await workspaces.getByRole("button", {name:"Add server from sidebar"}).click();
+  await expect(popup().getByLabel("Server name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popup()).toHaveCount(0);
   assert.equal(fixture.metrics.authenticationRequests, 0);
   assert.equal(
     (await page.evaluate(() => window.sshOS.session.list())).sessions.length,
@@ -413,6 +451,12 @@ try {
     await expect(workspaces).toHaveAttribute("data-selected-server", id);
   }
   await connect(firstId);
+  const firstInRail = workspaces.locator(".server-workspace").first();
+  await expect(firstInRail).toHaveAttribute("data-server-id", firstId);
+  await rowFor(firstId).click({button:"right"});
+  await expect(menu.getByRole("button", {name:"Hide from sidebar"})).toBeDisabled();
+  await expect(menu.getByRole("button", {name:"Delete server"})).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Console", exact: true }).click();
   await expect(
     page
@@ -429,10 +473,12 @@ try {
   await expect
     .poll(() => Buffer.concat(inputs).toString())
     .toBe("preserve-this-terminal");
-  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
+  await workspaces.getByRole("button", {name:"Servers", exact:true}).click();
   denyOS = true;
   await connect(secondId);
-  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
+  await expect(firstInRail).toHaveAttribute("data-server-id", secondId);
+  await expect(workspaces.locator(".server-count")).toHaveText("2/9");
+  await workspaces.getByRole("button", {name:"Servers", exact:true}).click();
   await expect(card(secondId).locator(".profile-card-expand")).toHaveText(
     "Confirm",
   );
@@ -493,7 +539,7 @@ try {
     2,
   );
   await select(firstId);
-  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
+  await workspaces.getByRole("button", {name:"Servers", exact:true}).click();
   await card(firstId)
     .getByRole("button", { name: "Edit", exact: true })
     .click();
@@ -516,7 +562,7 @@ try {
   await page.screenshot({ path: join(pictures, "workspace-desktop.png") });
   assert.equal(fixture.metrics.shells, 1);
   assert.equal(Buffer.concat(inputs).toString(), sent);
-  await page.getByRole("navigation", {name:"Main navigation"}).getByRole("button", {name:"Connect", exact:true}).click();
+  await workspaces.getByRole("button", {name:"Servers", exact:true}).click();
   const failedCard = card(extraIds[1]);
   await failedCard.getByRole("button", { name: "Connect", exact: true }).click();
   const badPrompt = page
@@ -556,6 +602,7 @@ try {
   await power.hover();
   await expect(power.locator(".workspace-hint")).toBeVisible();
   await expect(power.locator(".workspace-hint")).toHaveText("Disconnect");
+  await expect(firstInRail).toHaveAttribute("data-server-id", secondId);
   const switchNode = await power.elementHandle();
   await expect(power).toHaveAttribute("aria-pressed", "true");
   await power.click();
@@ -690,6 +737,7 @@ try {
       "active identity fields locked",
       "card opens existing workspace and mode is retained",
       "sidebar disconnect skips idle prompts and preserves the other live terminal",
+      "automatic registration, search, keyboard context menu, duplicate, hide, restore and successful-use ordering",
       "one stable power button covers disconnect, cancel, failed sign-in, retry and saved sign-in",
       "held Enter does not submit sign-in and light-theme hover preserves on and off lamps",
       "fresh SSH generation, no duplicate authentication, PTY replay or input to a different server",

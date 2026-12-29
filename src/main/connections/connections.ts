@@ -1,3 +1,4 @@
+import { profileView } from "./profile-view";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -311,23 +312,16 @@ export class ConnectionController {
             .digest("base64")
             .replace(/=+$/u, ""),
       });
-      if (saveSecret) {
-        const value =
-          profile.authentication === "password"
-            ? input.password
-            : input.passphrase;
-        if (value !== undefined) {
-          try {
-            await this.saveSecret(profile, value, generation);
-          } catch (error) {
-            await this.gateway.request({
-              action: "session:disconnect",
-              serverId: profile.id,
-              generation,
-            });
-            throw error;
-          }
-        }
+      const value = profile.authentication === "password" ? input.password : input.passphrase;
+      try {
+        await this.recordConnection(profile, saveSecret ? value : undefined, generation);
+      } catch (error) {
+        await this.gateway.request({
+          action: "session:disconnect",
+          serverId: profile.id,
+          generation,
+        });
+        throw error;
       }
       this.requireLiveOperation(profile.id, generation);
       this.readyGenerations.set(profile.id, generation);
@@ -357,36 +351,36 @@ export class ConnectionController {
       timer,
     });
   }
-  private async saveSecret(
+  // Publish recency, restored visibility and any requested credential in
+  // one serialized write. A cancelled handshake cannot issue a capability.
+  private async recordConnection(
     profile: Profile,
-    value: string,
+    value: string | undefined,
     generation: number,
   ): Promise<void> {
-    const ciphertext = await this.secrets.encrypt(value);
+    const ciphertext = value === undefined ? undefined : await this.secrets.encrypt(value);
     const repo = this.repository();
-    const id = profile.secretId ?? randomUUID();
     this.requireLiveOperation(profile.id, generation);
     await repo.store.update((state) => {
       this.requireLiveOperation(profile.id, generation);
       if (!state) throw new Error("STORAGE_FAILED");
-      return {
-        ...state,
-        profiles: state.profiles.map((row) =>
-          row.id === profile.id ? { ...row, secretId: id } : row,
-        ),
-        encryptedSecrets: [
-          ...state.encryptedSecrets.filter(
-            (row) => row.profileId !== profile.id,
-          ),
-          {
-            id,
-            profileId: profile.id,
-            endpoint: endpointFor(profile),
-            username: profile.username,
-            ciphertext,
-          },
-        ],
-      };
+      const current = state.profiles.find((row) => row.id === profile.id);
+      if (!current) throw new Error("PROFILE_NOT_FOUND");
+      // Preserve successful connection order even for a clock rollback or tie.
+      current.lastConnectedAt = Math.max(Date.now(), ...state.profiles.map(
+        (row) => (row.lastConnectedAt ?? 0) + 1,
+      ));
+      delete current.hiddenFromSidebar;
+      if (ciphertext !== undefined) {
+        const id = current.secretId ?? randomUUID();
+        current.secretId = id;
+        state.encryptedSecrets = [
+          ...state.encryptedSecrets.filter((row) => row.profileId !== profile.id),
+          { id, profileId: profile.id, endpoint: endpointFor(profile),
+            username: profile.username, ciphertext },
+        ];
+      }
+      return state;
     });
   }
   async approve(challengeId: string): Promise<void> {
@@ -529,7 +523,11 @@ export class ConnectionController {
   async handle(action: string, payload: unknown): Promise<unknown> {
     if (action === "session:list") {
       if (payload !== undefined) throw new Error("INPUT_INVALID");
-      return { sessions: this.views(), challenges: this.challenges() };
+      return {
+        profiles: this.state()?.snapshot().profiles.map(profileView) ?? [],
+        sessions: this.views(),
+        challenges: this.challenges(),
+      };
     }
     if (action === "session:connect") {
       const parsed = z

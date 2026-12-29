@@ -76,7 +76,7 @@ export const errorMessages = {
   WINDOW_LIMIT:
     "Window limit reached. Select or close a window in Open windows.",
   PROFILE_LIMIT: "You can save up to 10 servers.",
-  PROFILE_BUSY: "Close this profile's connections and tasks first.",
+  PROFILE_BUSY: "Finish editing and close this profile’s connections and tasks first.",
   PROFILE_NOT_FOUND: "Server profile not found.",
   SESSION_LIMIT: "Connection or execution channel limit reached.",
   SESSION_BUSY: "A connection operation is already in progress for this server.",

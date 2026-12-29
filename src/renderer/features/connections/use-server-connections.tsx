@@ -16,9 +16,13 @@ type Login = {
   onError(error: unknown): void;
 };
 
-// The sidebar and Connect share the same session snapshot and dialogs. The
+export type PowerTarget = Pick<SessionView, "serverId" | "host" | "port" | "username" | "status">;
+
+// The sidebar and Servers share the same session snapshot and dialogs. The
 // profile library need not be visible (or mounted) to verify a fingerprint.
 export function useServerConnections(notify: (message: string) => void) {
+  const [loaded, setLoaded] = useState(false);
+  const [profiles, setProfiles] = useState<ProfileView[]>([]);
   const [sessions, setSessions] = useState<SessionView[]>([]);
   const [challenge, setChallenge] = useState<HostChallenge>();
   const [login, setLogin] = useState<Login>();
@@ -31,7 +35,9 @@ export function useServerConnections(notify: (message: string) => void) {
     const result = await window.sshOS.session.list();
     const rows = result.sessions.map((item) => sessionViewSchema.parse(item));
     if (read.current === sequence) {
+      setProfiles(result.profiles.map((profile) => profileViewSchema.parse(profile)));
       setSessions(rows);
+      setLoaded(true);
       setChallenge(result.challenges[0] ? hostChallengeSchema.parse(result.challenges[0]) : undefined);
     }
     return rows;
@@ -64,7 +70,7 @@ export function useServerConnections(notify: (message: string) => void) {
     }
   };
 
-  const power = async (row: SessionView) => {
+  const power = async (row: PowerTarget) => {
     notify("");
     try {
       if (hasLiveConnection(row.status)) {
@@ -131,5 +137,5 @@ export function useServerConnections(notify: (message: string) => void) {
       )}
     </>
   );
-  return { sessions, refresh, dialogs, power, prompt: setLogin, starting, verifying };
+  return { loaded, profiles, sessions, refresh, dialogs, power, prompt: setLogin, starting, verifying };
 }

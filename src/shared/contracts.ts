@@ -295,6 +295,7 @@ export interface DesktopBridge {
   };
   profile: {
     list(): Promise<ProfileView[]>;
+    setHidden(id: string, hidden: boolean): Promise<void>;
     create(input: ProfileDraft): Promise<ProfileView>;
     update(id: string, input: ProfileDraft): Promise<ProfileView>;
     delete(id: string): Promise<void>;
@@ -302,7 +303,7 @@ export interface DesktopBridge {
   };
   session: {
     selectActiveServer(id: string | null): Promise<void>;
-    list(): Promise<{ sessions: SessionView[]; challenges: HostChallenge[] }>;
+    list(): Promise<{ profiles: ProfileView[]; sessions: SessionView[]; challenges: HostChallenge[] }>;
     connect(id: string, credentials: SessionCredentials): Promise<void>;
     disconnect(id: string): Promise<void>;
     confirmOS(id: string, generation: number): Promise<void>;

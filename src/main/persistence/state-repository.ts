@@ -161,6 +161,8 @@ export class StateRepository {
       }
       const authChanged = authenticationChanged(current);
       result = { ...normalized, id };
+      if (current.lastConnectedAt) result.lastConnectedAt = current.lastConnectedAt;
+      if (current.hiddenFromSidebar) result.hiddenFromSidebar = true;
       if (!authChanged && current.secretId && result.secretId === undefined)
         result.secretId = current.secretId;
       return {

@@ -1,4 +1,5 @@
 import { dialog, type BrowserWindow } from "electron";
+import { profileView } from "./profile-view";
 import { basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -52,18 +53,10 @@ export class ProfileController {
     for (const [id, entry] of this.selectedKeys)
       if (entry.expires <= now) this.selectedKeys.delete(id);
   }
-  private view(profile: Profile): ProfileView {
-    const { keyPath, secretId, ...publicProfile } = profile;
-    return {
-      ...publicProfile,
-      keyFilename: keyPath ? basename(keyPath) : null,
-      hasSavedSecret: secretId !== undefined,
-    };
-  }
   list(): ProfileView[] {
     return this.repository
       .snapshot()
-      .profiles.map((profile) => this.view(profile));
+      .profiles.map((profile) => profileView(profile));
   }
   private materialize(draft: ProfileDraft, previous?: Profile) {
     const { keyToken, ...value } = draft;
@@ -87,7 +80,7 @@ export class ProfileController {
       const input = this.materialize(profileDraftSchema.parse(payload));
       this.pendingWrites++;
       try {
-        return this.view(await this.repository.create(input));
+        return profileView(await this.repository.create(input));
       } finally {
         this.pendingWrites--;
       }
@@ -104,12 +97,29 @@ export class ProfileController {
       const input = this.materialize(parsed.input, old);
       this.pendingWrites++;
       try {
-        return this.view(
+        return profileView(
           await this.repository.update(parsed.id, input, this.busy),
         );
       } finally {
         this.pendingWrites--;
       }
+    }
+    if (action === "profile:setHidden") {
+      const { id, hidden } = z.object({ id: z.uuid(), hidden: z.boolean() })
+        .strict().parse(payload);
+      this.pendingWrites++;
+      try {
+        await this.repository.store.update((state) => {
+          const profile = state?.profiles.find((p) => p.id === id);
+          if (!state || !profile) throw new Error("PROFILE_NOT_FOUND");
+          if (hidden && this.busy(id)) throw new Error("PROFILE_BUSY");
+          profile.hiddenFromSidebar = hidden;
+          return state;
+        });
+      } finally {
+        this.pendingWrites--;
+      }
+      return;
     }
     if (action === "profile:delete") {
       const id = z.uuid().parse(payload);

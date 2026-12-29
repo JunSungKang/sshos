@@ -557,6 +557,7 @@ async function main(): Promise<void> {
     executions!.isActive(id) ||
     terminals!.isActive(id);
   profileHasWork = (id) =>
+    viewers.hasProfileDraft(id) ||
     Boolean(relay?.hasWork(id)) ||
     hasBlockingProfileWork(id, mutations.snapshots(), activeOperation);
   const shutdown = async (scope: ShutdownScope, budgetMs = 10000) => {
@@ -980,6 +981,7 @@ async function main(): Promise<void> {
     "profile:create",
     "profile:update",
     "profile:delete",
+    "profile:setHidden",
     "profile:pickKey",
   ]) {
     ipcMain.handle(action, async (event, payload: unknown) => {
