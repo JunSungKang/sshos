@@ -232,6 +232,8 @@ describe("main-owned viewer capabilities", () => {
     f.controller.interruptReads();
     expect(f.controller.editingCount).toBe(1);
     expect(f.controller.editingCountFor(f.a)).toBe(1);
+    expect(f.controller.hasProfileDraft(f.a.serverId)).toBe(true);
+    expect(f.controller.hasProfileDraft(crypto.randomUUID())).toBe(false);
     expect(f.controller.editingCountFor(f.b)).toBe(0);
     expect(f.controller.editingCountFor({ ...f.a, generation: 2 })).toBe(0);
     expect(f.controller.isEditingWindow(window.windowId)).toBe(true);

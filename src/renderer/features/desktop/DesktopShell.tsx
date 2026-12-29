@@ -454,10 +454,13 @@ export function DesktopShell({
   const selected = sessions.find((row) => row.serverId === activeServer);
   const selectedProfile = connections.profiles.find((p) => p.id === activeServer);
   useEffect(() => {
-    if (activeServer && connections.loaded &&
-        !connections.profiles.some((p) => p.id === activeServer && !p.hiddenFromSidebar))
-      setActiveServer(null);
-  }, [activeServer, connections.profiles, connections.loaded]);
+    // Sidebar membership does not control access to historical windows.
+    if (!activeServer || !connections.loaded) return;
+    if (selectedProfile && !selectedProfile.hiddenFromSidebar) return;
+    const retained = windows.some((row) =>
+      row.serverId === activeServer && row.kind !== "home");
+    if (!retained) setActiveServer(null);
+  }, [activeServer, selectedProfile, connections.loaded, windows]);
   const selectServer = (id: string | null) => {
     modeRequest.current++;
     setPreferredTerminal(null);

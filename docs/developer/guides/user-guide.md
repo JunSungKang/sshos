@@ -20,7 +20,7 @@ Saving adds the server to the sidebar without starting a connection. Search by n
 
 Right-click an entry or press Shift+F10 while it has focus. Use the arrow keys, Home or End to move between actions and Escape to close the menu. **Duplicate** opens a new registration form with the original endpoint, account and authentication method. Select the key file again if needed. Saved credentials and connection history stay with the original profile.
 
-**Hide from sidebar** keeps a disconnected profile in the full grid. Active connections or unresolved work can block hiding. Choose **Show in sidebar** on a hidden card or successfully connect from the grid to restore it. **Delete server** asks for confirmation and removes the local profile. It does not delete remote files.
+**Hide from sidebar** keeps a disconnected profile in the full grid. Active connections, unresolved work and open edits can block hiding or deletion. This includes drafts retained after disconnection. Copy out any unsaved changes before discarding them. Use **Tasks** to reopen available program output even after hiding or removing the profile. Choose **Show in sidebar** on a hidden card or successfully connect from the grid to restore it. **Delete server** asks for confirmation and removes the local profile. It does not delete remote files.
 
 ## Desktop and Files
 

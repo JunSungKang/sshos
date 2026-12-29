@@ -206,6 +206,12 @@ export class ViewerController {
           (row.serverId === scope.serverId && row.generation === scope.generation)),
     ).length;
   }
+  hasProfileDraft(serverId: string): boolean {
+    // A disconnected generation can still own a read-only, unsaved draft.
+    return [...this.resources.values()].some(
+      (row) => row.serverId === serverId && row.editing,
+    );
+  }
   isEditingWindow(id: string) {
     return [...this.resources.values()].some(
       (row) => row.windowId === id && row.editing,
