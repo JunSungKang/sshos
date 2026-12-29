@@ -1,7 +1,7 @@
 import { WebPreviewPane } from "../web-preview/WebPreviewPane";
 const logo = "./sshos-icon.png";
 import { reportWindowLimit, WINDOW_LIST_EVENT } from "./window-limit";
-import { errorCodeOf, userMessage } from "../../../shared/errors";
+import { errorCodeOf } from "../../../shared/errors";
 import { WindowList } from "./WindowList";
 import { SettingsPane } from "../settings/SettingsPane";
 import { usePreferences } from "../settings/preferences";
@@ -26,6 +26,7 @@ import {
 import type { RuntimeSnapshot } from "../../../shared/contracts";
 import type { SessionView } from "../../../shared/session-contracts";
 import { ProfileManager } from "../connections/ProfileManager";
+import { useServerConnections } from "../connections/use-server-connections";
 import { ServerWorkspaces } from "../connections/ServerWorkspaces";
 import { connectionStatusLabel } from "../connections/connection-status";
 import { FileExplorer } from "../file-explorer/FileExplorer";
@@ -116,7 +117,6 @@ export function DesktopShell({
   const [titles, setTitles] = useState<
     Record<string, { name: string; serverName: string }>
   >({});
-  const [sessions, setSessions] = useState<SessionView[]>([]);
   const [activeServer, setActiveServer] = useState<string | null>(null);
   const [terminalClose, setTerminalClose] = useState<{
     preview: TerminalClosePreview;
@@ -141,6 +141,8 @@ export function DesktopShell({
   } | null>(null);
   const [engineBusy, setEngineBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const connections = useServerConnections(setNotice);
+  const { sessions } = connections;
   useEffect(() => {
     if (snapshot && snapshot.powerSequence > 0)
       setNotice("Connections were closed before sleep. Reconnect to the server.");
@@ -403,20 +405,9 @@ export function DesktopShell({
         });
       }
     }, 250);
-    const pollSessions = () => {
-      void window.sshOS.session
-        .list()
-        .then((value) => {
-          if (alive) setSessions(value.sessions);
-        })
-        .catch(() => {});
-    };
-    pollSessions();
-    const poll = setInterval(pollSessions, 1000);
     return () => {
       alive = false;
       clearInterval(timer);
-      clearInterval(poll);
       observer.disconnect();
     };
   }, []);
@@ -508,14 +499,13 @@ export function DesktopShell({
     setDisplayMode(mode);
     if (mode !== "console") return;
     try {
-      const current = await window.sshOS.session.list();
+      const current = await connections.refresh();
       if (request !== modeRequest.current) return;
-      setSessions(current.sessions);
-      const available = current.sessions.filter(
+      const available = current.filter(
         (row) => row.status === "connected" && row.sessionToken,
       );
       const latest = activeServer
-        ? current.sessions.find((row) => row.serverId === activeServer)
+        ? current.find((row) => row.serverId === activeServer)
         : available.length === 1
           ? available[0]
           : undefined;
@@ -620,15 +610,8 @@ export function DesktopShell({
           sessions={sessions}
           selectedId={activeServer}
           select={selectServer}
-          disconnect={async (id) => {
-            setNotice("");
-            try {
-              await window.sshOS.session.disconnect(id);
-              setSessions((await window.sshOS.session.list()).sessions);
-            } catch (error) {
-              setNotice(userMessage(errorCodeOf(error)));
-            }
-          }}
+          power={connections.power}
+          starting={connections.starting}
         />
         <div className="sidebar-status">
           <span>
@@ -903,8 +886,11 @@ export function DesktopShell({
               ) : row.kind === "connections" ? (
                 <ProfileManager
                   selectServer={selectServer}
+                  sessions={sessions}
+                  connect={connections.prompt}
                   visible={panel === "connections"}
                   disabled={
+                    connections.verifying || connections.starting.size > 0 ||
                     !snapshot || snapshot.storage.status === "unavailable"
                   }
                 />
@@ -977,6 +963,7 @@ export function DesktopShell({
         </div>
       </div>
       </div>
+      {connections.dialogs}
       {windowList && (
         <WindowList
           rows={windows.filter((row) => row.kind !== "home")}

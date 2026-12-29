@@ -7,14 +7,7 @@ import {
   type ProfileDraft,
   type ProfileView,
 } from "../../../shared/models";
-import {
-  hostChallengeSchema,
-  sessionViewSchema,
-  type HostChallenge,
-  type SessionView,
-  type SessionCredentials,
-} from "../../../shared/session-contracts";
-import { ConnectionPrompt, HostTrustPrompt } from "../../ConnectionPrompt";
+import type { SessionView } from "../../../shared/session-contracts";
 import { ProfileEditor } from "./ProfileEditor";
 import { ProfileCard } from "./ProfileCard";
 import { hasLiveConnection } from "./connection-status";
@@ -26,10 +19,14 @@ const profileTarget = (profile: ProfileView) =>
 export function ProfileManager({
   disabled,
   selectServer,
+  sessions,
+  connect,
   visible,
 }: {
   disabled: boolean;
   selectServer(id: string): void;
+  sessions: SessionView[];
+  connect(input: { profile: ProfileView; onError(error: unknown): void }): void;
   visible: boolean;
 }) {
   const [profiles, setProfiles] = useState<ProfileView[]>([]);
@@ -43,9 +40,6 @@ export function ProfileManager({
     setErrorTarget(target);
   };
   const [busy, setBusy] = useState(false);
-  const [sessions, setSessions] = useState<SessionView[]>([]);
-  const [challenges, setChallenges] = useState<HostChallenge[]>([]);
-  const [connecting, setConnecting] = useState<ProfileView | null>(null);
   const profileRead = useRef(0);
   const refresh = async () => {
     const request = ++profileRead.current;
@@ -58,49 +52,6 @@ export function ProfileManager({
     if (!disabled && visible)
       void refresh().catch((e) => report(e, "Saved connection profiles"));
   }, [disabled, visible]);
-  useEffect(() => {
-    let alive = true;
-    const update = () => {
-      void window.sshOS.session
-        .list()
-        .then((value) => {
-          if (alive) {
-            setSessions(
-              value.sessions.map((row) => sessionViewSchema.parse(row)),
-            );
-            setChallenges(
-              value.challenges.map((row) => hostChallengeSchema.parse(row)),
-            );
-          }
-        })
-        .catch(() => {});
-    };
-    update();
-    const timer = setInterval(update, 500);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, []);
-  const attempt = (profile: ProfileView, credentials: SessionCredentials) => {
-    setBusy(true);
-    setError("");
-    void window.sshOS.session
-      .connect(profile.id, credentials)
-      .catch((e) => report(e, profileTarget(profile)))
-      .finally(() => setBusy(false));
-  };
-  const runTrust = (challenge: HostChallenge, approve: boolean) => {
-    setBusy(true);
-    setError("");
-    void (
-      approve
-        ? window.sshOS.trust.approve(challenge.challengeId)
-        : window.sshOS.trust.reject(challenge.challengeId)
-    )
-      .catch((e) => report(e, challenge.endpoint))
-      .finally(() => setBusy(false));
-  };
   const save = async (draft: ProfileDraft) => {
     setBusy(true);
     setError("");
@@ -201,7 +152,10 @@ export function ProfileManager({
               profile={profile}
               session={sessions.find((row) => row.serverId === profile.id)}
               disabled={disabled || busy}
-              connect={() => setConnecting(profile)}
+              connect={() => {
+                setError("");
+                connect({ profile, onError: (e) => report(e, profileTarget(profile)) });
+              }}
               disconnect={() => disconnect(profile)}
               open={() => selectServer(profile.id)}
               edit={() => {
@@ -237,26 +191,6 @@ export function ProfileManager({
             )}
             save={save}
             close={() => setEditor(null)}
-          />,
-          host,
-        )}
-      {connecting &&
-        createPortal(
-          <ConnectionPrompt
-            profile={connecting}
-            close={() => setConnecting(null)}
-            submit={(credentials) => attempt(connecting, credentials)}
-          />,
-          host,
-        )}
-      {challenges[0] &&
-        createPortal(
-          <HostTrustPrompt
-            key={challenges[0].challengeId}
-            challenge={challenges[0]}
-            busy={busy}
-            approve={() => runTrust(challenges[0]!, true)}
-            reject={() => runTrust(challenges[0]!, false)}
           />,
           host,
         )}

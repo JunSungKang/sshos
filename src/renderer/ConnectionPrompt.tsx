@@ -1,9 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useModalDialog } from "./use-modal-dialog";
 import type { ProfileView } from "../shared/models";
 import type {
   HostChallenge,
   SessionCredentials,
 } from "../shared/session-contracts";
+
+// A held key can follow focus from the power button into a modal. Require
+// a new press before submitting credentials or accepting a fingerprint.
+function preventHeldActivation(event: KeyboardEvent<HTMLDialogElement>) {
+  if (!event.repeat) return;
+  if (event.key === "Enter" ||
+      (event.key === " " && event.target instanceof HTMLButtonElement))
+    event.preventDefault();
+}
 
 export function ConnectionPrompt({
   profile,
@@ -17,12 +27,7 @@ export function ConnectionPrompt({
   const [value, setValue] = useState("");
   const [save, setSave] = useState(false);
   const [saved, setSaved] = useState(profile.hasSavedSecret);
-  const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = box.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  const box = useModalDialog();
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const input: SessionCredentials = { saveSecret: save };
@@ -38,6 +43,7 @@ export function ConnectionPrompt({
     <dialog
       ref={box}
       className="connection-dialog"
+      onKeyDownCapture={preventHeldActivation}
       onCancel={(event) => {
         event.preventDefault();
         setValue("");
@@ -121,16 +127,12 @@ export function HostTrustPrompt({
   reject(): void;
   busy: boolean;
 }) {
-  const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = box.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  const box = useModalDialog();
   return (
     <dialog
       ref={box}
       className="connection-dialog"
+      onKeyDownCapture={preventHeldActivation}
       onCancel={(event) => {
         event.preventDefault();
         reject();
