@@ -15,7 +15,7 @@ const actions: Partial<Record<ErrorCode, readonly string[]>> = {
   ],
   INPUT_INVALID: ["Check the name, address, and arguments."],
   HOST_TRUST_REQUIRED: [
-    "Verify the fingerprint in Connect, then approve or cancel.",
+    "Verify the fingerprint in Servers, then approve or cancel.",
   ],
   HOST_KEY_CHANGED: ["Check the connection settings and saved fingerprint."],
   CONNECT_TIMEOUT: ["Check the address and port, then reconnect."],
@@ -25,9 +25,9 @@ const actions: Partial<Record<ErrorCode, readonly string[]>> = {
   AUTH_UNSUPPORTED: ["Choose another authentication method or a supported key."],
   SECRET_UNAVAILABLE: ["Enter your credentials again or turn off credential storage."],
   SFTP_UNAVAILABLE: ["Check the connection details."],
-  OS_UNSUPPORTED: ["Check the detected OS in Connect."],
+  OS_UNSUPPORTED: ["Check the detected OS in Servers."],
   OS_UNKNOWN: [
-    "In Connect, confirm Ubuntu 24.04 for this session or continue in read-only mode.",
+    "In Servers, confirm Ubuntu 24.04 for this session or continue in read-only mode.",
   ],
   PATH_UNSUPPORTED: ["Choose a different name or skip this item."],
   PERMISSION_DENIED: ["Check the destination path or cancel the request."],

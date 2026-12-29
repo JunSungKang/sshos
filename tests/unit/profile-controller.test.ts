@@ -286,3 +286,28 @@ describe("named profile bridge and key picker authority", () => {
     await expect(gate.run(0, async () => true)).rejects.toThrow("IPC_DENIED");
   });
 });
+
+it("persists visibility without changing profile identity, secrets or registration order", async () => {
+  const f = await fixture();
+  const profile = await f.repo.create(draft);
+  const id = profile.id;
+  const set = (hidden: boolean) => f.controller.handle("profile:setHidden", { id, hidden });
+  await expect(f.controller.handle("profile:setHidden", { id, hidden: 1 })).rejects.toThrow();
+  await expect(f.controller.handle("profile:setHidden", {
+    id: crypto.randomUUID(), hidden: true,
+  })).rejects.toThrow("PROFILE_NOT_FOUND");
+  await expect(f.controller.handle("profile:create", {
+    ...draft, lastConnectedAt: 1,
+  })).rejects.toThrow();
+  await set(true);
+  await f.repo.update(id, { ...draft, name: "Renamed" }, () => false);
+  const reopened = await StateRepository.open(join(f.root, "data"));
+  expect(reopened.snapshot().profiles).toEqual([
+    { ...profile, name: "Renamed", hiddenFromSidebar: true },
+  ]);
+  await set(false);
+  f.busy();
+  await expect(set(true)).rejects.toThrow("PROFILE_BUSY");
+  expect(f.controller.list()[0]?.hiddenFromSidebar).toBe(false);
+  expect(f.controller.writing).toBe(false);
+});

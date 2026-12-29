@@ -25,7 +25,7 @@ import {
 } from "../../../shared/windows";
 import type { RuntimeSnapshot } from "../../../shared/contracts";
 import type { SessionView } from "../../../shared/session-contracts";
-import { ProfileManager } from "../connections/ProfileManager";
+import { ProfileManager, useServerLibrary } from "../connections/ProfileManager";
 import { useServerConnections } from "../connections/use-server-connections";
 import { ServerWorkspaces } from "../connections/ServerWorkspaces";
 import { connectionStatusLabel } from "../connections/connection-status";
@@ -49,7 +49,7 @@ import {
 
 const labels: Record<WindowKind, string> = {
   home: "Home",
-  connections: "Connect",
+  connections: "Servers",
   files: "Files",
   text: "Text",
   image: "Image",
@@ -143,18 +143,27 @@ export function DesktopShell({
   const [notice, setNotice] = useState("");
   const connections = useServerConnections(setNotice);
   const { sessions } = connections;
+  const library = useServerLibrary(
+    connections.profiles, sessions, connections.refresh,
+    connections.verifying || connections.starting.size > 0 ||
+      !snapshot || snapshot.storage.status === "unavailable",
+    setNotice,
+  );
   useEffect(() => {
     if (snapshot && snapshot.powerSequence > 0)
       setNotice("Connections were closed before sleep. Reconnect to the server.");
   }, [snapshot?.powerSequence]);
+  // A saved server can be selected before its first session exists.
+  const probeId = sessions.some((s) => s.serverId === activeServer && s.sessionToken)
+    ? activeServer : null;
   useEffect(() => {
     let alive = true;
     void window.sshOS.session
-      .selectActiveServer(activeServer)
+      .selectActiveServer(probeId)
       .catch(async () => {
         if (!alive) return;
         await window.sshOS.session.selectActiveServer(null).catch(() => {});
-        if (alive && activeServer)
+        if (alive && probeId)
           setNotice(
             "Could not start measuring the active server's response time. Select the server again.",
           );
@@ -162,7 +171,7 @@ export function DesktopShell({
     return () => {
       alive = false;
     };
-  }, [activeServer]);
+  }, [probeId]);
   const [shellHydrated, setShellHydrated] = useState(false);
   const [preferredTerminal, setPreferredTerminal] = useState<string | null>(
     null,
@@ -443,6 +452,12 @@ export function DesktopShell({
     if (sessions.length) initialSessionBatch.current = false;
   }, [sessions]);
   const selected = sessions.find((row) => row.serverId === activeServer);
+  const selectedProfile = connections.profiles.find((p) => p.id === activeServer);
+  useEffect(() => {
+    if (activeServer && connections.loaded &&
+        !connections.profiles.some((p) => p.id === activeServer && !p.hiddenFromSidebar))
+      setActiveServer(null);
+  }, [activeServer, connections.profiles, connections.loaded]);
   const selectServer = (id: string | null) => {
     modeRequest.current++;
     setPreferredTerminal(null);
@@ -589,7 +604,6 @@ export function DesktopShell({
         <nav aria-label="Main navigation">
           {(
             [
-              ["connections", "Connect"],
               ["files", "sFTP"],
               ["settings", "Settings"],
             ] as const
@@ -607,7 +621,9 @@ export function DesktopShell({
           ))}
         </nav>
         <ServerWorkspaces
-          sessions={sessions}
+          library={library}
+          manage={() => void openPanel("connections")}
+          managing={panel === "connections"}
           selectedId={activeServer}
           select={selectServer}
           power={connections.power}
@@ -615,7 +631,9 @@ export function DesktopShell({
         />
         <div className="sidebar-status">
           <span>
-            {selected ? connectionStatusLabel(selected.status) : "Waiting for connection"}
+            {selected ? connectionStatusLabel(selected.status) : selectedProfile
+              ? selectedProfile.lastConnectedAt ? "Disconnected" : "Not connected"
+              : "Waiting for connection"}
           </span>
           {selected?.status === "connected" && (
             <ProbeStatus
@@ -648,7 +666,9 @@ export function DesktopShell({
         style={{ zoom: displayMode === "desktop" && (!panel || panel === "files") ? (preferences?.desktopScale ?? 90) / 100 : 1 }}>
         {!selected && (
           <p className="workspace-empty">
-            Open Connect to connect to a server.
+            {selectedProfile
+              ? `Press the power button beside ${selectedProfile.name} to connect.`
+              : "Choose a server and press its power button to connect."}
           </p>
         )}
         {displayMode === "console" &&
@@ -886,13 +906,8 @@ export function DesktopShell({
               ) : row.kind === "connections" ? (
                 <ProfileManager
                   selectServer={selectServer}
-                  sessions={sessions}
+                  library={library}
                   connect={connections.prompt}
-                  visible={panel === "connections"}
-                  disabled={
-                    connections.verifying || connections.starting.size > 0 ||
-                    !snapshot || snapshot.storage.status === "unavailable"
-                  }
                 />
               ) : row.kind === "settings" ? (
                 <SettingsPane
@@ -963,6 +978,7 @@ export function DesktopShell({
         </div>
       </div>
       </div>
+      {library.dialog}
       {connections.dialogs}
       {windowList && (
         <WindowList

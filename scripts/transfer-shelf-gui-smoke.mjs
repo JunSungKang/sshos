@@ -64,7 +64,16 @@ try {
   await page.getByTestId("engine-state").filter({ hasText: "Connection engine ready" }).waitFor();
   const cardA = await connect(page, "개발 서버", servers[0].port);
   const cardB = await connect(page, "자료 서버", servers[1].port);
+  // Registration produces a row before SSH is ready. Wait for both
+  // actual power lights and the final recency order before starting the drag.
+  for (const card of [cardA, cardB]) {
+    await expect(card.locator("..").locator(".workspace-power")).toHaveAttribute("data-power", "on");
+  }
+  await expect(page.locator(".sidebar .server-workspace").first()).toHaveAttribute(
+    "data-server-id", await cardB.getAttribute("data-server-id"),
+  );
   await cardA.click();
+  await expect(cardA).toHaveAttribute("aria-pressed", "true");
 
   const desktop = page.locator(".desktop-home:visible");
   await desktop.getByRole("listitem").filter({ hasText: origin }).dragTo(cardB);

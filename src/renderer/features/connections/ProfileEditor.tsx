@@ -7,22 +7,24 @@ import { ServerGlyph } from "./ServerGlyph";
 export function ProfileEditor({
   profile,
   identityLocked,
+  copy,
   disabled,
   save,
   close,
 }: {
   profile: ProfileView | null;
   identityLocked: boolean;
+  copy?: ProfileView;
   disabled: boolean;
   save(draft: ProfileDraft): Promise<void>;
   close(): void;
 }) {
   const [draft, setDraft] = useState<ProfileDraft>(() => ({
-    name: profile?.name ?? "",
-    host: profile?.host ?? "",
-    port: profile?.port ?? 22,
-    username: profile?.username ?? "",
-    authentication: profile?.authentication ?? "password",
+    name: copy ? Array.from(copy.name).slice(0, 57).join("") + " (copy)" : profile?.name ?? "",
+    host: (profile ?? copy)?.host ?? "",
+    port: (profile ?? copy)?.port ?? 22,
+    username: (profile ?? copy)?.username ?? "",
+    authentication: (profile ?? copy)?.authentication ?? "password",
   }));
   const [keyName, setKeyName] = useState(profile?.keyFilename ?? "");
   const [error, setError] = useState("");
@@ -75,7 +77,7 @@ export function ProfileEditor({
         </span>
         <div>
           <h2>{profile ? "Edit connection settings" : "Add a server"}</h2>
-          <p>Save the connection details to connect later.</p>
+          <p>{copy ? "Credentials are not copied. Select the private key again if required." : "Save the connection details to connect later."}</p>
         </div>
         <button
           type="button"

@@ -980,6 +980,7 @@ async function main(): Promise<void> {
     "profile:create",
     "profile:update",
     "profile:delete",
+    "profile:setHidden",
     "profile:pickKey",
   ]) {
     ipcMain.handle(action, async (event, payload: unknown) => {

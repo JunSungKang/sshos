@@ -589,3 +589,27 @@ it("expires/rejects trust challenges without forwarding authentication or changi
   f.controller.engineStopped();
   expect(f.controller.challenges()).toEqual([]);
 });
+
+it("restores hidden profiles only on success and preserves timestamp across edits and restart", async () => {
+  const f = await fixture();
+  const id = f.profile.id;
+  await f.repo.store.update((state) => ({
+    ...state!, profiles: [{ ...f.profile, hiddenFromSidebar: true }],
+  }));
+  const input = { password: "fixture", saveSecret: false };
+  await f.controller.connect(id, input);
+  const current = f.repo.snapshot().profiles[0]!;
+  expect(current.lastConnectedAt).toBeGreaterThan(0);
+  expect(current.hiddenFromSidebar).toBeUndefined();
+  await f.controller.disconnect(id);
+  await f.repo.update(id, {
+    name: "New name", host: current.host, port: current.port,
+    username: current.username, authentication: "password",
+  }, () => false);
+  const reopened = await StateRepository.open(resolve(f.root, "data"));
+  expect(reopened.snapshot().profiles[0]?.lastConnectedAt).toBe(current.lastConnectedAt);
+  expect(reopened.snapshot().encryptedSecrets).toEqual([]);
+  vi.spyOn(Date, "now").mockReturnValue(current.lastConnectedAt! - 2000);
+  await f.controller.connect(id, input);
+  expect(f.repo.snapshot().profiles[0]?.lastConnectedAt).toBe(current.lastConnectedAt! + 1);
+});

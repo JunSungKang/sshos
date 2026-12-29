@@ -1,12 +1,7 @@
-import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
-import { errorCodeOf } from "../../../shared/errors";
+import { useState } from "react";
+import { errorCodeOf, userMessage } from "../../../shared/errors";
 import { ErrorPanel } from "../../ErrorPanel";
-import {
-  profileViewSchema,
-  type ProfileDraft,
-  type ProfileView,
-} from "../../../shared/models";
+import type { ProfileDraft, ProfileView } from "../../../shared/models";
 import type { SessionView } from "../../../shared/session-contracts";
 import { ProfileEditor } from "./ProfileEditor";
 import { ProfileCard } from "./ProfileCard";
@@ -16,97 +11,100 @@ import "./connections.css";
 const profileTarget = (profile: ProfileView) =>
   `${profile.name} | ${profile.username}@${profile.host}:${profile.port}`;
 
-export function ProfileManager({
-  disabled,
-  selectServer,
-  sessions,
-  connect,
-  visible,
-}: {
-  disabled: boolean;
-  selectServer(id: string): void;
-  sessions: SessionView[];
-  connect(input: { profile: ProfileView; onError(error: unknown): void }): void;
-  visible: boolean;
-}) {
-  const [profiles, setProfiles] = useState<ProfileView[]>([]);
-  const [editor, setEditor] = useState<{ profile: ProfileView | null } | null>(
-    null,
-  );
+export function useServerLibrary(
+  profiles: ProfileView[],
+  sessions: SessionView[],
+  refresh: () => Promise<SessionView[]>,
+  unavailable: boolean,
+  notify: (message: string) => void,
+) {
+  const [editor, setEditor] = useState<{ profile: ProfileView | null; copy?: ProfileView }>();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorTarget, setErrorTarget] = useState<string | null>(null);
   const report = (value: unknown, target: string | null) => {
     setError(errorCodeOf(value));
     setErrorTarget(target);
+    notify(userMessage(errorCodeOf(value)));
   };
-  const [busy, setBusy] = useState(false);
-  const profileRead = useRef(0);
-  const refresh = async () => {
-    const request = ++profileRead.current;
-    const rows = (await window.sshOS.profile.list()).map((row) =>
-      profileViewSchema.parse(row),
-    );
-    if (request === profileRead.current) setProfiles(rows);
-  };
-  useEffect(() => {
-    if (!disabled && visible)
-      void refresh().catch((e) => report(e, "Saved connection profiles"));
-  }, [disabled, visible]);
+  const disabled = unavailable || busy;
   const save = async (draft: ProfileDraft) => {
     setBusy(true);
     setError("");
     try {
-      if (editor?.profile)
-        await window.sshOS.profile.update(editor.profile.id, draft);
+      if (editor?.profile) await window.sshOS.profile.update(editor.profile.id, draft);
       else await window.sshOS.profile.create(draft);
-      // The write ACK is final. A list-read failure must not keep a successful
-      // create dialog open and encourage duplicate submission.
+      // A successful write must never be retried on a failed refresh.
       await refresh().catch((e) => report(e, "Saved connection profiles"));
     } finally {
       setBusy(false);
     }
   };
-  const disconnect = (profile: ProfileView) => {
+  const change = async (profile: ProfileView, run: () => Promise<void>) => {
+    if (disabled) return;
     setBusy(true);
     setError("");
-    void window.sshOS.session
-      .disconnect(profile.id)
-      .catch((e) => report(e, profileTarget(profile)))
-      .finally(() => setBusy(false));
+    try {
+      await run();
+      await refresh();
+    } catch (e) {
+      report(e, profileTarget(profile));
+    } finally {
+      setBusy(false);
+    }
   };
   const remove = (profile: ProfileView) => {
-    if (
-      !window.confirm(
-        `Delete the local profile for ${profile.name}? Remote files will be preserved.`,
-      )
-    )
-      return;
-    setBusy(true);
-    setError("");
-    void window.sshOS.profile
-      .delete(profile.id)
-      .then(refresh)
-      .catch((e) => report(e, profileTarget(profile)))
-      .finally(() => setBusy(false));
+    if (window.confirm(`Delete the local profile for ${profile.name}? Remote files will be preserved.`))
+      void change(profile, () => window.sshOS.profile.delete(profile.id));
   };
-  const host = document.getElementById("root") ?? document.body;
+  const dialog = editor && (
+    <ProfileEditor
+      profile={editor.profile}
+      {...(editor.copy ? { copy: editor.copy } : {})}
+      disabled={unavailable}
+      identityLocked={sessions.some((s) =>
+        s.serverId === editor.profile?.id && hasLiveConnection(s.status))}
+      save={save}
+      close={() => setEditor(undefined)}
+    />
+  );
+  return {
+    profiles, sessions, refresh, disabled, dialog, error, errorTarget, report, setError, remove,
+    add: () => setEditor({ profile: null }),
+    edit: (profile: ProfileView) => setEditor({ profile }),
+    duplicate: (copy: ProfileView) => setEditor({ profile: null, copy }),
+    setHidden: (profile: ProfileView, hidden: boolean) =>
+      void change(profile, () => window.sshOS.profile.setHidden(profile.id, hidden)),
+    disconnect: (profile: ProfileView) =>
+      void change(profile, () => window.sshOS.session.disconnect(profile.id)),
+  };
+}
+
+export type ServerLibrary = ReturnType<typeof useServerLibrary>;
+
+export function ProfileManager({ library, selectServer, connect }: {
+  library: ServerLibrary;
+  selectServer(id: string): void;
+  connect(input: { profile: ProfileView; onError(error: unknown): void }): void;
+}) {
+  const { profiles, sessions, disabled, error, errorTarget, setError, refresh,
+    report, disconnect, remove } = library;
   return (
-    <section className="connection-library" aria-label="Connection manager">
+    <section className="connection-library" aria-label="Server manager">
       <div className="connection-library-heading">
         <div>
-          <span className="connection-eyebrow">CONNECT</span>
           <h2>
-            My servers{" "}
+            Servers{" "}
             <span>
               {profiles.length}
               <small> / 10</small>
             </span>
           </h2>
-          <p>Connect to a saved server or open its workspace.</p>
+          <p>Manage saved servers and sidebar shortcuts.</p>
         </div>
         <div className="connection-library-actions">
           <button
-            disabled={disabled || busy}
+            disabled={disabled}
             onClick={() => {
               setError("");
               void refresh().catch((e) => report(e, "Saved connection profiles"));
@@ -116,10 +114,10 @@ export function ProfileManager({
           </button>
           <button
             className="primary"
-            disabled={disabled || busy || profiles.length >= 10}
+            disabled={disabled || profiles.length >= 10}
             onClick={() => {
               setError("");
-              setEditor({ profile: null });
+              library.add();
             }}
           >
             <span aria-hidden="true">＋</span> Add server
@@ -138,8 +136,8 @@ export function ProfileManager({
           </p>
           <button
             className="primary"
-            disabled={disabled || busy}
-            onClick={() => setEditor({ profile: null })}
+            disabled={disabled}
+            onClick={() => library.add()}
           >
             Add first server
           </button>
@@ -151,7 +149,7 @@ export function ProfileManager({
               key={profile.id}
               profile={profile}
               session={sessions.find((row) => row.serverId === profile.id)}
-              disabled={disabled || busy}
+              disabled={disabled}
               connect={() => {
                 setError("");
                 connect({ profile, onError: (e) => report(e, profileTarget(profile)) });
@@ -160,9 +158,10 @@ export function ProfileManager({
               open={() => selectServer(profile.id)}
               edit={() => {
                 setError("");
-                setEditor({ profile });
+                library.edit(profile);
               }}
               remove={() => remove(profile)}
+              restore={() => library.setHidden(profile, false)}
               confirmOS={() => {
                 const session = sessions.find(
                   (row) => row.serverId === profile.id,
@@ -176,24 +175,6 @@ export function ProfileManager({
           ))}
         </div>
       )}
-      {editor &&
-        createPortal(
-          <ProfileEditor
-            profile={editor.profile}
-            disabled={disabled}
-            identityLocked={Boolean(
-              editor.profile &&
-                sessions.some(
-                  (row) =>
-                    row.serverId === editor.profile!.id &&
-                    hasLiveConnection(row.status),
-                ),
-            )}
-            save={save}
-            close={() => setEditor(null)}
-          />,
-          host,
-        )}
     </section>
   );
 }

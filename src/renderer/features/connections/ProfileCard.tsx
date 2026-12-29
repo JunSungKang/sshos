@@ -16,6 +16,7 @@ export function ProfileCard({
   edit,
   remove,
   confirmOS,
+  restore,
 }: {
   profile: ProfileView;
   session: SessionView | undefined;
@@ -26,6 +27,7 @@ export function ProfileCard({
   edit(): void;
   remove(): void;
   confirmOS(): void;
+  restore(): void;
 }) {
   const active = hasLiveConnection(session?.status);
   const connected = session?.status === "connected";
@@ -45,10 +47,20 @@ export function ProfileCard({
     >
       <div className="profile-card-top">
         <h3 title={profile.name}>{profile.name}</h3>
+        {profile.hiddenFromSidebar && (
+          <button className="profile-restore" disabled={disabled} onClick={restore}
+            title="Show in sidebar" aria-label="Show in sidebar">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none"
+              stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="M2 10Q10-2 18 10Q10 22 2 10ZM3 3l14 14" />
+            </svg>
+          </button>
+        )}
         <span className="connection-badge">
           <i className="connection-dot" />
           {session && target["data-relay-ready"]
             ? "Copy here"
+            : !session && !profile.lastConnectedAt ? "Not connected"
             : connectionStatusLabel(session?.status)}
         </span>
       </div>

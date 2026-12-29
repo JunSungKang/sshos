@@ -90,7 +90,7 @@ try{
  });
  await chooseText('Insert file at cursor…','late-file-input');
  await page.waitForFunction(() => typeof window.__releaseViewerRead === 'function');
- await page.getByRole('button',{name:'Connect',exact:true}).click();
+ await page.getByRole('button',{name:'Servers',exact:true}).click();
  await page.getByRole('button',{name:'Add server',exact:true}).click();
  const profileDialog = page.getByRole('dialog',{name:'Add server',exact:true});
  const otherInput = profileDialog.getByRole('textbox',{name:'Server name',exact:true});

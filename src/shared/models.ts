@@ -28,8 +28,14 @@ export const profileInputSchema = z
     secretId: z.uuid().optional(),
   })
   .strict();
+// Optional metadata keeps profiles written before Beta 4 readable. These
+// fields never belong to renderer-provided registration or edit drafts.
+const sidebarFields = {
+  lastConnectedAt: z.int().positive().optional(),
+  hiddenFromSidebar: z.boolean().optional(),
+};
 export const profileSchema = profileInputSchema
-  .extend({ id: z.uuid() })
+  .extend({ id: z.uuid(), ...sidebarFields })
   .strict();
 export type Profile = z.infer<typeof profileSchema>;
 export type ProfileInput = z.infer<typeof profileInputSchema>;
@@ -42,6 +48,7 @@ export const profileViewSchema = profileInputSchema
   .omit({ keyPath: true, secretId: true })
   .extend({
     id: z.uuid(),
+    ...sidebarFields,
     keyFilename: z.string().max(4096).nullable(),
     hasSavedSecret: z.boolean(),
   })

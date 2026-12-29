@@ -246,6 +246,8 @@ contextBridge.exposeInMainWorld(
     }),
     profile: Object.freeze({
       list: () => ipcRenderer.invoke("profile:list"),
+      setHidden: (id: string, hidden: boolean) =>
+        ipcRenderer.invoke("profile:setHidden", { id, hidden }),
       create: (input: unknown) => ipcRenderer.invoke("profile:create", input),
       update: (id: string, input: unknown) =>
         ipcRenderer.invoke("profile:update", { id, input }),

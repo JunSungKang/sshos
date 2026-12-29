@@ -107,7 +107,16 @@ try {
   const sidebar = page.getByRole("region", { name: "Server workspaces" });
   const cardA = sidebar.locator(`button[data-server-id="${ids[0]}"]`);
   const cardB = sidebar.locator(`button[data-server-id="${ids[1]}"]`);
+  // Registration produces a row before SSH is ready. Wait for both
+  // actual power lights and the final recency order before starting the drag.
+  for (const card of [cardA, cardB]) {
+    await expect(card.locator("..").locator(".workspace-power")).toHaveAttribute("data-power", "on");
+  }
+  await expect(page.locator(".sidebar .server-workspace").first()).toHaveAttribute(
+    "data-server-id", await cardB.getAttribute("data-server-id"),
+  );
   await cardA.click();
+  await expect(cardA).toHaveAttribute("aria-pressed", "true");
   const origin = page.getByRole("listitem").filter({ hasText: "source.bin" });
   const dialog = page.getByRole("dialog", { name: "Copy to another server" });
   await origin.focus();

@@ -85,7 +85,7 @@ try {
   });
   let page = await launch();
   await page.setViewportSize({ width: 1120, height: 760 });
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("button", { name: "Servers", exact: true }).click();
   const register = page.getByRole("button", { name: "Add server", exact: true });
   await register.scrollIntoViewIfNeeded();
   await expect(register).toBeInViewport({ ratio: 1 });
