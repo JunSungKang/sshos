@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { useModalDialog } from "./use-modal-dialog";
 import type { ProfileView } from "../shared/models";
 import type {
   HostChallenge,
@@ -17,12 +18,7 @@ export function ConnectionPrompt({
   const [value, setValue] = useState("");
   const [save, setSave] = useState(false);
   const [saved, setSaved] = useState(profile.hasSavedSecret);
-  const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = box.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  const box = useModalDialog();
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const input: SessionCredentials = { saveSecret: save };
@@ -121,12 +117,7 @@ export function HostTrustPrompt({
   reject(): void;
   busy: boolean;
 }) {
-  const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = box.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  const box = useModalDialog();
   return (
     <dialog
       ref={box}

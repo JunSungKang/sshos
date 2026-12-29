@@ -556,9 +556,13 @@ try {
   await power.hover();
   await expect(power.locator(".workspace-hint")).toBeVisible();
   await expect(power.locator(".workspace-hint")).toHaveText("Disconnect");
+  const switchNode = await power.elementHandle();
+  await expect(power).toHaveAttribute("aria-pressed", "true");
   await power.click();
   await expect(idle.locator(".server-workspace")).toHaveAttribute("data-state", "disconnected");
-  await expect(power).toHaveCount(0);
+  const reconnect = idle.getByRole("button", { name: /^Reconnect to / });
+  await expect(reconnect).toBeVisible();
+  await expect(reconnect).toHaveAttribute("aria-pressed", "false");
   await expect(idle.locator(".server-workspace")).toContainText("Disconnected");
   await expect(workspaces).toHaveAttribute("data-selected-server", firstId);
   await expect(workspaces.locator(`[data-server-id="${firstId}"]`)).toHaveAttribute("data-state", "connected");
@@ -571,6 +575,79 @@ try {
   await page.locator(".console-workspace:visible .xterm-helper-textarea").focus();
   await page.keyboard.type("still-here");
   await expect.poll(() => Buffer.concat(inputs).toString()).toBe(sent + "still-here");
+  // Turn the same button back on from Console. No navigation, reused
+  // password, cross-server input or new PTY is required.
+  const control = idle.locator(".workspace-power");
+  const actualState = () => page.evaluate(async (id) =>
+    (await window.sshOS.session.list()).sessions.find((row) => row.serverId === id), secondId);
+  const oldGeneration = (await actualState()).generation;
+  const beforeLogin = fixture.metrics.authenticationRequests;
+  const login = page.locator("dialog[open]").filter({
+    has: page.getByRole("heading", {name:"Connect to 운영 서버", exact:true}),
+  });
+  const enterPassword = async (password, save = false) => {
+    const field = login.getByLabel("Password", {exact:true});
+    await expect(field).toHaveValue("");
+    await field.fill(password);
+    if (save) await login.getByLabel("Store credentials using OS encryption").check();
+    await login.getByRole("button", {name:"Connect", exact:true}).click();
+  };
+  const captureRail = async (state) => {
+    await page.mouse.move(500, 300);
+    await page.locator(".sidebar").screenshot({
+      path: join(pictures, "power-" + state + ".png"), animations: "disabled",
+    });
+  };
+  await captureRail("off");
+  await expect(reconnect).toHaveAttribute("data-power", "off");
+  await reconnect.focus();
+  await expect(control.locator(".workspace-hint")).toHaveText("Reconnect");
+  await expect(control.locator(".workspace-hint")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(login).toBeVisible();
+  await expect(library).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(reconnect).toBeFocused();
+  assert.equal(fixture.metrics.authenticationRequests, beforeLogin);
+  await reconnect.click();
+  await enterPassword("wrong-test-only");
+  await expect(control).toHaveAttribute("data-power", "failed");
+  await expect(workspaces).toHaveAttribute("data-selected-server", firstId);
+  await expect(idle.locator(".server-workspace")).toContainText("Connection failed");
+  // Emulate only the vault adapter in this isolated process.
+  await application.evaluate(({safeStorage}) => {
+    safeStorage.isAsyncEncryptionAvailable = async () => true;
+    safeStorage.encryptStringAsync = async () => Buffer.from("test-ciphertext-only");
+    safeStorage.decryptStringAsync = async () => ({result:"test-only",shouldReEncrypt:false});
+  });
+  await reconnect.press("Space");
+  await enterPassword("test-only", true);
+  await expect(control).toHaveAttribute("data-power", "on");
+  await expect(power).toHaveAttribute("aria-pressed", "true");
+  await expect(workspaces).toHaveAttribute("data-selected-server", secondId);
+  assert.ok((await actualState()).generation > oldGeneration);
+  await expect.poll(async () => (await profiles()).find(p => p.id === secondId).hasSavedSecret).toBe(true);
+  await captureRail("on");
+  await page.getByRole("button", { name: "Desktop", exact: true }).click();
+  await expect(page.locator(".desktop-home:visible").getByText("readme.txt", {exact:true})).toBeVisible();
+  await power.click();
+  await expect(control).toHaveAttribute("data-power", "off");
+  const beforeQuickStart = fixture.metrics.authenticationRequests;
+  // An accidental double press must not create two connections or switch off again.
+  await reconnect.dblclick();
+  await expect(control).toHaveAttribute("data-power", "on");
+  await expect(library).toBeHidden();
+  await expect(login).toHaveCount(0);
+  await expect(page.locator(".desktop-home:visible").getByText("readme.txt", {exact:true})).toBeVisible();
+  assert.equal(fixture.metrics.authenticationRequests, beforeQuickStart + 1);
+  assert.ok(await switchNode.evaluate(node => node.isConnected));
+  assert.equal(fixture.metrics.shells, 1);
+  assert.equal(Buffer.concat(inputs).toString(), sent + "still-here");
+  await select(firstId);
+  await page.getByRole("button", {name:"Console",exact:true}).click();
+  await expect(page.locator(".console-workspace:visible")).toHaveAttribute(
+    "data-terminal-window-id", terminalId,
+  );
   const report = {
     status: "pass",
     layouts,
@@ -591,6 +668,8 @@ try {
       "active identity fields locked",
       "card opens existing workspace and mode is retained",
       "sidebar disconnect skips idle prompts and preserves the other live terminal",
+      "one stable power button covers disconnect, cancel, failed sign-in, retry and saved sign-in",
+      "fresh SSH generation, no duplicate authentication, PTY replay or input to a different server",
     ],
     limitation:
       "Current-host Electron and owned loopback SSH; native file picker replaced in test main. No supported-native-target or real Ubuntu acceptance claim.",

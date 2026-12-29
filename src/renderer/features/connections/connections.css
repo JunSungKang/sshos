@@ -423,25 +423,82 @@
   position: relative;
   flex-shrink: 0;
 }
-#root .workspace-row:has(.workspace-disconnect) strong {
-  padding-right: 27px;
+#root .workspace-row .workspace-server-copy strong {
+  padding-right: 30px;
 }
-#root .workspace-row .workspace-disconnect {
+#root .workspace-row .workspace-power {
+  --lamp: #acb0b5;
+  --halo: transparent;
   position: absolute;
   top: 5px;
-  right: 4px;
+  right: 5px;
   display: grid;
   place-items: center;
-  width: 28px;
-  min-height: 28px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
   margin: 0;
   padding: 0;
-  background: transparent;
-  color: var(--text);
+  border: 1px solid #17191c;
+  border-radius: 50%;
+  color: var(--lamp);
+  background: linear-gradient(155deg, #44464a, #242528 72%);
+  box-shadow: inset 0 1px 1px #ffffff40, 0 2px 3px #0005, 0 0 8px var(--halo);
+  transition: color 160ms ease, box-shadow 160ms ease;
 }
-#root .workspace-disconnect:is(:hover, :focus-visible) {
-  color: var(--danger-text);
-  background: var(--danger-background);
+#root .workspace-power::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px solid #ffffff21;
+  border-radius: inherit;
+}
+#root .workspace-power svg {
+  filter: drop-shadow(0 0 3px var(--halo));
+}
+#root .workspace-power[data-power="on"] {
+  --lamp: #86ffbe;
+  --halo: #3beb9366;
+  background: radial-gradient(circle, #224234, #13261e);
+}
+#root .workspace-power[data-power="on"]::before {
+  border-color: #75efaaad;
+  box-shadow: inset 0 0 4px #60ff9d44;
+}
+#root .workspace-power[data-power="failed"] {
+  --lamp: #ffab98;
+}
+#root .workspace-power[aria-busy="true"] {
+  --lamp: #ffce72;
+  --halo: #ffb32d44;
+}
+#root .workspace-power[aria-busy="true"]::before {
+  border-color: #ffce7233;
+  border-top-color: var(--lamp);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root .workspace-power[aria-busy="true"]::before {
+    animation: power-turn 900ms linear infinite;
+  }
+}
+@keyframes power-turn {
+  to { transform: rotate(1turn); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .workspace-row .workspace-power { transition: none; }
+}
+#root .workspace-row .workspace-power[aria-disabled="true"] {
+  cursor: progress;
+}
+#root .workspace-row .workspace-power[aria-disabled="false"]:hover {
+  border-color: var(--lamp);
+}
+#root .workspace-row .workspace-power[aria-disabled="false"]:active {
+  box-shadow: inset 0 2px 5px #000a;
+}
+#root .workspace-row .workspace-power:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
 }
 #root .workspace-hint {
   position: absolute;

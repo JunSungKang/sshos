@@ -8,12 +8,14 @@ export function ServerWorkspaces({
   sessions,
   selectedId,
   select,
-  disconnect,
+  power,
+  starting,
 }: {
   sessions: SessionView[];
   selectedId: string | null;
   select(id: string | null): void;
-  disconnect(id: string): Promise<void>;
+  power(row: SessionView): Promise<void>;
+  starting: ReadonlySet<string>;
 }) {
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -26,7 +28,7 @@ export function ServerWorkspaces({
       data-selected-server={selectedId ?? ""}
     >
       <div className="server-workspaces-heading">
-        <h2>Connected servers</h2>
+        <h2>Server sessions</h2>
         <button
           className="workspace-clear"
           aria-label="Deselect server"
@@ -54,7 +56,8 @@ export function ServerWorkspaces({
               selected={row.serverId === selectedId}
               buttonRef={row.serverId === selectedId ? current : null}
               select={select}
-              disconnect={disconnect}
+              power={power}
+              starting={starting.has(row.serverId)}
             />
           ))}
         </div>
@@ -68,19 +71,31 @@ function WorkspaceButton({
   selected,
   buttonRef,
   select,
-  disconnect,
+  power,
+  starting,
 }: {
   row: SessionView;
   selected: boolean;
   buttonRef: Ref<HTMLButtonElement>;
   select(id: string): void;
-  disconnect(id: string): Promise<void>;
+  power(row: SessionView): Promise<void>;
+  starting: boolean;
 }) {
   const endpoint = `${row.username}@${row.host}:${row.port}`;
   const target = useRelayDropTarget(row);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"starting" | "stopping" | null>(null);
   const live = hasLiveConnection(row.status);
-  const busy = pending || row.status === "disconnecting";
+  const on = row.status === "connected" && row.sessionToken !== null;
+  const stopping = pending === "stopping" || row.status === "disconnecting";
+  const opening = !on && (live || starting || pending === "starting");
+  const state = stopping ? "stopping" : on ? "on" : opening ? "starting"
+    : row.status === "failed" ? "failed" : "off";
+  const busy = !!pending || stopping || (opening && !live);
+  const label = live ? "Disconnect" : "Reconnect";
+  const hint = stopping ? "Disconnecting…" : opening && busy ? "Connecting…" : label;
+  const status = stopping ? "Disconnecting"
+    : opening && (!live || row.status === "connected") ? "Connecting"
+    : connectionStatusLabel(row.status);
   return (
     <div className="workspace-row">
       <button
@@ -91,7 +106,7 @@ function WorkspaceButton({
         data-state={row.status}
         aria-pressed={selected}
         aria-label={`${row.serverName} · ${endpoint} workspace`}
-        title={`${row.serverName}\n${endpoint}\n${connectionStatusLabel(row.status)}`}
+        title={`${row.serverName}\n${endpoint}\n${status}`}
         onClick={() => select(row.serverId)}
       >
         <span className="workspace-server-copy">
@@ -101,33 +116,39 @@ function WorkspaceButton({
             <i className="connection-dot" />
             {target["data-relay-ready"]
               ? "Copy here"
-              : connectionStatusLabel(row.status)}
+              : status}
           </small>
         </span>
       </button>
-      {live && (
-        <button
-          type="button"
-          className="workspace-disconnect"
-          aria-label={`Disconnect from ${row.serverName} · ${endpoint}`}
-          disabled={busy}
-          aria-busy={busy}
-          onClick={async () => {
-            if (busy) return;
-            setPending(true);
-            try {
-              await disconnect(row.serverId);
-            } finally {
-              setPending(false);
-            }
-          }}
-        >
-          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0" />
-          </svg>
-          <span className="workspace-hint">{busy ? "Disconnecting…" : "Disconnect"}</span>
-        </button>
-      )}
+      <button
+        type="button"
+        className="workspace-power"
+        data-power={state}
+        aria-label={`${live ? "Disconnect from" : "Reconnect to"} ${row.serverName} · ${endpoint}`}
+        aria-description={status}
+        aria-pressed={on}
+        aria-disabled={busy}
+        aria-busy={stopping || opening}
+        onKeyDown={(event) => {
+          if (event.repeat && (event.key === "Enter" || event.key === " "))
+            event.preventDefault();
+        }}
+        onClick={async (event) => {
+          if (busy || event.detail > 1) return;
+          setPending(live ? "stopping" : "starting");
+          try {
+            await power(row);
+          } finally {
+            setPending(null);
+          }
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
+          fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          <path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0" />
+        </svg>
+        <span className="workspace-hint" aria-hidden="true">{hint}</span>
+      </button>
     </div>
   );
 }
