@@ -36,17 +36,33 @@ try{
  // A power cycle must respect deletion of a saved credential or a host pin.
  const powerFor = id => page.locator(".workspace-row")
    .filter({has:page.locator(`[data-server-id="${id}"]`)}).locator(".workspace-power");
- async function signInFromRail(id) {
+ async function signInFromRail(id, save = false) {
    const power = powerFor(id);
    await expect(power).toHaveAttribute("data-power","off");
    await power.click();
    const ask = page.locator("dialog[open]").filter({has:page.getByLabel("Password",{exact:true})});
    await expect(ask.getByLabel("Use saved credentials")).toHaveCount(0);
    await ask.getByLabel("Password",{exact:true}).fill("test-only");
+   if (save) await ask.getByLabel("Store credentials using OS encryption").check();
    await ask.getByRole("button",{name:"Connect",exact:true}).click();
  }
- await signInFromRail(profileId);
+ await signInFromRail(profileId, true);
+ await expect.poll(()=>page.evaluate(async()=>(await window.sshOS.settings.get()).savedSecrets.length)).toBe(1);
  await expect.poll(()=>page.evaluate(async()=>(await window.sshOS.session.list()).sessions.filter(row=>row.status==='connected').length)).toBe(2);const beforeTrustDelete=fixture.metrics.authenticationRequests;await settings.getByRole('button',{name:'Disconnect and remove fingerprint',exact:true}).click();await expect.poll(()=>page.evaluate(async()=>(await window.sshOS.settings.get()).hostTrust.length)).toBe(0);await expect.poll(()=>page.evaluate(async()=>(await window.sshOS.session.list()).sessions.filter(row=>row.status==='disconnected').length)).toBe(2);assert.equal(fixture.metrics.authenticationRequests,beforeTrustDelete);assert.equal(fixture.metrics.shells,1);await expect(settings.getByText('No saved fingerprints',{exact:true})).toBeVisible();
+ // Holding the power key must never approve a newly opened fingerprint prompt.
+ const pin = page.getByRole("button",{name:"Confirm fingerprint and connect"});
+ await expect(powerFor(profileId)).toHaveAttribute("data-power","off");
+ await powerFor(profileId).focus();
+ await page.keyboard.down("Enter");
+ try {
+   await expect(pin).toBeVisible();
+   await page.keyboard.down("Enter");
+ } finally {
+   await page.keyboard.up("Enter");
+ }
+ await page.locator("dialog[open]").getByRole("button",{name:"Cancel",exact:true}).click({timeout:2000});
+ await expect(powerFor(profileId)).toHaveAttribute("data-power","off");
+ assert.equal(fixture.metrics.authenticationRequests,beforeTrustDelete);
  await signInFromRail(secondId);
  await page.getByRole('button',{name:'Confirm fingerprint and connect'}).waitFor();assert.equal(fixture.metrics.authenticationRequests,beforeTrustDelete);assert.equal((await page.evaluate(()=>window.sshOS.session.list())).challenges.length,1);await page.screenshot({path:join(localPath('evidence'),'d11-settings-renew-trust.png')});
  await expect(powerFor(secondId)).toHaveAttribute('data-power','starting');
@@ -55,5 +71,5 @@ try{
  await expect(powerFor(secondId)).toHaveAttribute('data-power','off');
  assert.equal(fixture.metrics.authenticationRequests,beforeTrustDelete);
  await settings.getByRole('button',{name:'Preview diagnostics',exact:true}).click();const diagnostic=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:'Diagnostics to export',exact:true})});await diagnostic.waitFor();const preview=await diagnostic.locator('pre').innerText();const parsed=JSON.parse(preview);assert.equal(parsed.schemaVersion,1);assert.ok(parsed.logs.length>0);assert.equal(parsed.logs.filter(row=>row.errorCode==='DIRECTORY_SYNC_UNAVAILABLE').length,1);assert.ok(await application.evaluate(({app})=>app.__directorySyncFailures)>1);for(const sentinel of ['SENTINEL_INPUT_SECRET','SENTINEL_OUTPUT_SECRET','SENTINEL_DIRECTORY_SYNC_DETAIL','test-only','test-ciphertext-only','127.0.0.1','fixture','/home/fixture',profileId,secondId])assert.equal(preview.includes(sentinel),false);const exportPath=join(env.SSHOS_RUNTIME_ROOT,'diagnostics-export.json');await application.evaluate(({dialog},path)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:path});},exportPath);await diagnostic.getByRole('button',{name:'Choose save location',exact:true}).click();await settings.getByText('Diagnostics saved.',{exact:true}).waitFor();assert.equal(await fs.readFile(exportPath,'utf8'),preview);assert.equal((await settings.innerText()).includes(exportPath),false);const duplicate=await page.evaluate(()=>window.sshOS.settings.previewDiagnostics());assert.equal(await page.evaluate(async token=>{try{await window.sshOS.settings.exportRedactedDiagnostics(token);return false;}catch{return true;}},duplicate.token),true);assert.equal(await fs.readFile(exportPath,'utf8'),preview);const stale=await page.evaluate(()=>window.sshOS.settings.previewDiagnostics());await page.reload();await page.getByTestId('engine-state').filter({hasText:'Connection engine ready'}).waitFor();assert.equal(await page.evaluate(async token=>{try{await window.sshOS.settings.exportRedactedDiagnostics(token);return false;}catch{return true;}},stale.token),true);
- const report={status:'pass',platform:process.platform,architecture:process.arch,assertions:['directory sync unavailability recorded once without raw native details while file writes continue','fixed local project/dependency/Electron license paging renders upstream HTML as text only','saved endpoint/fingerprint shown with no public blob/ciphertext/secret value','native cancel preserves trust, sessions and task','secret removal ends only owning profile and atomically removes ciphertext/reference','trust removal ends both same-endpoint profiles and existing PTY without authentication replay','next connection requires renewed trust before sending authentication','diagnostics preview/export identical allowlisted JSON with no host/user/path/secrets/input/output','export refuses overwrite and stale renderer tokens'],limitation:'Native confirmation/save picker and safeStorage encryption mocked in test main; actual SSH socket/PTY/JSON used. OS vault, native dialog interaction and supported target matrix remain untested.'};await fs.writeFile(join(localPath('evidence'),'d11-settings-gui.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
+ const report={status:'pass',platform:process.platform,architecture:process.arch,assertions:['directory sync unavailability recorded once without raw native details while file writes continue','fixed local project/dependency/Electron license paging renders upstream HTML as text only','saved endpoint/fingerprint shown with no public blob/ciphertext/secret value','native cancel preserves trust, sessions and task','secret removal ends only owning profile and atomically removes ciphertext/reference','trust removal ends both same-endpoint profiles and existing PTY without authentication replay','holding Enter cannot approve renewed trust or send saved credentials','diagnostics preview/export identical allowlisted JSON with no host/user/path/secrets/input/output','export refuses overwrite and stale renderer tokens'],limitation:'Native confirmation/save picker and safeStorage encryption mocked in test main; actual SSH socket/PTY/JSON used. OS vault, native dialog interaction and supported target matrix remain untested.'};await fs.writeFile(join(localPath('evidence'),'d11-settings-gui.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
 }catch(error){if(application){try{const page=await application.firstWindow();console.error((await page.locator('body').innerText()).slice(-10000));}catch{}}throw error;}finally{if(application)await closeTestApplication(application);if(fixture)await fixture.close();await fs.rm(base,{recursive:true,force:true});await fs.rm(env.SSHOS_RUNTIME_ROOT,{recursive:true,force:true});}

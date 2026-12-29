@@ -603,7 +603,13 @@ try {
   await reconnect.focus();
   await expect(control.locator(".workspace-hint")).toHaveText("Reconnect");
   await expect(control.locator(".workspace-hint")).toBeVisible();
-  await page.keyboard.press("Enter");
+  await page.keyboard.down("Enter");
+  try {
+    await expect(login).toBeVisible();
+    await page.keyboard.down("Enter");
+  } finally {
+    await page.keyboard.up("Enter");
+  }
   await expect(login).toBeVisible();
   await expect(library).toBeHidden();
   await page.keyboard.press("Escape");
@@ -648,6 +654,22 @@ try {
   await expect(page.locator(".console-workspace:visible")).toHaveAttribute(
     "data-terminal-window-id", terminalId,
   );
+  // The global light hover color must never replace the dark lamp housing.
+  await page.getByRole("button", {name:"Settings",exact:true}).click();
+  await page.getByLabel("Theme", {exact:true}).selectOption("windows11");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "windows11");
+  const checkSurface = async (button, gradient) => {
+    await page.mouse.move(500, 300);
+    const face = await button.evaluate(node => getComputedStyle(node).backgroundImage);
+    assert.match(face, gradient);
+    await button.hover();
+    assert.equal(await button.evaluate(node =>
+      node.matches(":hover") && getComputedStyle(node).backgroundImage), face);
+  };
+  await checkSurface(power, /radial-gradient/);
+  await power.click();
+  await expect(control).toHaveAttribute("data-power", "off");
+  await checkSurface(reconnect, /linear-gradient/);
   const report = {
     status: "pass",
     layouts,
@@ -669,6 +691,7 @@ try {
       "card opens existing workspace and mode is retained",
       "sidebar disconnect skips idle prompts and preserves the other live terminal",
       "one stable power button covers disconnect, cancel, failed sign-in, retry and saved sign-in",
+      "held Enter does not submit sign-in and light-theme hover preserves on and off lamps",
       "fresh SSH generation, no duplicate authentication, PTY replay or input to a different server",
     ],
     limitation:

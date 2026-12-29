@@ -1,10 +1,19 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useModalDialog } from "./use-modal-dialog";
 import type { ProfileView } from "../shared/models";
 import type {
   HostChallenge,
   SessionCredentials,
 } from "../shared/session-contracts";
+
+// A held key can follow focus from the power button into a modal. Require
+// a new press before submitting credentials or accepting a fingerprint.
+function preventHeldActivation(event: KeyboardEvent<HTMLDialogElement>) {
+  if (!event.repeat) return;
+  if (event.key === "Enter" ||
+      (event.key === " " && event.target instanceof HTMLButtonElement))
+    event.preventDefault();
+}
 
 export function ConnectionPrompt({
   profile,
@@ -34,6 +43,7 @@ export function ConnectionPrompt({
     <dialog
       ref={box}
       className="connection-dialog"
+      onKeyDownCapture={preventHeldActivation}
       onCancel={(event) => {
         event.preventDefault();
         setValue("");
@@ -122,6 +132,7 @@ export function HostTrustPrompt({
     <dialog
       ref={box}
       className="connection-dialog"
+      onKeyDownCapture={preventHeldActivation}
       onCancel={(event) => {
         event.preventDefault();
         reject();
