@@ -6,11 +6,11 @@ sshOS gives your SSH account a desktop. Connect to a Linux server from Windows o
 
 ## Try sshOS
 
-Get **sshOS 1.0.0 Beta 3** for your computer. The Windows executable is portable. On macOS, extract the ZIP and open sshOS.app.
+Get **sshOS 1.0.0 Beta 4** for your computer. The Windows executable is portable. On macOS, extract the ZIP and open sshOS.app.
 
-**[Download for Windows 11 x64](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.3/sshOS-1.0.0-beta.3-Windows-x64.exe)** · **[Download for macOS 14 (Apple silicon and Intel)](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.3/sshOS-1.0.0-beta.3-macOS-universal.zip)**
+**[Download for Windows 11 x64](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.4/sshOS-1.0.0-beta.4-Windows-x64.exe)** · **[Download for macOS 14 (Apple silicon and Intel)](https://github.com/JunSungKang/sshos/releases/download/v1.0.0-beta.4/sshOS-1.0.0-beta.4-macOS-universal.zip)**
 
-The [beta release notes](https://github.com/JunSungKang/sshos/releases/tag/v1.0.0-beta.3) include SHA-256 checksums and signing information.
+The [beta release notes](https://github.com/JunSungKang/sshos/releases/tag/v1.0.0-beta.4) include SHA-256 checksums and signing information.
 
 | Where it runs | Development target |
 | --- | --- |
@@ -34,11 +34,17 @@ npm start
 
 ### Connect to your first server
 
-1. Open **Connect** in the left sidebar and choose **Add server**.
+1. Select **+** beside **Servers** in the sidebar, or open **Servers** and choose **Add server**.
 2. Enter a display name, host, SSH port (usually `22`) and username. Choose **Password** or **SSH private key**. For a key, use **Choose private key** to select the file on your computer. Select **Save server**.
-3. Select **Connect** on the server card. In the dialog, enter the account password or the key's passphrase. Leave the field empty for an unencrypted key. Select **Connect** again.
+3. Press the server’s power button in the sidebar or select **Connect** on its card. In the dialog, enter the account password or the key's passphrase. Leave the field empty for an unencrypted key. Select **Connect** again.
 4. On first connection, compare the displayed SHA-256 host fingerprint with one you obtained from the server administrator through a trusted channel. If they match, choose **Confirm fingerprint and connect**.
 5. **Desktop** opens at the remote account's home directory (`~/`). Double-click a folder to enter it. Use the terminal icon at the bottom right to switch to **Console**.
+
+### Find and reconnect to a server
+
+Saved servers appear in the sidebar even before the first connection. Search by name, host or account. Successful connections move to the top. Use the same power button to disconnect or reconnect. Restarting sshOS restores the list without connecting.
+
+Right-click a server or press Shift+F10 to edit, duplicate or hide it. **Hide from sidebar** keeps the profile. Open **Servers** and choose **Show in sidebar** on the hidden card to bring it back.
 
 ## Working with remote files
 

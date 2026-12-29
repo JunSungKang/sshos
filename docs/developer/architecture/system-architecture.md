@@ -53,6 +53,12 @@ Files use persisted intent→owned exclusive temp→bounded transfer→full SHA2
 
 Main stores checksummed state/receipts using one serialized atomic-replacement writer and backup. OS encryption protects explicitly saved secrets. Lost acknowledgements/backup recovery/dispatch uncertainty remain unknown, with no replay or inferred remote process death. Layout lives only in main memory; UI restoration is not reconnect.
 
+## Server list and connection lifetime
+
+The main process returns the same public profile projection in the profile list and session snapshot. The projection omits private key paths and secret IDs. The optional profile fields `lastConnectedAt` (monotonic milliseconds) and `hiddenFromSidebar` are absent on older records. Drafts cannot set them. Registration order supplies the fallback when no successful timestamp exists.
+
+A verified connection records recency, restores sidebar visibility and writes any requested encrypted credential in one state update before issuing the session capability. The named `profile:setHidden` operation checks profile ownership and busy state during the serialized write. Restoring a profile changes no connection state. Hidden status, search and sort order never determine the target of an existing SSH operation.
+
 ## Network and Release Boundary
 
 Automatic network is selected SSH plus necessary DNS; no management listener, server agent, DB, remote GUI, search/AI/telemetry/updater. Chromium renders the entire local GUI and is subject to offline resource policy. Production fuses and static package integrity do not substitute native launch, OS vault, accessibility, network capture or signing acceptance.
